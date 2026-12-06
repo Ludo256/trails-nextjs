@@ -19,7 +19,10 @@ migration with `pnpm db:migrate`. This migration is intentionally limited to
 the authentication tables; it does not create or migrate the rest of the
 domain schema. Add future database changes as timestamped SQL migrations
 under `drizzle/<timestamp>_<name>/migration.sql` and apply them with the same
-command.
+command. The migration command uses development `.env` files by default; set
+`NODE_ENV=production` when migrating a production deployment so the same
+production environment files are used. Ensure the command and the running
+application use the same `DATABASE_URL`.
 
 ## Server-side guards
 
@@ -36,8 +39,14 @@ resource access.
 ## Current scope
 
 Email/password sign-up, sign-in, session lookup, and sign-out are provided by
-Better Auth. Email verification, password reset delivery, OAuth providers,
-and authentication UI are not configured.
+Better Auth. The `/login` and `/signup` pages use the Better Auth client and
+send users to `/dashboard` on success. The dashboard checks the session on the
+server, redirects unauthenticated users to `/login`, and provides sign-out.
+The homepage also links signed-in users to the dashboard. The dashboard's
+module icons are placeholders, not links or authorization checks. New passwords
+must be 8 to 128 characters long.
+Email verification, password reset delivery, and OAuth providers are not
+configured.
 
 Organization membership and role tables exist in the domain schema, but
 organization endpoints, membership checks, and role-based authorization are
