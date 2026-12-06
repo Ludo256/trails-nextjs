@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useSyncExternalStore } from "react";
 import { completeOnboarding } from "../actions/organizations";
 import { translations } from "@/src/lib/translations";
 import type { OrganizationActionState } from "@/src/lib/organizations";
@@ -60,6 +60,7 @@ export function AcceptInvitationForm() {
   useEffect(() => {
     if (state.status === "success") {
       sessionStorage.removeItem("trails-invitation");
+      window.dispatchEvent(new Event("trails-invitation-change"));
     }
   }, [state.status]);
   return (
@@ -73,4 +74,23 @@ export function AcceptInvitationForm() {
       <Feedback state={state} />
     </form>
   );
+}
+
+export function PendingInvitationAcceptance() {
+  const hasInvitation = useSyncExternalStore(
+    (callback) => {
+      window.addEventListener("storage", callback);
+      window.addEventListener("trails-invitation-change", callback);
+      return () => {
+        window.removeEventListener("storage", callback);
+        window.removeEventListener("trails-invitation-change", callback);
+      };
+    },
+    () => {
+      const token = sessionStorage.getItem("trails-invitation");
+      return Boolean(token && /^[A-Za-z0-9_-]{43}$/.test(token));
+    },
+    () => false,
+  );
+  return hasInvitation ? <div className="mt-6"><AcceptInvitationForm /></div> : null;
 }

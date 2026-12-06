@@ -28,6 +28,11 @@ export async function updateOrganization(
       const role = formData.get("role");
       if (typeof email !== "string" || (role !== "admin" && role !== "staff")) return { status: "invalid" };
       result = await changeOrganization(session.user.id, { kind, tenantId, email: email.trim(), role });
+    } else if (kind === "role") {
+      const userId = formData.get("userId");
+      const role = formData.get("role");
+      if (typeof userId !== "string" || (role !== "admin" && role !== "staff")) return { status: "invalid" };
+      result = await changeOrganization(session.user.id, { kind, tenantId, userId, role });
     } else if (kind === "remove") {
       const userId = formData.get("userId");
       if (typeof userId !== "string") return { status: "invalid" };

@@ -21,8 +21,18 @@ export type OrganizationView = {
     role: Role | null;
     members: Member[];
     reportOptions: ReportOption[];
+    reportOptionPageSize: number;
+    reportOptionCounts: { status: number; condition: number };
+    reportOptionTotal: number;
+    reportOptionPageCount: number;
   }) | null;
   invalidSelection: boolean;
+};
+export type ReportOptionSelection = {
+  type: "status" | "condition";
+  query: string;
+  missingTranslations: boolean;
+  page: number;
 };
 
 export type OrganizationActionState = {
@@ -64,7 +74,11 @@ export async function acceptInvitation(userId: string, value: string): Promise<O
   });
 }
 
-export async function getOrganizationView(userId: string, selectedId?: string): Promise<OrganizationView> {
+export async function getOrganizationView(
+  userId: string,
+  selectedId?: string,
+  reportOptionSelection?: ReportOptionSelection,
+): Promise<OrganizationView> {
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
     const memberships = await tx.execute<{ tenant_id: string }>(
@@ -108,18 +122,44 @@ export async function getOrganizationView(userId: string, selectedId?: string): 
         where m.tenant_id = ${organization.id}
         order by u.name, u.id`,
     );
-    const statuses = await tx.execute<Omit<ReportOption, "type">>(
-      sql`select s.id, n.en, n.fr from statuses s
-        join multilingual_texts n on n.tenant_id = s.tenant_id and n.id = s.name_id
-        where s.tenant_id = ${organization.id}
-        order by lower(coalesce(n.en, n.fr)), s.id`,
+    const [statusCounts] = await tx.execute<{ count: number }>(
+      sql`select count(*)::int as count from statuses where tenant_id = ${organization.id}`,
     );
-    const conditions = await tx.execute<Omit<ReportOption, "type">>(
-      sql`select c.id, n.en, n.fr from conditions c
-        join multilingual_texts n on n.tenant_id = c.tenant_id and n.id = c.name_id
-        where c.tenant_id = ${organization.id}
-        order by lower(coalesce(n.en, n.fr)), c.id`,
+    const [conditionCounts] = await tx.execute<{ count: number }>(
+      sql`select count(*)::int as count from conditions where tenant_id = ${organization.id}`,
     );
+    let reportOptions: ReportOption[] = [];
+    const reportOptionPageSize = 25;
+    let reportOptionTotal = 0;
+    let reportOptionPageCount = 1;
+    if (reportOptionSelection) {
+      const { type, query, missingTranslations, page } = reportOptionSelection;
+      const table = type === "status" ? "statuses" : "conditions";
+      const missingLanguageConditions = details.target_languages.map((language) =>
+        sql`(n.${sql.identifier(language)} IS NULL OR btrim(n.${sql.identifier(language)}) = '')`,
+      );
+      const missingCondition = sql.join(missingLanguageConditions, sql` OR `);
+      const missingFilter = missingTranslations ? sql`(${missingCondition})` : sql`true`;
+      const normalizedQuery = query.trim();
+      const queryFilter = normalizedQuery
+        ? sql`(position(lower(${normalizedQuery}) in lower(coalesce(n.en, ''))) > 0
+          OR position(lower(${normalizedQuery}) in lower(coalesce(n.fr, ''))) > 0)`
+        : sql`true`;
+      const [total] = await tx.execute<{ count: number }>(sql`
+        select count(*)::int as count from ${sql.identifier(table)} o
+        join multilingual_texts n on n.tenant_id = o.tenant_id and n.id = o.name_id
+        where o.tenant_id = ${organization.id} and ${queryFilter} and ${missingFilter}`);
+      reportOptionTotal = total?.count ?? 0;
+      reportOptionPageCount = Math.max(1, Math.ceil(reportOptionTotal / reportOptionPageSize));
+      const safePage = Math.min(page, reportOptionPageCount);
+      const options = await tx.execute<Omit<ReportOption, "type">>(sql`
+        select o.id, n.en, n.fr from ${sql.identifier(table)} o
+        join multilingual_texts n on n.tenant_id = o.tenant_id and n.id = o.name_id
+        where o.tenant_id = ${organization.id} and ${queryFilter} and ${missingFilter}
+        order by lower(coalesce(n.en, n.fr)), o.id
+        limit ${reportOptionPageSize} offset ${(safePage - 1) * reportOptionPageSize}`);
+      reportOptions = options.map((option) => ({ ...option, type }));
+    }
     return {
       organizations,
       selected: {
@@ -127,10 +167,14 @@ export async function getOrganizationView(userId: string, selectedId?: string): 
         languages: details.target_languages,
         role: details.role,
         members: [...members],
-        reportOptions: [
-          ...statuses.map((status) => ({ ...status, type: "status" as const })),
-          ...conditions.map((condition) => ({ ...condition, type: "condition" as const })),
-        ],
+        reportOptions,
+        reportOptionPageSize,
+        reportOptionCounts: {
+          status: statusCounts?.count ?? 0,
+          condition: conditionCounts?.count ?? 0,
+        },
+        reportOptionTotal,
+        reportOptionPageCount,
       },
       invalidSelection: false,
     };
@@ -139,6 +183,7 @@ export async function getOrganizationView(userId: string, selectedId?: string): 
 
 type Mutation =
   | { kind: "invite"; tenantId: string; email: string; role: "admin" | "staff" }
+  | { kind: "role"; tenantId: string; userId: string; role: "admin" | "staff" }
   | { kind: "remove"; tenantId: string; userId: string }
   | { kind: "languages"; tenantId: string; languages: Locale[] };
 
@@ -275,6 +320,23 @@ export async function changeOrganization(actorId: string, change: Mutation): Pro
       await tx.execute(sql`insert into invitations (tenant_id, email, role_id, token_hash, invited_by, expires_at)
         values (${change.tenantId}, ${change.email}, ${role.id}, ${hash}, ${actorId}, now() + interval '7 days')`);
       return { status: "success", invitationUrl: inviteUrl.toString() };
+    } else if (change.kind === "role") {
+      if (actor.role !== "owner") return { status: "forbidden" };
+      const [target] = await tx.execute<{ role: Role | null }>(
+        sql`select r.name as role from organization_memberships m
+          left join user_roles ur on ur.tenant_id = m.tenant_id and ur.user_id = m.user_id
+          left join roles r on r.tenant_id = ur.tenant_id and r.id = ur.role_id
+          where m.tenant_id = ${change.tenantId} and m.user_id = ${change.userId}`,
+      );
+      if (!target || target.role === "owner") return { status: "forbidden" };
+      if (target.role === change.role) return { status: "success" };
+      const [role] = await tx.execute<{ id: string }>(
+        sql`select id from roles where tenant_id = ${change.tenantId} and name = ${change.role}`,
+      );
+      if (!role) throw new Error("Organization role is missing.");
+      await tx.execute(sql`delete from user_roles where tenant_id = ${change.tenantId} and user_id = ${change.userId}`);
+      await tx.execute(sql`insert into user_roles (tenant_id, user_id, role_id)
+        values (${change.tenantId}, ${change.userId}, ${role.id})`);
     } else {
       if (!change.userId) return { status: "invalid" };
       const [target] = await tx.execute<{ role: Role | null }>(

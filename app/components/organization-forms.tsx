@@ -71,6 +71,34 @@ export function RemoveMemberForm({ tenantId, userId, name }: { tenantId: string;
   );
 }
 
+export function EditMemberRoleForm({
+  tenantId,
+  userId,
+  role,
+}: {
+  tenantId: string;
+  userId: string;
+  role: "admin" | "staff" | null;
+}) {
+  const text = translations[useLocale()];
+  const [state, action, pending] = useActionState(updateOrganization, initialState);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="kind" value="role" />
+      <input type="hidden" name="tenantId" value={tenantId} />
+      <input type="hidden" name="userId" value={userId} />
+      <label className="flex flex-col gap-1 text-sm font-medium">{text.role}
+        <select className={inputClass} name="role" defaultValue={role ?? "staff"}>
+          <option value="staff">{text.staff}</option>
+          <option value="admin">{text.admin}</option>
+        </select>
+      </label>
+      <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.saveRole}</button>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
 export function LanguagesForm({ tenantId, languages }: { tenantId: string; languages: Locale[] }) {
   const text = translations[useLocale()];
   const [state, action, pending] = useActionState(updateOrganization, initialState);

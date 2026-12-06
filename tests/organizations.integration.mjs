@@ -145,12 +145,15 @@ test("organization members, languages, authorization and auditing", { skip: !dat
       }
     }
     const url = `${base}/dashboard?module=organization&organization=${tenantId}`;
+    const reportOptionsUrl = `${url}&section=report-options&optionType=condition`;
+    const statusOptionsUrl = `${url}&section=report-options&optionType=status`;
+    const languagesUrl = `${url}&section=languages`;
     async function page(user, target = url) {
       const response = await fetch(target, { headers: { cookie: user.cookie } });
       return response.text();
     }
-    async function submit(user, fields) {
-      const response = await fetch(url, { method: "POST", headers: { cookie: user.cookie, origin: base }, body: fields });
+    async function submit(user, fields, target = url) {
+      const response = await fetch(target, { method: "POST", headers: { cookie: user.cookie, origin: base }, body: fields });
       assert.equal(response.status, 200, await response.clone().text());
       return response.text();
     }
@@ -159,14 +162,19 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.ok(ownerHtml.includes("Mountain"));
     assert.ok(ownerHtml.includes(owner.email) && ownerHtml.includes(worker.email));
     assert.ok(!ownerHtml.includes(outsider.email));
-    assert.ok(ownerHtml.includes("Required languages"));
+    assert.ok(!ownerHtml.includes('name="kind" value="languages"'));
     assert.ok(ownerHtml.includes("Report options"));
+    assert.ok(ownerHtml.includes('href="/dashboard?module=organization&amp;organization=') && ownerHtml.includes("section=report-options"));
+    assert.ok(ownerHtml.includes('aria-label="Organization sections"'));
+    assert.ok(ownerHtml.includes('name="kind" value="role"'));
     const workerHtml = await page(worker);
     assert.ok(workerHtml.includes(owner.email));
     assert.ok(!workerHtml.includes('name="kind" value="invite"'));
+    assert.ok(!workerHtml.includes('name="kind" value="role"'));
     assert.ok(!workerHtml.includes('name="kind" value="languages"'));
     assert.ok(workerHtml.includes("Report options"));
     assert.ok(!workerHtml.includes('name="kind" value="reportOptionSave"'));
+    assert.ok(!workerHtml.includes('section=languages'));
     assert.ok(!(await page(outsider)).includes(owner.email));
     await db`insert into organization_memberships (tenant_id, user_id) values (${otherTenant}, ${owner.id})`;
     await db`insert into user_roles (tenant_id, user_id, role_id)
@@ -177,10 +185,61 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.ok(otherOrgHtml.includes(outsider.email));
     assert.ok(!otherOrgHtml.includes(worker.email));
     assert.ok(!otherOrgHtml.includes('name="kind" value="languages"'));
+    const switchedReportOptions = await page(owner, reportOptionsUrl);
+    assert.ok(switchedReportOptions.includes(`href="/dashboard?module=organization&amp;organization=${otherTenant}&amp;section=report-options&amp;optionType=condition"`));
     assert.ok(!(await page(owner, `${base}/dashboard?module=organization&organization=${otherTenant}`)).includes("Ouvert"));
     assert.ok(!(await page(owner, `${base}/dashboard?module=organization&organization=${otherTenant}`)).includes("Open"));
     const reportsHtml = await page(owner, `${base}/dashboard?module=conditions-reports&organization=${tenantId}`);
-    assert.ok(reportsHtml.includes(`href="/dashboard?module=organization&amp;organization=${tenantId}"`));
+    assert.ok(reportsHtml.includes(`href="/dashboard?module=organization&amp;organization=${tenantId}&amp;section=report-options&amp;optionType=condition"`));
+    const forbiddenLanguages = await fetch(languagesUrl, { headers: { cookie: manager.cookie } });
+    assert.equal(forbiddenLanguages.status, 404);
+
+    const changeWorkerRole = actionFields(ownerHtml, "role");
+    changeWorkerRole.set("userId", worker.id);
+    changeWorkerRole.set("role", "admin");
+    await submit(owner, changeWorkerRole);
+    assert.equal((await db`select r.name from user_roles ur join roles r on r.id = ur.role_id
+      where ur.tenant_id = ${tenantId} and ur.user_id = ${worker.id}`)[0].name, "admin");
+    const forgedRoleChange = actionFields(ownerHtml, "role");
+    forgedRoleChange.set("userId", worker.id);
+    forgedRoleChange.set("role", "staff");
+    await submit(manager, forgedRoleChange);
+    assert.equal((await db`select r.name from user_roles ur join roles r on r.id = ur.role_id
+      where ur.tenant_id = ${tenantId} and ur.user_id = ${worker.id}`)[0].name, "admin");
+    const restoreWorkerRole = actionFields(ownerHtml, "role");
+    restoreWorkerRole.set("userId", worker.id);
+    restoreWorkerRole.set("role", "staff");
+    await submit(owner, restoreWorkerRole);
+    assert.equal((await db`select r.name from user_roles ur join roles r on r.id = ur.role_id
+      where ur.tenant_id = ${tenantId} and ur.user_id = ${worker.id}`)[0].name, "staff");
+    const changeOwnerRole = actionFields(ownerHtml, "role");
+    changeOwnerRole.set("userId", owner.id);
+    changeOwnerRole.set("role", "staff");
+    await submit(owner, changeOwnerRole);
+    assert.equal((await db`select r.name from user_roles ur join roles r on r.id = ur.role_id
+      where ur.tenant_id = ${tenantId} and ur.user_id = ${owner.id}`)[0].name, "owner");
+    const workerRoleAudit = await db`select operation, actor_id from data_audit_events
+      where entity_type = 'user_roles' and entity_id = ${`${tenantId}:${worker.id}`} order by id`;
+    assert.deepEqual(workerRoleAudit.slice(-4).map((item) => [item.operation, item.actor_id]), [
+      ["delete", owner.id], ["create", owner.id], ["delete", owner.id], ["create", owner.id],
+    ]);
+
+    await db`
+      with inserted_name as (
+        insert into multilingual_texts (tenant_id, en, fr)
+        values (${tenantId}, 'Action fixture status', 'Statut témoin')
+        returning id
+      )
+      insert into statuses (tenant_id, name_id)
+      select ${tenantId}, id from inserted_name`;
+    await db`
+      with inserted_name as (
+        insert into multilingual_texts (tenant_id, en, fr)
+        values (${tenantId}, 'Action fixture comment', 'Commentaire témoin')
+        returning id
+      )
+      insert into conditions (tenant_id, name_id)
+      select ${tenantId}, id from inserted_name`;
 
     function reportOptionFields(html, kind, optionType, values = {}) {
       const fields = actionFields(html, kind);
@@ -189,45 +248,57 @@ test("organization members, languages, authorization and auditing", { skip: !dat
       for (const [key, value] of Object.entries(values)) fields.set(key, value);
       return fields;
     }
-    const invalidStatus = reportOptionFields(await page(owner), "reportOptionSave", "status", {
+    const invalidStatus = reportOptionFields(await page(owner, statusOptionsUrl), "reportOptionDelete", "status", {
       en: "Open", fr: "",
     });
-    assert.ok((await submit(owner, invalidStatus)).includes("required language"));
-    assert.equal((await db`select count(*)::int as count from statuses where tenant_id = ${tenantId}`)[0].count, 0);
-    const createStatus = reportOptionFields(await page(owner), "reportOptionSave", "status", {
+    invalidStatus.set("kind", "reportOptionSave");
+    invalidStatus.delete("id");
+    assert.ok((await submit(owner, invalidStatus, statusOptionsUrl)).includes("required language"));
+    assert.equal((await db`select count(*)::int as count from statuses where tenant_id = ${tenantId}`)[0].count, 1);
+    const createStatus = reportOptionFields(await page(owner, statusOptionsUrl), "reportOptionDelete", "status", {
       en: "Open", fr: "Ouvert",
     });
-    assert.ok((await submit(owner, createStatus)).includes("Report option saved."));
-    let [status] = await db`select s.id, s.name_id, n.en, n.fr from statuses s join multilingual_texts n on n.id = s.name_id where s.tenant_id = ${tenantId}`;
+    createStatus.set("kind", "reportOptionSave");
+    createStatus.delete("id");
+    assert.ok((await submit(owner, createStatus, statusOptionsUrl)).includes("Report option saved."));
+    let [status] = await db`select s.id, s.name_id, n.en, n.fr from statuses s join multilingual_texts n on n.id = s.name_id where s.tenant_id = ${tenantId} and n.en = 'Open'`;
     assert.deepEqual({ en: status.en, fr: status.fr }, { en: "Open", fr: "Ouvert" });
     await db`insert into report_status_reference_fixture (status_id) values (${status.id})`;
-    const createCondition = reportOptionFields(await page(manager), "reportOptionSave", "condition", {
+    const createCondition = reportOptionFields(await page(manager, reportOptionsUrl), "reportOptionDelete", "condition", {
       en: "Muddy", fr: "Boueux",
     });
-    assert.ok((await submit(manager, createCondition)).includes("Report option saved."));
-    const [condition] = await db`select c.id, c.name_id, n.en, n.fr from conditions c join multilingual_texts n on n.id = c.name_id where c.tenant_id = ${tenantId}`;
+    createCondition.set("kind", "reportOptionSave");
+    createCondition.delete("id");
+    assert.ok((await submit(manager, createCondition, reportOptionsUrl)).includes("Report option saved."));
+    const [condition] = await db`select c.id, c.name_id, n.en, n.fr from conditions c join multilingual_texts n on n.id = c.name_id where c.tenant_id = ${tenantId} and n.en = 'Muddy'`;
     assert.deepEqual({ en: condition.en, fr: condition.fr }, { en: "Muddy", fr: "Boueux" });
-    const editStatus = reportOptionFields(await page(manager), "reportOptionSave", "status", {
+    const editStatus = reportOptionFields(await page(manager, statusOptionsUrl), "reportOptionDelete", "status", {
       id: status.id, en: "Open now", fr: "Ouvert maintenant",
     });
-    assert.ok((await submit(manager, editStatus)).includes("Report option saved."));
+    editStatus.set("kind", "reportOptionSave");
+    assert.ok((await submit(manager, editStatus, statusOptionsUrl)).includes("Report option saved."));
     assert.equal((await db`select en from multilingual_texts where id = ${status.name_id}`)[0].en, "Open now");
-    const forbiddenOption = reportOptionFields(await page(worker), "reportOptionSave", "status", {
+    const forbiddenOption = reportOptionFields(await page(manager, statusOptionsUrl), "reportOptionDelete", "status", {
       en: "Forged", fr: "Falsifié",
     });
-    await submit(worker, forbiddenOption);
-    assert.equal((await db`select count(*)::int as count from statuses where tenant_id = ${tenantId}`)[0].count, 1);
-    const deleteCondition = reportOptionFields(await page(owner), "reportOptionDelete", "condition", {
+    forbiddenOption.set("kind", "reportOptionSave");
+    forbiddenOption.delete("id");
+    await submit(worker, forbiddenOption, statusOptionsUrl);
+    assert.equal((await db`select count(*)::int as count from statuses where tenant_id = ${tenantId}`)[0].count, 2);
+    const deleteCondition = reportOptionFields(await page(owner, reportOptionsUrl), "reportOptionDelete", "condition", {
       id: condition.id,
     });
-    assert.ok((await submit(owner, deleteCondition)).includes("Report option saved."));
+    assert.ok((await submit(owner, deleteCondition, reportOptionsUrl)).includes("Report option saved."));
+    const [conditionFixture] = await db`select c.id, c.name_id from conditions c join multilingual_texts n on n.id = c.name_id where c.tenant_id = ${tenantId} and n.en = 'Action fixture comment'`;
+    await db`delete from conditions where id = ${conditionFixture.id}`;
+    await db`delete from multilingual_texts where id = ${conditionFixture.name_id}`;
     assert.equal((await db`select count(*)::int as count from conditions where tenant_id = ${tenantId}`)[0].count, 0);
     assert.equal((await db`select count(*)::int as count from multilingual_texts where id = ${condition.name_id}`)[0].count, 0);
     assert.ok((await db`select id from data_audit_events where entity_type = 'statuses' and entity_id = ${status.id} and actor_id = ${manager.id} and operation = 'create'`).length === 1);
-    const blockedDelete = reportOptionFields(await page(owner), "reportOptionDelete", "status", {
+    const blockedDelete = reportOptionFields(await page(owner, statusOptionsUrl), "reportOptionDelete", "status", {
       id: status.id,
     });
-    assert.ok((await submit(owner, blockedDelete)).includes("This option is used by a report"));
+    assert.ok((await submit(owner, blockedDelete, statusOptionsUrl)).includes("This option is used by a report"));
     assert.equal((await db`select count(*)::int as count from statuses where id = ${status.id}`)[0].count, 1);
     await db`delete from report_status_reference_fixture where status_id = ${status.id}`;
     if (restrictedRoleCreated) {
@@ -240,6 +311,32 @@ test("organization members, languages, authorization and auditing", { skip: !dat
         });
       } finally { await restricted.end(); }
     }
+    await db`
+      with inserted_names as (
+        insert into multilingual_texts (tenant_id, en, fr)
+        select ${tenantId}, 'Comment option ' || value::text, 'Étiquette ' || value::text
+        from generate_series(1, 27) as generated(value)
+        returning id
+      )
+      insert into conditions (tenant_id, name_id)
+      select ${tenantId}, id from inserted_names`;
+    const secondCommentPage = await page(owner, `${url}&section=report-options&optionType=condition&page=2`);
+    assert.ok(secondCommentPage.includes("Page 2 of 2"));
+    assert.ok(secondCommentPage.includes("Showing 26–27 of 27"));
+    const searchedComment = await page(owner, `${url}&section=report-options&optionType=condition&q=Comment%20option%2026`);
+    assert.ok(searchedComment.includes("Comment option 26"));
+    assert.ok(!searchedComment.includes("Comment option 1"));
+    await db`
+      with inserted_name as (
+        insert into multilingual_texts (tenant_id, en, fr)
+        values (${tenantId}, 'Missing translation comment', null)
+        returning id
+      )
+      insert into conditions (tenant_id, name_id)
+      select ${tenantId}, id from inserted_name`;
+    const missingTranslationResults = await page(owner, `${url}&section=report-options&optionType=condition&missing=1`);
+    assert.ok(missingTranslationResults.includes("Missing translation comment"));
+    assert.ok(!missingTranslationResults.includes("Comment option 26"));
 
     const trailsUrl = `${base}/dashboard?module=trails&organization=${tenantId}`;
     async function trailPage(user) {
@@ -335,7 +432,7 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.ok(trailAudit[1].changes.archived_at.after);
     assert.equal((await db`select count(*)::int as count from data_audit_events where entity_type = 'multilingual_texts' and entity_id = ${root.name_id} and actor_id = ${owner.id}`)[0].count, 1);
 
-    const languages = actionFields(ownerHtml, "languages");
+    const languages = actionFields(await page(owner, languagesUrl), "languages");
     languages.append("languages", "fr");
     await submit(owner, languages);
     assert.deepEqual((await db`select target_languages from organizations where id = ${tenantId}`)[0].target_languages, ["fr"]);
@@ -344,20 +441,20 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.equal(languageAudit[0].actor_id, owner.id);
     assert.deepEqual(languageAudit[0].changes.target_languages, { before: ["en", "fr"], after: ["fr"] });
 
-    const invalidLanguages = actionFields(await page(owner), "languages");
+    const invalidLanguages = actionFields(await page(owner, languagesUrl), "languages");
     await submit(owner, invalidLanguages);
     assert.deepEqual((await db`select target_languages from organizations where id = ${tenantId}`)[0].target_languages, ["fr"]);
-    const forgedLanguages = actionFields(await page(owner), "languages");
+    const forgedLanguages = actionFields(await page(owner, languagesUrl), "languages");
     forgedLanguages.append("languages", "en");
     await submit(manager, forgedLanguages);
     assert.deepEqual((await db`select target_languages from organizations where id = ${tenantId}`)[0].target_languages, ["fr"]);
     await trailSubmit(owner, trailFields(await trailPage(owner), { en: "", fr: "Seulement français" }));
-    const addEnglish = actionFields(await page(owner), "languages");
+    const addEnglish = actionFields(await page(owner, languagesUrl), "languages");
     addEnglish.append("languages", "en");
     addEnglish.append("languages", "fr");
     await submit(owner, addEnglish);
     assert.ok((await trailPage(owner)).includes("Missing required translation"));
-    const restoreFrench = actionFields(await page(owner), "languages");
+    const restoreFrench = actionFields(await page(owner, languagesUrl), "languages");
     restoreFrench.append("languages", "fr");
     await submit(owner, restoreFrench);
 

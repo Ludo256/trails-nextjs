@@ -88,8 +88,10 @@ organization members can view them. Names require translations for the
 organization's target languages, and edits update historical report labels.
 Organization members can view their organization and membership list, owners
 and admins can invite and remove members according to their roles, and owners
-can change required languages. Users create an organization or accept an
-invitation after sign-up; the organization creator becomes its owner.
+can change required languages. Owners can change any non-owner member's role
+between admin and staff; admins cannot assign or change roles. Users create
+an organization or accept an invitation after sign-up; the organization
+creator becomes its owner.
 The remaining domain schema provides data structures, not complete application
 behavior:
 

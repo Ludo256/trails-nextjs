@@ -112,7 +112,10 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
       const selectedLink = html.match(/<a[^>]*aria-current="page"[^>]*>/);
       assert.ok(selectedLink?.[0].includes(`href="/dashboard?module=${id}"`));
       assert.ok(html.includes(`id="module-heading" class=`));
-      assert.ok(html.includes(`>${label}</h2>`));
+      assert.ok(html.includes(`>${id === "organization" ? "Members" : label}</h1>`));
+      assert.ok(html.includes('aria-label="User preferences: Original"'));
+      assert.ok(!html.includes("Your workspace"));
+      assert.ok(!html.includes("Manage your trails and organization from your workspace."));
       if (id === "organization" || id === "trails") {
         assert.ok(html.includes("Audit Test"));
       } else {

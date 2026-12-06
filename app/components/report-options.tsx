@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import Link from "next/link";
+import { useActionState, useState } from "react";
 import { updateReportOption } from "../actions/organizations";
 import type { ReportOption, ReportOptionActionState } from "@/src/lib/organizations";
 import { translations, type Locale } from "@/src/lib/translations";
@@ -39,7 +40,7 @@ function OptionFields({
 }) {
   const text = translations[useLocale()];
   return (
-    <>
+    <div className="grid gap-3 sm:grid-cols-2">
       {(["en", "fr"] as const).map((language) => (
         <label key={language} className="flex flex-col gap-1 text-sm font-medium">
           <span>
@@ -55,104 +56,122 @@ function OptionFields({
           />
         </label>
       ))}
-    </>
+    </div>
   );
 }
 
-function OptionEditor({
+function OptionForm({
   tenantId,
   type,
   languages,
   option,
+  onCancel,
 }: {
   tenantId: string;
   type: ReportOption["type"];
   languages: Locale[];
   option?: ReportOption;
+  onCancel: () => void;
 }) {
   const text = translations[useLocale()];
   const [state, action, pending] = useActionState(updateReportOption, initialState);
   return (
-    <div className="rounded-xl border border-stone-200 p-4">
+    <div className="mt-3 rounded-xl border border-stone-200 bg-stone-50 p-4">
       <form action={action} className="flex flex-col gap-3">
         <input type="hidden" name="kind" value="reportOptionSave" />
         <input type="hidden" name="tenantId" value={tenantId} />
         <input type="hidden" name="optionType" value={type} />
         {option && <input type="hidden" name="id" value={option.id} />}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <OptionFields languages={languages} option={option} />
-        </div>
-        <button className={`${buttonClass} self-start`} disabled={pending}>
-          {pending ? text.saving : option ? text.reportOptionSave : text.reportOptionAdd}
-        </button>
-      </form>
-      {option && (
-        <form
-          action={action}
-          onSubmit={(event) => {
-            if (!window.confirm(text.confirmDeleteReportOption)) event.preventDefault();
-          }}
-          className="mt-3"
-        >
-          <input type="hidden" name="kind" value="reportOptionDelete" />
-          <input type="hidden" name="tenantId" value={tenantId} />
-          <input type="hidden" name="optionType" value={type} />
-          <input type="hidden" name="id" value={option.id} />
-          <button
-            className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-800 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-60"
-            disabled={pending}
-          >
-            {text.reportOptionDelete}
+        <OptionFields languages={languages} option={option} />
+        <div className="flex flex-wrap gap-2">
+          <button className={buttonClass} disabled={pending}>
+            {pending ? text.saving : option ? text.reportOptionSave : text.reportOptionAdd}
           </button>
-        </form>
-      )}
+          <button type="button" className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium" onClick={onCancel}>
+            {text.cancel}
+          </button>
+        </div>
+      </form>
       <Feedback state={state} />
     </div>
   );
 }
 
-function OptionGroup({
+function OptionRow({
   tenantId,
   type,
-  options,
   languages,
+  option,
   canManage,
 }: {
   tenantId: string;
   type: ReportOption["type"];
-  options: ReportOption[];
   languages: Locale[];
+  option: ReportOption;
   canManage: boolean;
 }) {
   const locale = useLocale();
   const text = translations[locale];
-  const title = type === "status" ? text.reportStatuses : text.commentLabels;
-  const localize = (option: ReportOption) => option[locale] || option[locale === "en" ? "fr" : "en"] || "—";
-  const groupOptions = options.filter((option) => option.type === type);
+  const [editing, setEditing] = useState(false);
+  const [state, action, pending] = useActionState(updateReportOption, initialState);
+  const label = option[locale] || option[locale === "en" ? "fr" : "en"] || "—";
+  const missingTranslation = languages.some((language) => !option[language]?.trim());
 
   return (
-    <section aria-labelledby={`${type}-options-heading`}>
-      <h5 id={`${type}-options-heading`} className="font-semibold">{title}</h5>
-      <ul className="mt-3 space-y-3">
-        {groupOptions.map((option) => (
-          <li key={option.id}>
-            {canManage ? (
-              <OptionEditor tenantId={tenantId} type={type} languages={languages} option={option} />
-            ) : (
-              <p className="rounded-xl border border-stone-200 px-4 py-3">{localize(option)}</p>
-            )}
-          </li>
-        ))}
-      </ul>
-      {groupOptions.length === 0 && <p className="mt-2 text-sm text-stone-600">{text.reportOptionsEmpty}</p>}
-      {canManage && (
-        <div className="mt-3">
-          <h6 className="mb-2 text-sm font-semibold">{text.reportOptionAdd}</h6>
-          <OptionEditor tenantId={tenantId} type={type} languages={languages} />
+    <li className="rounded-xl border border-stone-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium">{label}</p>
+          {missingTranslation && <p className="mt-1 text-xs font-medium text-amber-800">{text.reportOptionMissingTranslation}</p>}
         </div>
-      )}
-    </section>
+        {canManage && (
+          <div className="flex items-center gap-2">
+            <button type="button" className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium hover:bg-stone-50" onClick={() => setEditing(!editing)}>
+              {editing ? text.cancel : text.reportOptionEdit}
+            </button>
+            <form
+              action={action}
+              onSubmit={(event) => {
+                if (!window.confirm(text.confirmDeleteReportOption)) event.preventDefault();
+              }}
+            >
+              <input type="hidden" name="kind" value="reportOptionDelete" />
+              <input type="hidden" name="tenantId" value={tenantId} />
+              <input type="hidden" name="optionType" value={type} />
+              <input type="hidden" name="id" value={option.id} />
+              <button
+                className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60"
+                disabled={pending}
+              >
+                {text.reportOptionDelete}
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+      {editing && <OptionForm tenantId={tenantId} type={type} languages={languages} option={option} onCancel={() => setEditing(false)} />}
+      <Feedback state={state} />
+    </li>
   );
+}
+
+function optionsHref(
+  tenantId: string,
+  type: ReportOption["type"],
+  query: string,
+  missingTranslations: boolean,
+  page: number,
+) {
+  const params = new URLSearchParams({
+    module: "organization",
+    organization: tenantId,
+    section: "report-options",
+    optionType: type,
+  });
+  if (query) params.set("q", query);
+  if (missingTranslations) params.set("missing", "1");
+  if (page > 1) params.set("page", String(page));
+  return `/dashboard?${params}`;
 }
 
 export function ReportOptions({
@@ -160,27 +179,108 @@ export function ReportOptions({
   languages,
   options,
   canManage,
+  selectedType,
+  query,
+  missingTranslations,
+  page,
+  pageSize,
+  pageCount,
+  total,
+  counts,
 }: {
   tenantId: string;
   languages: Locale[];
   options: ReportOption[];
   canManage: boolean;
+  selectedType: ReportOption["type"];
+  query: string;
+  missingTranslations: boolean;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+  total: number;
+  counts: { status: number; condition: number };
 }) {
-  const text = translations[useLocale()];
-  const missingTranslation = options.some((option) =>
-    languages.some((language) => !option[language]?.trim()),
-  );
+  const locale = useLocale();
+  const text = translations[locale];
+  const [adding, setAdding] = useState(false);
+  const title = selectedType === "status" ? text.reportStatuses : text.commentLabels;
+  const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const end = Math.min(page * pageSize, total);
+  const rangeLabel = text.reportOptionRange
+    .replace("{start}", String(start))
+    .replace("{end}", String(end))
+    .replace("{total}", String(total));
+  const pageLabel = text.reportOptionPage
+    .replace("{page}", String(page))
+    .replace("{total}", String(pageCount));
+
   return (
-    <div className="mt-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-      <h4 className="text-lg font-semibold">{text.reportOptions}</h4>
-      <p className="mt-1 text-sm text-stone-600">{text.reportOptionsDescription}</p>
-      {missingTranslation && (
-        <p role="status" className="mt-3 text-sm font-medium text-amber-800">{text.reportOptionMissingTranslation}</p>
-      )}
-      <div className="mt-5 grid gap-6 lg:grid-cols-2">
-        <OptionGroup tenantId={tenantId} type="status" options={options} languages={languages} canManage={canManage} />
-        <OptionGroup tenantId={tenantId} type="condition" options={options} languages={languages} canManage={canManage} />
+    <div className="mt-4 max-w-4xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+      <p className="mb-4 text-sm text-stone-600">{text.reportOptionsDescription}</p>
+      <nav aria-label={text.reportOptionTypes} className="flex flex-wrap gap-2 border-b border-stone-200 pb-3">
+        {(["status", "condition"] as const).map((type) => (
+          <Link
+            key={type}
+            href={optionsHref(tenantId, type, query, missingTranslations, 1)}
+            aria-current={type === selectedType ? "page" : undefined}
+            className={`rounded-lg px-3 py-2 text-sm font-medium ${type === selectedType ? "bg-emerald-100 text-emerald-950" : "text-stone-600 hover:bg-stone-100"}`}
+          >
+            {type === "status" ? text.reportStatuses : text.commentLabels} ({counts[type]})
+          </Link>
+        ))}
+      </nav>
+
+      <form method="get" className="mt-4 flex flex-wrap items-end gap-3">
+        <input type="hidden" name="module" value="organization" />
+        <input type="hidden" name="organization" value={tenantId} />
+        <input type="hidden" name="section" value="report-options" />
+        <input type="hidden" name="optionType" value={selectedType} />
+        <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-medium">
+          {text.searchReportOptions}
+          <input className={inputClass} name="q" defaultValue={query} maxLength={100} />
+        </label>
+        <label className="flex items-center gap-2 pb-2 text-sm">
+          <input type="checkbox" name="missing" value="1" defaultChecked={missingTranslations} />
+          {text.filterMissingTranslations}
+        </label>
+        <button className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-semibold hover:bg-stone-50">{text.search}</button>
+      </form>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <h4 className="text-lg font-semibold">{title}</h4>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-stone-600">{rangeLabel}</span>
+          {canManage && (
+            <button type="button" className={buttonClass} onClick={() => setAdding(!adding)}>
+              {adding ? text.cancel : text.reportOptionAdd}
+            </button>
+          )}
+        </div>
       </div>
+      {adding && <OptionForm tenantId={tenantId} type={selectedType} languages={languages} onCancel={() => setAdding(false)} />}
+      {options.length > 0 ? (
+        <ul className="mt-4 space-y-2">
+          {options.map((option) => (
+            <OptionRow key={option.id} tenantId={tenantId} type={selectedType} languages={languages} option={option} canManage={canManage} />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-4 rounded-xl border border-dashed border-stone-300 p-6 text-center text-sm text-stone-600">
+          {query || missingTranslations ? text.reportOptionsNoMatches : text.reportOptionsEmpty}
+        </p>
+      )}
+      {pageCount > 1 && (
+        <nav aria-label={text.reportOptionPagination} className="mt-5 flex items-center justify-between border-t border-stone-200 pt-4">
+          {page > 1 ? (
+            <Link className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium" href={optionsHref(tenantId, selectedType, query, missingTranslations, page - 1)}>{text.previous}</Link>
+          ) : <span />}
+          <span aria-live="polite" className="text-sm text-stone-600">{pageLabel}</span>
+          {page < pageCount ? (
+            <Link className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium" href={optionsHref(tenantId, selectedType, query, missingTranslations, page + 1)}>{text.next}</Link>
+          ) : <span />}
+        </nav>
+      )}
     </div>
   );
 }

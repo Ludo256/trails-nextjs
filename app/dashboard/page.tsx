@@ -5,10 +5,14 @@ import { Suspense, type ReactNode } from "react";
 import { getSession } from "@/src/lib/auth-guard";
 import { getCurrentDisplayLanguage } from "@/src/lib/user-preferences";
 import { translations } from "@/src/lib/translations";
-import { getOrganizationView, hasOrganization } from "@/src/lib/organizations";
+import {
+  getOrganizationView,
+  hasOrganization,
+  type ReportOptionSelection,
+} from "@/src/lib/organizations";
 import { UserPreferencesMenu } from "../components/user-preferences-menu";
-import { InviteMemberForm, LanguagesForm, RemoveMemberForm } from "../components/organization-forms";
-import { AcceptInvitationForm } from "../components/onboarding-forms";
+import { EditMemberRoleForm, InviteMemberForm, LanguagesForm, RemoveMemberForm } from "../components/organization-forms";
+import { PendingInvitationAcceptance } from "../components/onboarding-forms";
 import { getTrails } from "@/src/lib/trails";
 import { TrailModule } from "../components/trail-forms";
 import { ReportOptions } from "../components/report-options";
@@ -95,6 +99,48 @@ function ModuleIcon({ children, className }: { children: ReactNode; className?: 
   );
 }
 
+type OrganizationSection = "members" | "report-options" | "languages";
+
+function organizationHref(
+  tenantId: string,
+  section: string,
+  selection?: ReportOptionSelection,
+  queryParam?: string | string[],
+  missingParam?: string | string[],
+) {
+  const params = new URLSearchParams({ module: "organization", organization: tenantId, section });
+  if (section === "report-options" && selection) {
+    params.set("optionType", selection.type);
+    if (typeof queryParam === "string" && queryParam) params.set("q", queryParam);
+    if (missingParam === "1") params.set("missing", "1");
+    if (selection.page > 1) params.set("page", String(selection.page));
+  }
+  return `/dashboard?${params}`;
+}
+
+function OrganizationSectionLink({
+  tenantId,
+  section,
+  current,
+  label,
+}: {
+  tenantId: string;
+  section: OrganizationSection;
+  current: string;
+  label: string;
+}) {
+  const active = section === current;
+  return (
+    <Link
+      href={`/dashboard?module=organization&organization=${tenantId}&section=${section}`}
+      aria-current={active ? "page" : undefined}
+      className={`rounded-t-lg px-3 py-2 text-sm font-medium ${active ? "border-b-2 border-emerald-800 text-emerald-900" : "text-stone-600 hover:bg-stone-100"}`}
+    >
+      {label}
+    </Link>
+  );
+}
+
 export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
     <Suspense fallback={<p className="p-8 text-stone-600">Loading dashboard...</p>}>
@@ -113,7 +159,15 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     redirect("/onboarding");
   }
 
-  const { module: moduleId, organization: organizationId } = await searchParams;
+  const {
+    module: moduleId,
+    organization: organizationId,
+    section: sectionParam,
+    optionType: optionTypeParam,
+    q: optionQueryParam,
+    missing: missingParam,
+    page: pageParam,
+  } = await searchParams;
   const selectedModule = modules.find((module) => module.id === (moduleId ?? "trails"));
   const text = translations[await getCurrentDisplayLanguage()];
 
@@ -124,10 +178,49 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
   if ((selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports") && organizationId !== undefined && typeof organizationId !== "string") {
     notFound();
   }
+  if (selectedModule.id === "organization" &&
+      (sectionParam !== undefined &&
+        (typeof sectionParam !== "string" ||
+          !["members", "report-options", "languages"].includes(sectionParam)))) {
+    notFound();
+  }
+  const organizationSection: OrganizationSection =
+    sectionParam === "report-options" || sectionParam === "languages" ? sectionParam : "members";
+  if (selectedModule.id === "organization" && organizationSection === "report-options" &&
+      (optionTypeParam !== undefined &&
+        (typeof optionTypeParam !== "string" || (optionTypeParam !== "status" && optionTypeParam !== "condition")))) {
+    notFound();
+  }
+  const optionType: ReportOptionSelection["type"] = optionTypeParam === "status" ? "status" : "condition";
+  if (selectedModule.id === "organization" && organizationSection === "report-options" &&
+      ((optionQueryParam !== undefined && typeof optionQueryParam !== "string") ||
+        typeof optionQueryParam === "string" && optionQueryParam.length > 100 ||
+        (missingParam !== undefined && missingParam !== "1") ||
+        (pageParam !== undefined && (typeof pageParam !== "string" || !/^\d+$/.test(pageParam))))) {
+    notFound();
+  }
+  const pageNumber = typeof pageParam === "string" && /^\d+$/.test(pageParam) ? Number(pageParam) : 1;
+  if (selectedModule.id === "organization" && organizationSection === "report-options" &&
+      (!Number.isSafeInteger(pageNumber) || pageNumber < 1)) {
+    notFound();
+  }
+  const reportOptionSelection: ReportOptionSelection | undefined =
+    selectedModule.id === "organization" && organizationSection === "report-options"
+      ? {
+          type: optionType,
+          query: typeof optionQueryParam === "string" ? optionQueryParam : "",
+          missingTranslations: missingParam === "1",
+          page: pageNumber,
+        }
+      : undefined;
   const organizationView = selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports"
-    ? await getOrganizationView(session.user.id, typeof organizationId === "string" ? organizationId : undefined)
+    ? await getOrganizationView(session.user.id, typeof organizationId === "string" ? organizationId : undefined, reportOptionSelection)
     : null;
   if (organizationView?.invalidSelection) notFound();
+  if (selectedModule.id === "organization" && organizationSection === "languages" &&
+      organizationView?.selected?.role !== "owner") {
+    notFound();
+  }
   const trails = selectedModule.id === "trails" && organizationView?.selected
     ? await getTrails(session.user.id, organizationView.selected.id) : [];
   const reportOptionsOrganization = selectedModule.id === "conditions-reports"
@@ -141,7 +234,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
           <span className="text-sm font-bold uppercase tracking-[0.2em] text-emerald-800">
             {text.brand}
           </span>
-          <UserPreferencesMenu />
+          <UserPreferencesMenu userName={session.user.name} />
         </div>
       </header>
       <div className="flex flex-1 flex-col sm:flex-row">
@@ -178,19 +271,9 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
           </ul>
         </nav>
         <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12 sm:px-10 sm:py-16">
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-800">
-            {text.workspace}
-          </p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-            {text.welcome}, {session.user.name}
-          </h1>
-          <p className="mt-3 max-w-2xl leading-7 text-stone-600">
-            {text.dashboardDescription}
-          </p>
-
           {organizationView && selectedModule.id === "trails" ? (
-            <section aria-labelledby="module-heading" className="mt-10">
-              <h2 id="module-heading" className="text-2xl font-semibold tracking-tight">{text.trails}</h2>
+            <section aria-labelledby="module-heading">
+              <h1 id="module-heading" className="text-2xl font-semibold tracking-tight">{text.trails}</h1>
               {organizationView.organizations.length > 1 && <nav aria-label={text.selectOrganization} className="mt-4 flex flex-wrap gap-2">
                 {organizationView.organizations.map((organization) => <Link key={organization.id}
                   href={`/dashboard?module=trails&organization=${organization.id}`}
@@ -204,12 +287,17 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
               </> : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
             </section>
           ) : organizationView && selectedModule.id === "organization" ? (
-            <section aria-labelledby="module-heading" className="mt-10 max-w-3xl">
-              <h2 id="module-heading" className="text-2xl font-semibold tracking-tight">{text.organization}</h2>
+            <section aria-labelledby="module-heading">
+              <h1 id="module-heading" className="text-2xl font-semibold tracking-tight">
+                {organizationSection === "members" ? text.members
+                  : organizationSection === "report-options" ? text.reportOptions
+                  : text.requiredLanguages}
+              </h1>
               {organizationView.organizations.length > 1 && (
                 <nav aria-label={text.selectOrganization} className="mt-4 flex flex-wrap gap-2">
                   {organizationView.organizations.map((organization) => (
-                    <Link key={organization.id} href={`/dashboard?module=organization&organization=${organization.id}`}
+                    <Link key={organization.id}
+                      href={organizationHref(organization.id, organizationSection, reportOptionSelection, optionQueryParam, missingParam)}
                       aria-current={organization.id === organizationView.selected?.id ? "page" : undefined}
                       className={`rounded-lg border px-3 py-2 text-sm ${organization.id === organizationView.selected?.id ? "border-emerald-700 bg-emerald-50 font-semibold" : "border-stone-300 bg-white"}`}>
                       {organization.name}
@@ -220,7 +308,14 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
               {organizationView.selected ? (
                 <>
                   <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
-                  <div className="mt-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+                  <nav aria-label={text.organizationSections} className="mt-5 flex flex-wrap gap-2 border-b border-stone-200 pb-3">
+                    <OrganizationSectionLink tenantId={organizationView.selected.id} section="members" current={organizationSection} label={text.members} />
+                    <OrganizationSectionLink tenantId={organizationView.selected.id} section="report-options" current={organizationSection} label={text.reportOptions} />
+                    {organizationView.selected.role === "owner" && (
+                      <OrganizationSectionLink tenantId={organizationView.selected.id} section="languages" current={organizationSection} label={text.requiredLanguages} />
+                    )}
+                  </nav>
+                  {organizationSection === "members" && <div className="mt-4 max-w-3xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
                     <h4 className="text-lg font-semibold">{text.members}</h4>
                     <ul className="mt-3 divide-y divide-stone-200">
                       {organizationView.selected.members.map((member) => (
@@ -229,41 +324,51 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                             <p className="font-medium">{member.name}</p>
                             <p className="text-sm text-stone-600">{member.email} · {member.role ? text[member.role] : text.noRole}</p>
                           </div>
-                          {(organizationView.selected?.role === "owner" && member.role !== "owner" ||
-                            organizationView.selected?.role === "admin" && member.role === "staff") && (
-                            <RemoveMemberForm tenantId={organizationView.selected.id} userId={member.id} name={member.name} />
-                          )}
+                          <div className="flex flex-wrap items-center gap-3">
+                            {organizationView.selected?.role === "owner" && member.role !== "owner" && (
+                              <EditMemberRoleForm tenantId={organizationView.selected.id} userId={member.id} role={member.role} />
+                            )}
+                            {(organizationView.selected?.role === "owner" && member.role !== "owner" ||
+                              organizationView.selected?.role === "admin" && member.role === "staff") && (
+                              <RemoveMemberForm tenantId={organizationView.selected.id} userId={member.id} name={member.name} />
+                            )}
+                          </div>
                         </li>
                       ))}
                     </ul>
                     {(organizationView.selected.role === "owner" || organizationView.selected.role === "admin") && (
-                      <InviteMemberForm key={organizationView.selected.id} tenantId={organizationView.selected.id} canAddAdmin={organizationView.selected.role === "owner"} />
+                      <details className="mt-5 border-t border-stone-200 pt-5">
+                        <summary className="cursor-pointer font-semibold text-emerald-900">{text.inviteMember}</summary>
+                        <InviteMemberForm key={organizationView.selected.id} tenantId={organizationView.selected.id} canAddAdmin={organizationView.selected.role === "owner"} />
+                      </details>
                     )}
-                  </div>
-                  <div className="mt-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+                    <PendingInvitationAcceptance />
+                  </div>}
+                  {organizationSection === "languages" && <div className="mt-4 max-w-3xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
                     <h4 className="text-lg font-semibold">{text.requiredLanguages}</h4>
                     <p className="mt-1 text-sm text-stone-600">{text.requiredLanguagesDescription}</p>
-                    {organizationView.selected.role === "owner" ? (
-                      <LanguagesForm key={organizationView.selected.id} tenantId={organizationView.selected.id} languages={organizationView.selected.languages} />
-                    ) : (
-                      <ul className="mt-4 flex flex-wrap gap-4 text-sm">
-                        {organizationView.selected.languages.map((language) => <li key={language}>{language === "en" ? text.english : text.french}</li>)}
-                      </ul>
-                    )}
-                  </div>
-                  <ReportOptions
+                    <LanguagesForm key={organizationView.selected.id} tenantId={organizationView.selected.id} languages={organizationView.selected.languages} />
+                  </div>}
+                  {organizationSection === "report-options" && <ReportOptions
                     tenantId={organizationView.selected.id}
                     languages={organizationView.selected.languages}
                     options={organizationView.selected.reportOptions}
+                    pageSize={organizationView.selected.reportOptionPageSize}
                     canManage={organizationView.selected.role === "owner" || organizationView.selected.role === "admin"}
-                  />
-                  <div className="mt-4"><AcceptInvitationForm /></div>
+                    selectedType={optionType}
+                    query={typeof optionQueryParam === "string" ? optionQueryParam : ""}
+                    missingTranslations={missingParam === "1"}
+                    page={Math.min(pageNumber, organizationView.selected.reportOptionPageCount)}
+                    pageCount={organizationView.selected.reportOptionPageCount}
+                    total={organizationView.selected.reportOptionTotal}
+                    counts={organizationView.selected.reportOptionCounts}
+                  />}
                 </>
               ) : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
             </section>
           ) : <section
             aria-labelledby="module-heading"
-            className="mt-10 max-w-2xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8"
+            className="max-w-2xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8"
           >
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
               <ModuleIcon className="h-6 w-6">{selectedModule.icon}</ModuleIcon>
@@ -271,15 +376,15 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
             <p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-800">
               {text.comingSoon}
             </p>
-            <h2 id="module-heading" className="mt-2 text-2xl font-semibold tracking-tight">
+            <h1 id="module-heading" className="mt-2 text-2xl font-semibold tracking-tight">
               {text[selectedModule.name]}
-            </h2>
+            </h1>
             <p className="mt-3 leading-7 text-stone-600">
               {text[selectedModule.description]}
             </p>
             {reportOptionsOrganization && (
               <Link
-                href={`/dashboard?module=organization&organization=${reportOptionsOrganization.id}`}
+                href={`/dashboard?module=organization&organization=${reportOptionsOrganization.id}&section=report-options&optionType=condition`}
                 className="mt-5 inline-flex rounded-lg border border-emerald-800 px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
               >
                 {text.reportsOptionsLink}

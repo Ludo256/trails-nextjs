@@ -49,10 +49,11 @@ organization or accept an invitation. Sign-in normally goes to `/dashboard`;
 users carrying an invitation continue to onboarding. The dashboard checks the
 session on the server, redirects unauthenticated users to `/login`, and sends
 users without organization membership to onboarding. It provides sign-out.
-Signed-in users can open User preferences from the top-right menu to change
-their display language between English and French. The preference is saved to
-their account and applies across the app; English is used until a preference is
-saved. Preference changes are captured by the data audit log.
+The dashboard shows the signed-in user's name in the top-right menu, which
+opens User preferences and sign-out. Users can change their display language
+between English and French. The preference is saved to their account and
+applies across the app; English is used until a preference is saved.
+Preference changes are captured by the data audit log.
 The homepage also links signed-in users to the dashboard. Conditions Reports,
 Timeline, and Displays remain placeholder views. In Trails, members can view
 active trails; owners and admins can create, edit, and permanently archive
@@ -62,15 +63,19 @@ form. Archiving also archives descendants. Trail visibility is saved, but
 public pages are not implemented. In Organization,
 members can select among their organizations and view their members, roles,
 and required languages. Owners can invite admins or staff and remove admins,
-staff, or unassigned members. Admins can invite and remove staff. Owners
-cannot be removed through this module. Only owners can change
+staff, or unassigned members, and can change any non-owner member's role
+between admin and staff. Admins can invite and remove staff. Owners cannot be
+removed or have their role changed through this module. Only owners can change
 required languages, which must include at least one of English and French.
+Organization has Members, Report options, and owner-only Languages sub-pages.
 Owners and admins can create, edit, and delete organization-specific report
-statuses and comment labels; members can view them. Names require translations
-for all required organization languages, and edits affect past report labels.
-Deleting options in use by reports or scheduled updates is prevented by
-database constraints. The Conditions Reports placeholder links to these
-settings.
+statuses and comment labels; members can view them. Report options are
+searchable, filterable by missing required translations, and paginated in
+groups of 25. Add and edit forms are shown on demand. Names require
+translations for all required organization languages, and edits affect past
+report labels. Deleting options in use by reports or scheduled updates is
+prevented by database constraints. The Conditions Reports placeholder links
+directly to the comment-label settings.
 Invitations replace immediate account additions. New passwords must be 8 to 128
 characters long.
 Email verification, password reset delivery, and OAuth providers are not

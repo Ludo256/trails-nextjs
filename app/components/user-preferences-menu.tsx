@@ -6,7 +6,7 @@ import { useLocale } from "./locale-provider";
 import { translations } from "@/src/lib/translations";
 import { SignOutButton } from "./sign-out-button";
 
-export function UserPreferencesMenu() {
+export function UserPreferencesMenu({ userName }: { userName?: string }) {
   const locale = useLocale();
   const text = translations[locale];
   const [error, setError] = useState("");
@@ -25,7 +25,10 @@ export function UserPreferencesMenu() {
 
   return (
     <details className="relative">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 [&::-webkit-details-marker]:hidden">
+      <summary
+        aria-label={userName ? `${text.preferences}: ${userName}` : undefined}
+        className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 [&::-webkit-details-marker]:hidden"
+      >
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
@@ -39,7 +42,7 @@ export function UserPreferencesMenu() {
           <circle cx="12" cy="8" r="3" />
           <path d="M5 20a7 7 0 0 1 14 0M19 4v4M17 6h4" />
         </svg>
-        <span>{text.preferences}</span>
+        <span>{userName ?? text.preferences}</span>
       </summary>
       <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-stone-200 bg-white p-4 shadow-lg">
         <label
