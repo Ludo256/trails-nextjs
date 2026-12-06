@@ -1,51 +1,46 @@
-# Authentication and organization access
+# Authentication and authorization
 
-The backend uses Better Auth email/password sessions. Set `BETTER_AUTH_URL` to
-the public backend URL and `BETTER_AUTH_SECRET` to a unique random secret of
-at least 32 characters (for example, generate one with `openssl rand -base64
-32`). Use HTTPS in production. Run `npm run db:migrate` before starting the
-application. The database account must not have `BYPASSRLS` or superuser
-privileges.
+The app uses Better Auth with email/password authentication and PostgreSQL
+sessions. Authentication is available at `/api/auth/**`; the Better Auth
+client is exported from `src/lib/auth-client.ts`.
 
-The authentication endpoints are mounted under `/api/auth`, including Better
-Auth's email sign-up, sign-in, sign-out and session endpoints. Sign-in does not
-require email verification. Password reset and email delivery are not
-configured. Organization mutation requests using browser cookies must originate
-from the `BETTER_AUTH_URL` origin; cross-origin frontend access is not
-configured.
+## Configuration
 
-## Organizations and roles
+Copy `.env.example` to `.env.local` and set:
 
-- `POST /organizations` with `{ "name": "..." }` creates an organization and
-  makes its creator the sole owner.
-- `GET /organizations/:tenantId/members` lists members for an owner or admin.
-- `POST /organizations/:tenantId/invitations` with an email and role (`admin`
-  or `staff`) returns a shareable URL and expiry. Only an owner or admin may
-  invite. There is no email delivery: the inviter must share the link securely.
-  The link contains a secret, expires after 48 hours, and is usable once.
-  The recipient must sign up or sign in with the invited email address before
-  accepting it. Email addresses are not independently verified, so possession
-  of the link is the proof required to accept the invitation; do not share it
-  through public channels.
-- `PATCH /organizations/:tenantId/members/:userId` changes an admin or staff
-  member's role using `{ "role": "admin" }` or `{ "role": "staff" }`.
-- `DELETE /organizations/:tenantId/members/:userId` removes an admin or staff
-  member. Owners cannot be removed or demoted.
-- `POST /organizations/:tenantId/transfer-ownership` with
-  `{ "userId": "..." }` transfers ownership to an existing member. Only the
-  owner can do this; the previous owner becomes an admin.
+- `DATABASE_URL` to the PostgreSQL connection string.
+- `BETTER_AUTH_URL` to the canonical application URL (for local development,
+  `http://localhost:3000`). Production deployments must use HTTPS.
+- `BETTER_AUTH_SECRET` to a unique, high-entropy secret of at least 32
+  characters. Generate one with `openssl rand -base64 32`.
 
-All three roles can update reports. Report endpoints do not exist yet; when
-adding them, use `OrganizationsService.withReportAccess` to perform the
-authorization check and report write within the same tenant transaction. Do
-not rely on tenant membership alone as a report authorization check.
+The Better Auth tables are defined in `src/db/schema/auth.ts`. Apply their
+migration with `pnpm db:migrate`. This migration is intentionally limited to
+the authentication tables; it does not create or migrate the rest of the
+domain schema. Add future database changes as timestamped SQL migrations
+under `drizzle/<timestamp>_<name>/migration.sql` and apply them with the same
+command.
 
-The role migration does not guess an owner for existing organizations. Before
-applying it, an operator must assign the `owner`, `admin`, and `staff` role
-records for each existing organization, exactly one owner, and exactly one
-role per member. The migration fails rather than silently changing ownership
-or discarding existing role assignments.
+## Server-side guards
 
-Set `TEST_DATABASE_URL` to a disposable PostgreSQL database owned by a
-non-superuser without `BYPASSRLS` to run the database integration tests. They
-create and remove isolated schemas.
+Use `getSession` from `src/lib/auth-guard.ts` to read the current session in a
+Server Component, Server Action, or Route Handler. Use `requireSession` when
+authentication is mandatory; it throws `AuthenticationRequiredError` when the
+request is unauthenticated. Callers should translate that into the response
+appropriate to their surface (for example, a 401 for a Route Handler or a
+redirect for a page).
+
+These guards establish identity only. They do not authorize organization or
+resource access.
+
+## Current scope
+
+Email/password sign-up, sign-in, session lookup, and sign-out are provided by
+Better Auth. Email verification, password reset delivery, OAuth providers,
+and authentication UI are not configured.
+
+Organization membership and role tables exist in the domain schema, but
+organization endpoints, membership checks, and role-based authorization are
+not implemented. Add those separately before exposing organization or
+tenant-owned data. In particular, membership alone must not be treated as
+authorization to modify reports.

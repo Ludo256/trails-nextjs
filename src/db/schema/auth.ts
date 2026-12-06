@@ -1,5 +1,5 @@
 import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
-import { createdAt, updatedAt } from "./common.js";
+import { createdAt, updatedAt } from "./common";
 
 // The export names and field names match Better Auth's default Drizzle models.
 export const user = pgTable("user", {

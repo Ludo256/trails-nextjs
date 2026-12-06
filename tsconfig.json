@@ -28,7 +28,9 @@
     "**/*.tsx",
     "../trails-nextjs/.next/types/**/*.ts",
     "../trails-nextjs/.next/dev/types/**/*.ts",
-    "**/*.mts"
+    "**/*.mts",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }
