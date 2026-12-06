@@ -1,0 +1,76 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useEffect, useRef } from "react";
+import { completeOnboarding } from "../actions/organizations";
+import { translations } from "@/src/lib/translations";
+import type { OrganizationActionState } from "@/src/lib/organizations";
+import { useLocale } from "./locale-provider";
+
+const initialState: OrganizationActionState = { status: "idle" };
+const inputClass = "mt-2 block w-full rounded-lg border border-stone-300 bg-white px-4 py-3 text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700";
+const buttonClass = "mt-4 rounded-lg bg-emerald-800 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60";
+
+function Feedback({ state }: { state: OrganizationActionState }) {
+  const text = translations[useLocale()];
+  if (state.status === "idle") return null;
+  const message = state.status === "success" ? text.onboardingDone
+    : state.status === "invalidInvitation" ? text.invitationInvalid
+    : state.status === "invalid" ? text.organizationInvalid
+    : state.status === "forbidden" ? text.organizationForbidden : text.organizationError;
+  return (
+    <div role={state.status === "success" ? "status" : "alert"} className={`mt-3 text-sm ${state.status === "success" ? "text-emerald-800" : "text-red-800"}`}>
+      {message}
+      {state.status === "success" && <Link href="/dashboard?module=organization" className="ml-2 font-semibold underline">{text.openDashboard}</Link>}
+    </div>
+  );
+}
+
+export function CreateOrganizationForm() {
+  const text = translations[useLocale()];
+  const [state, action, pending] = useActionState(completeOnboarding, initialState);
+  useEffect(() => {
+    if (state.status === "success") sessionStorage.removeItem("trails-invitation");
+  }, [state.status]);
+  if (state.status === "success") {
+    return <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"><Feedback state={state} /></div>;
+  }
+  return (
+    <form action={action} className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+      <h2 className="text-xl font-semibold">{text.createOrganization}</h2>
+      <p className="mt-2 text-sm text-stone-600">{text.createOrganizationHint}</p>
+      <input type="hidden" name="kind" value="create" />
+      <label className="mt-4 block text-sm font-semibold">{text.organizationName}
+        <input className={inputClass} name="name" required maxLength={120} />
+      </label>
+      <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.createOrganization}</button>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+export function AcceptInvitationForm() {
+  const text = translations[useLocale()];
+  const [state, action, pending] = useActionState(completeOnboarding, initialState);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const saved = sessionStorage.getItem("trails-invitation");
+    if (saved && inputRef.current) inputRef.current.value = saved;
+  }, []);
+  useEffect(() => {
+    if (state.status === "success") {
+      sessionStorage.removeItem("trails-invitation");
+    }
+  }, [state.status]);
+  return (
+    <form action={action} className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+      <h2 className="text-xl font-semibold">{text.joinOrganization}</h2>
+      <input type="hidden" name="kind" value="accept" />
+      <label className="mt-4 block text-sm font-semibold">{text.invitationLink}
+        <input ref={inputRef} className={inputClass} name="invitation" required autoComplete="off" />
+      </label>
+      <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.acceptInvitation}</button>
+      <Feedback state={state} />
+    </form>
+  );
+}

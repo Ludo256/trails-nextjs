@@ -15,7 +15,8 @@ Copy `.env.example` to `.env.local` and set:
   characters. Generate one with `openssl rand -base64 32`.
 
 The Better Auth tables are defined in `src/db/schema/auth.ts`. Apply the
-authentication, audit, and user-preference migrations with `pnpm db:migrate`.
+authentication, audit, user-preference, and organization migrations with
+`pnpm db:migrate`. The organization migration requires PostgreSQL 14 or newer.
 These do not create or migrate the rest of the domain schema. Add future
 database changes as timestamped SQL migrations under
 `drizzle/<timestamp>_<name>/migration.sql` and apply them with the same command.
@@ -43,22 +44,52 @@ resource access.
 ## Current scope
 
 Email/password sign-up, sign-in, session lookup, and sign-out are provided by
-Better Auth. The `/login` and `/signup` pages use the Better Auth client and
-send users to `/dashboard` on success. The dashboard checks the session on the
-server, redirects unauthenticated users to `/login`, and provides sign-out.
+Better Auth. After sign-up users go to `/onboarding`, where they can create an
+organization or accept an invitation. Sign-in normally goes to `/dashboard`;
+users carrying an invitation continue to onboarding. The dashboard checks the
+session on the server, redirects unauthenticated users to `/login`, and sends
+users without organization membership to onboarding. It provides sign-out.
 Signed-in users can open User preferences from the top-right menu to change
 their display language between English and French. The preference is saved to
 their account and applies across the app; English is used until a preference is
 saved. Preference changes are captured by the data audit log.
-The homepage also links signed-in users to the dashboard. Its navigation rail
-switches between placeholder views for Trails, Conditions Reports, Timeline,
-Displays, and Users; it does not provide module functionality or authorization
-checks. New passwords must be 8 to 128 characters long.
+The homepage also links signed-in users to the dashboard. Trails, Conditions
+Reports, Timeline, and Displays remain placeholder views. In Organization,
+members can select among their organizations and view their members, roles,
+and required languages. Owners can invite admins or staff and remove admins,
+staff, or unassigned members. Admins can invite and remove staff. Owners
+cannot be removed through this module. Only owners can change
+required languages, which must include at least one of English and French.
+Invitations replace immediate account additions. New passwords must be 8 to 128
+characters long.
 Email verification, password reset delivery, and OAuth providers are not
 configured.
 
-Organization membership and role tables exist in the domain schema, but
-organization endpoints, membership checks, and role-based authorization are
-not implemented. Add those separately before exposing organization or
-tenant-owned data. In particular, membership alone must not be treated as
-authorization to modify reports.
+Creating an organization atomically provisions its creator as owner and creates
+the three role rows. Organization names are required and limited to 120
+characters. English and French are required initially.
+
+An owner or admin enters the invited person's email and role and privately
+shares the generated link; no email is sent. Links expire after seven days and
+are single-use. The recipient must sign in or register with the matching email
+and explicitly accept; existing members can also accept invitations from the
+Organization module. Possession of the link is required: email verification is
+not configured, so matching an email address alone does not establish ownership
+of that address. Share links only with the intended recipient. The token is in
+the URL fragment, temporarily stored in the browser tab's session storage while
+signing in or registering, and cleared on successful acceptance or organization
+creation. Only its hash is stored in the database. A link cannot be recovered
+after leaving the invitation form; generate another if needed. Outstanding links
+cannot yet be revoked individually.
+
+Organization management checks the current session, tenant membership and role
+on each operation; the database policies provide additional isolation when
+using a non-owner, non-superuser database role. Table owners and superusers
+bypass row-level security, and database credentials must remain trusted because
+the application sets actor and tenant context. Security-definer database
+functions bootstrap organizations and accept valid invitations atomically.
+The migration role owns these functions and must own the relevant tables (or
+otherwise bypass their RLS); application database roles need permission to
+execute them and insert invitations. Authorization for other
+tenant-owned data is not implemented. In particular, membership alone must not
+be treated as authorization to modify reports.

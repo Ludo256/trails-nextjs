@@ -10,9 +10,9 @@ or independently replicated security log.
 
 ## Data changes
 
-The currently implemented application data is the Better Auth user record and
-the user's display-language preference. Database triggers record user creation,
-actual field changes, and deletion in the same transaction as the write. User
+Database triggers record user, organization, membership, role, user-role, and
+invitation creation, actual field changes, and deletion in the same transaction
+as the write. User
 preferences are recorded with `entity_type` `user_preferences`; user-record
 events use `user`. `entity_id` identifies the record, `operation` is `create`,
 `update`, or `delete`, and `changes` is an object keyed by database column
@@ -38,13 +38,22 @@ is deleted. Display-language changes use an authenticated server action that
 sets this verified actor context in the same transaction. Database-originated
 changes do not imply that the database caller is the affected user.
 
-Organization, trail, report, and scheduling mutations are not implemented yet
-and their schema is not deployed by the current migrations. Their eventual
-implementation must add transactional audit capture, set the verified actor
-and tenant context, and define safe reconstructable per-field changes before
-those write paths are exposed. The existing user trigger does not
-automatically audit other tables. Access control and tenant isolation for
-future audit readers must also be designed before exposing a viewer.
+Organization changes use `entity_type` values `organizations`,
+`organization_memberships`, `roles`, `user_roles`, and `invitations`.
+Organization, role, and invitation entity IDs are their UUIDs; membership and
+user-role entity IDs combine the tenant UUID and user ID with a colon. Changes
+include relevant record fields, including tenant and role IDs. Invitation
+tokens and token hashes are excluded. Organization mutations set the verified
+actor in the same transaction; invitation acceptance is attributed to the
+recipient. Changes made directly by an operator without actor context have an
+unknown actor.
+
+Trail, report, and scheduling mutations are not implemented yet and their schema
+is not deployed by the current migrations. Their eventual implementation must
+add transactional audit capture, set the verified actor and tenant context,
+and define safe reconstructable per-field changes before those write paths are
+exposed. Access control and tenant isolation for future audit readers must also
+be designed before exposing a viewer.
 
 ## Authentication events
 
@@ -78,6 +87,8 @@ determined by the app. No external geolocation service is contacted.
 ## Verification
 
 After `pnpm build`, run the integration test with
-`TEST_DATABASE_URL=<connection string> node --test tests/audit.integration.mjs`.
+`TEST_DATABASE_URL=<connection string> node --test tests/*.integration.mjs`.
 It creates and drops a uniquely named temporary PostgreSQL schema, so the
-database role needs schema creation privileges. Use a disposable test database.
+database role needs schema creation privileges. When the test role can create
+roles, the organization test also creates and drops a temporary restricted role
+to exercise row-level security. Use a disposable test database.

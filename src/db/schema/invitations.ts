@@ -1,47 +1,34 @@
 import { sql } from "drizzle-orm";
-import {
-  check,
-  pgPolicy,
-  pgTable,
-  text,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { foreignKey, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { organizations } from "./organizations.js";
-import { tenantMembershipPolicy } from "./tenant-access.js";
+import { roles } from "./roles.js";
 import { user } from "./auth.js";
 
 export const invitations = pgTable.withRLS(
   "invitations",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    tenantId: uuid("tenant_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
+    tenantId: uuid("tenant_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
-    role: text("role").$type<"admin" | "staff">().notNull(),
+    roleId: uuid("role_id").notNull(),
     tokenHash: text("token_hash").notNull().unique(),
-    invitedBy: text("invited_by")
-      .notNull()
-      .references(() => user.id),
+    invitedBy: text("invited_by").notNull().references(() => user.id),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   },
   (table) => [
-    check("invitations_role_check", sql`${table.role} IN ('admin', 'staff')`),
-    pgPolicy("invitations_tenant_access", {
-      for: "all",
-      using: tenantMembershipPolicy(table.tenantId),
-      withCheck: tenantMembershipPolicy(table.tenantId),
-    }),
-    pgPolicy("invitations_token_access", {
-      for: "select",
-      using: sql`${table.tokenHash} = nullif(current_setting('app.invitation_hash', true), '')`,
-    }),
-    pgPolicy("invitations_token_update", {
-      for: "update",
-      using: sql`${table.tokenHash} = nullif(current_setting('app.invitation_hash', true), '')`,
-      withCheck: sql`${table.tokenHash} = nullif(current_setting('app.invitation_hash', true), '')`,
+    foreignKey({
+      columns: [table.tenantId, table.roleId],
+      foreignColumns: [roles.tenantId, roles.id],
+      name: "invitations_role_fkey",
+    }).onDelete("cascade"),
+    pgPolicy("invitations_insert", {
+      for: "insert",
+      withCheck: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND ${table.invitedBy} = nullif(current_setting('app.user_id', true), '')
+        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = ${table.tenantId} AND r.id = ${table.roleId}
+          AND (organization_actor_role(${table.tenantId}) = 'owner' AND r.name IN ('admin', 'staff')
+            OR organization_actor_role(${table.tenantId}) = 'admin' AND r.name = 'staff'))`,
     }),
   ],
 );

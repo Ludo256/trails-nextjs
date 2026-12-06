@@ -2,6 +2,7 @@ import {
   check,
   foreignKey,
   index,
+  pgPolicy,
   pgTable,
   primaryKey,
   text,
@@ -10,7 +11,6 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { organizationMemberships, organizations } from "./organizations.js";
-import { tenantPolicy } from "./tenant-access.js";
 import { user } from "./auth.js";
 
 export const roles = pgTable.withRLS(
@@ -29,7 +29,10 @@ export const roles = pgTable.withRLS(
       "roles_name_check",
       sql`${table.name} IN ('owner', 'admin', 'staff')`,
     ),
-    tenantPolicy("roles", table.tenantId),
+    pgPolicy("roles_select", {
+      for: "select",
+      using: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(${table.tenantId})`,
+    }),
   ],
 );
 
@@ -61,6 +64,22 @@ export const userRoles = pgTable.withRLS(
       name: "user_roles_role_fkey",
     }).onDelete("cascade"),
     index("user_roles_role_id_idx").on(table.tenantId, table.roleId),
-    tenantPolicy("user_roles", table.tenantId),
+    pgPolicy("user_roles_select", {
+      for: "select",
+      using: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(${table.tenantId})`,
+    }),
+    pgPolicy("user_roles_insert", {
+      for: "insert",
+      withCheck: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = ${table.tenantId} AND r.id = ${table.roleId}
+          AND (organization_actor_role(${table.tenantId}) = 'owner' AND r.name IN ('admin', 'staff')
+            OR organization_actor_role(${table.tenantId}) = 'admin' AND r.name = 'staff'))`,
+    }),
+    pgPolicy("user_roles_delete", {
+      for: "delete",
+      using: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND (organization_actor_role(${table.tenantId}) = 'owner' AND organization_user_role(${table.tenantId}, ${table.userId}) IN ('admin', 'staff')
+          OR organization_actor_role(${table.tenantId}) = 'admin' AND organization_user_role(${table.tenantId}, ${table.userId}) = 'staff')`,
+    }),
   ],
 );

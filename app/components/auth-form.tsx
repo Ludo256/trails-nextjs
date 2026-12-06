@@ -62,7 +62,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         return;
       }
 
-      router.replace("/dashboard");
+      router.replace(isSignup || sessionStorage.getItem("trails-invitation") ? "/onboarding" : "/dashboard");
       router.refresh();
     } catch {
       setError(text.connectionError);

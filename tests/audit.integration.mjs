@@ -24,6 +24,8 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
       "20261205193000_auth",
       "20261205210000_audit",
       "20261205220000_user_preferences",
+      "20261205230000_organizations",
+      "20261205233000_organization_onboarding",
     ]) {
       const source = await readFile(`drizzle/${migration}/migration.sql`, "utf8");
       for (const statement of source.split("--> statement-breakpoint")) {
@@ -88,13 +90,17 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
     const actor = signupBody.user.id;
     let cookie = signup.headers.getSetCookie().map((item) => item.split(";")[0]).join("; ");
     assert.ok(cookie);
+    await db.begin(async (tx) => {
+      await tx`select set_config('app.user_id', ${actor}, true)`;
+      await tx`select create_organization(${randomUUID()}::uuid, 'Audit Test')`;
+    });
 
     const destinations = [
       ["trails", "Trails"],
       ["conditions-reports", "Conditions Reports"],
       ["timeline", "Timeline"],
       ["displays", "Displays"],
-      ["users", "Users"],
+      ["organization", "Organization"],
     ];
     for (const [id, label] of destinations) {
       const dashboard = await fetch(`${base}/dashboard?module=${id}`, { headers: { cookie } });
@@ -105,7 +111,11 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
       assert.ok(selectedLink?.[0].includes(`href="/dashboard?module=${id}"`));
       assert.ok(html.includes(`id="module-heading" class=`));
       assert.ok(html.includes(`>${label}</h2>`));
-      assert.ok(html.includes("Coming soon"));
+      if (id === "organization") {
+        assert.ok(html.includes("Audit Test"));
+      } else {
+        assert.ok(html.includes("Coming soon"));
+      }
     }
     const defaultDashboard = await fetch(`${base}/dashboard`, { headers: { cookie } });
     const defaultHtml = await defaultDashboard.text();

@@ -10,7 +10,6 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt } from "./common.js";
-import { tenantMembershipPolicy } from "./tenant-access.js";
 import { user } from "./auth.js";
 
 export const organizations = pgTable.withRLS(
@@ -32,15 +31,17 @@ export const organizations = pgTable.withRLS(
         AND ${table.targetLanguages} <@ ARRAY['en', 'fr']::text[]
         AND array_position(${table.targetLanguages}, NULL) IS NULL`,
     ),
-    pgPolicy("organizations_tenant_access", {
-      for: "all",
-      using: tenantMembershipPolicy(table.id),
-      withCheck: tenantMembershipPolicy(table.id),
+    pgPolicy("organizations_select", {
+      for: "select",
+      using: sql`${table.id} = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND organization_member(${table.id})`,
     }),
-    pgPolicy("organizations_bootstrap_insert", {
-      for: "insert",
+    pgPolicy("organizations_update", {
+      for: "update",
+      using: sql`${table.id} = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND organization_actor_role(${table.id}) = 'owner'`,
       withCheck: sql`${table.id} = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND nullif(current_setting('app.user_id', true), '') IS NOT NULL`,
+        AND organization_actor_role(${table.id}) = 'owner'`,
     }),
   ],
 );
@@ -61,12 +62,21 @@ export const organizationMemberships = pgTable.withRLS(
   (table) => [
     primaryKey({ columns: [table.tenantId, table.userId] }),
     index("organization_memberships_user_id_idx").on(table.userId),
-    pgPolicy("organization_memberships_self_access", {
-      for: "all",
-      using: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND ${table.userId} = nullif(current_setting('app.user_id', true), '')`,
+    pgPolicy("memberships_select", {
+      for: "select",
+      using: sql`${table.userId} = nullif(current_setting('app.user_id', true), '')
+        OR (${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(${table.tenantId}))`,
+    }),
+    pgPolicy("memberships_insert", {
+      for: "insert",
       withCheck: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND ${table.userId} = nullif(current_setting('app.user_id', true), '')`,
+        AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')`,
+    }),
+    pgPolicy("memberships_delete", {
+      for: "delete",
+      using: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND (organization_actor_role(${table.tenantId}) = 'owner' AND coalesce(organization_user_role(${table.tenantId}, ${table.userId}), 'staff') IN ('admin', 'staff')
+          OR organization_actor_role(${table.tenantId}) = 'admin' AND organization_user_role(${table.tenantId}, ${table.userId}) = 'staff')`,
     }),
   ],
 );

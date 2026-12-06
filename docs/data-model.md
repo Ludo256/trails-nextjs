@@ -16,7 +16,7 @@ Use a reusable multilingual text value with an ID and a column for each
 supported language. French and English are supported initially. Adding another
 language requires a schema change.
 
-Organizations choose their target languages, and their fields are required to
+Organizations choose their target languages, and their fields are intended to
 have translations in those languages. When an organization adds a target
 language, existing values may temporarily lack that translation and must be
 flagged for completion.
@@ -72,7 +72,13 @@ comment can occur only once per update. Reports require a status and are linked
 to an action for the same tenant and trail. Trail visibility is mandatory and
 has no database default.
 
-The schema provides the data structures, not the complete application behavior:
+The organization, membership, and role tables are deployed by migrations.
+Organization members can view their organization and membership list, owners
+and admins can invite and remove members according to their roles, and owners
+can change required languages. Users create an organization or accept an
+invitation after sign-up; the organization creator becomes its owner.
+The remaining domain schema provides data structures, not complete application
+behavior:
 
 - Scheduling and processing updates, edits and cancellations, and enforcing the
   first effective update's status are not implemented.
@@ -82,8 +88,9 @@ The schema provides the data structures, not the complete application behavior:
 - Required-translation validation, identifying incomplete values, and 3D path
   validation are not implemented.
 - Creation sequence is stored for ordering; no worker currently applies updates.
-- Audit capture currently covers user records, not the unimplemented domain
-  write paths. See [auditing](./auditing.md).
+- Audit capture covers user records, organization records, memberships, and
+  user roles, not the unimplemented trail and report write paths. See
+  [auditing](./auditing.md).
 
 The forward migration to this model requires existing trails, statuses, and
 conditions to be empty. It stops before modifying the schema if any exist;
