@@ -14,15 +14,18 @@ Copy `.env.example` to `.env.local` and set:
 - `BETTER_AUTH_SECRET` to a unique, high-entropy secret of at least 32
   characters. Generate one with `openssl rand -base64 32`.
 
-The Better Auth tables are defined in `src/db/schema/auth.ts`. Apply their
-migration with `pnpm db:migrate`. This migration is intentionally limited to
-the authentication tables; it does not create or migrate the rest of the
-domain schema. Add future database changes as timestamped SQL migrations
+The Better Auth tables are defined in `src/db/schema/auth.ts`. Apply the
+authentication and audit migrations with `pnpm db:migrate`. These do not
+create or migrate the rest of the domain schema. Add future database changes as timestamped SQL migrations
 under `drizzle/<timestamp>_<name>/migration.sql` and apply them with the same
 command. The migration command uses development `.env` files by default; set
 `NODE_ENV=production` when migrating a production deployment so the same
 production environment files are used. Ensure the command and the running
 application use the same `DATABASE_URL`.
+
+Authentication security events and user-record changes are audited; see
+[auditing](./auditing.md) for scope, privacy, trusted proxy configuration, and
+limitations.
 
 ## Server-side guards
 

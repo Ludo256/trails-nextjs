@@ -4,7 +4,11 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { getDb } from "../db/index";
 import { account, session, user, verification } from "../db/schema/auth";
 
-function createAuth() {
+type AuthDatabase =
+  | ReturnType<typeof getDb>
+  | Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+export function createAuth(database: AuthDatabase = getDb()) {
   const authSecret = process.env.BETTER_AUTH_SECRET;
   if (!authSecret || authSecret.length < 32) {
     throw new Error("BETTER_AUTH_SECRET must be set to at least 32 characters.");
@@ -20,7 +24,7 @@ function createAuth() {
   return betterAuth({
     baseURL: authUrl,
     secret: authSecret,
-    database: drizzleAdapter(getDb(), {
+    database: drizzleAdapter(database, {
       provider: "pg",
       schema: { user, session, account, verification },
     }),

@@ -7,3 +7,4 @@ export * from "./schema/trails.js";
 export * from "./schema/conditions.js";
 export * from "./schema/scheduled-actions.js";
 export * from "./schema/reports.js";
+export * from "./schema/audit.js";

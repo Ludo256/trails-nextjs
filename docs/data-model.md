@@ -82,6 +82,8 @@ The schema provides the data structures, not the complete application behavior:
 - Required-translation validation, identifying incomplete values, and 3D path
   validation are not implemented.
 - Creation sequence is stored for ordering; no worker currently applies updates.
+- Audit capture currently covers user records, not the unimplemented domain
+  write paths. See [auditing](./auditing.md).
 
 The forward migration to this model requires existing trails, statuses, and
 conditions to be empty. It stops before modifying the schema if any exist;
