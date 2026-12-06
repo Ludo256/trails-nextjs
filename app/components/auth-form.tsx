@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/src/lib/auth-client";
+import { translations } from "@/src/lib/translations";
+import { useLocale } from "./locale-provider";
 
 const inputClassName =
   "mt-2 block w-full rounded-lg border border-stone-300 bg-white px-4 py-3 text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
+  const text = translations[useLocale()];
   const isSignup = mode === "signup";
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -25,11 +28,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     if (isSignup) {
       const name = String(formData.get("name") ?? "").trim();
       if (!name) {
-        setError("Please enter your name.");
+        setError(text.enterName);
         return;
       }
       if (password !== formData.get("confirmPassword")) {
-        setError("Passwords do not match.");
+        setError(text.passwordsMismatch);
         return;
       }
     }
@@ -49,12 +52,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       if (result.error) {
         setError(
           result.error.status === 429
-            ? "Too many attempts. Please wait a moment and try again."
+            ? text.tooManyAttempts
             : isSignup && result.error.status === 422
-              ? "Could not create an account with this email. Try signing in instead."
+              ? text.signupError
               : !isSignup && result.error.status === 401
-                ? "Incorrect email or password."
-                : "Something went wrong. Please try again.",
+                ? text.loginError
+                : text.genericAuthError,
         );
         return;
       }
@@ -62,7 +65,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       router.replace("/dashboard");
       router.refresh();
     } catch {
-      setError("Could not connect. Please check your connection and try again.");
+      setError(text.connectionError);
     } finally {
       setPending(false);
     }
@@ -73,7 +76,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       {isSignup && (
         <div>
           <label htmlFor="name" className="text-sm font-semibold text-stone-800">
-            Name
+            {text.name}
           </label>
           <input
             id="name"
@@ -87,7 +90,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       )}
       <div>
         <label htmlFor="email" className="text-sm font-semibold text-stone-800">
-          Email address
+          {text.email}
         </label>
         <input
           id="email"
@@ -100,7 +103,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       </div>
       <div>
         <label htmlFor="password" className="text-sm font-semibold text-stone-800">
-          Password
+          {text.password}
         </label>
         <input
           id="password"
@@ -115,7 +118,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         />
         {isSignup && (
           <p id="password-hint" className="mt-2 text-sm text-stone-500">
-            Use 8 to 128 characters.
+            {text.passwordHint}
           </p>
         )}
       </div>
@@ -125,7 +128,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             htmlFor="confirmPassword"
             className="text-sm font-semibold text-stone-800"
           >
-            Confirm password
+            {text.confirmPassword}
           </label>
           <input
             id="confirmPassword"
@@ -149,19 +152,19 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       >
         {pending
           ? isSignup
-            ? "Creating account..."
-            : "Signing in..."
+            ? text.creatingAccount
+            : text.signingIn
           : isSignup
-            ? "Create account"
-            : "Sign in"}
+            ? text.createAccount
+            : text.signIn}
       </button>
       <p className="text-center text-sm text-stone-600">
-        {isSignup ? "Already have an account? " : "New to Trails? "}
+        {isSignup ? text.alreadyHaveAccount : text.newToTrails}
         <Link
           href={isSignup ? "/login" : "/signup"}
           className="font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-950"
         >
-          {isSignup ? "Sign in" : "Create an account"}
+          {isSignup ? text.signIn : text.createAccount}
         </Link>
       </p>
     </form>

@@ -3,9 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/src/lib/auth-client";
+import { translations } from "@/src/lib/translations";
+import { useLocale } from "./locale-provider";
 
 export function SignOutButton({ returnHome = false }: { returnHome?: boolean }) {
   const router = useRouter();
+  const text = translations[useLocale()];
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
 
@@ -16,7 +19,7 @@ export function SignOutButton({ returnHome = false }: { returnHome?: boolean }) 
     try {
       const result = await authClient.signOut();
       if (result.error) {
-        setError("Could not sign out. Please try again.");
+        setError(text.signOutError);
         return;
       }
 
@@ -25,7 +28,7 @@ export function SignOutButton({ returnHome = false }: { returnHome?: boolean }) 
         router.refresh();
       }
     } catch {
-      setError("Could not connect. Please check your connection and try again.");
+      setError(text.connectionError);
     } finally {
       setSigningOut(false);
     }
@@ -37,9 +40,9 @@ export function SignOutButton({ returnHome = false }: { returnHome?: boolean }) 
         type="button"
         onClick={signOut}
         disabled={signingOut}
-        className="rounded-lg border border-stone-300 bg-white px-5 py-3 text-sm font-semibold text-stone-800 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+        className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-stone-800 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
       >
-        {signingOut ? "Signing out..." : "Sign out"}
+        {signingOut ? text.signingOut : text.signOut}
       </button>
       {error && (
         <p role="alert" className="mt-3 text-sm text-red-800">

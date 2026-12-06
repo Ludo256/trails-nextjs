@@ -15,10 +15,11 @@ Copy `.env.example` to `.env.local` and set:
   characters. Generate one with `openssl rand -base64 32`.
 
 The Better Auth tables are defined in `src/db/schema/auth.ts`. Apply the
-authentication and audit migrations with `pnpm db:migrate`. These do not
-create or migrate the rest of the domain schema. Add future database changes as timestamped SQL migrations
-under `drizzle/<timestamp>_<name>/migration.sql` and apply them with the same
-command. The migration command uses development `.env` files by default; set
+authentication, audit, and user-preference migrations with `pnpm db:migrate`.
+These do not create or migrate the rest of the domain schema. Add future
+database changes as timestamped SQL migrations under
+`drizzle/<timestamp>_<name>/migration.sql` and apply them with the same command.
+The migration command uses development `.env` files by default; set
 `NODE_ENV=production` when migrating a production deployment so the same
 production environment files are used. Ensure the command and the running
 application use the same `DATABASE_URL`.
@@ -45,6 +46,10 @@ Email/password sign-up, sign-in, session lookup, and sign-out are provided by
 Better Auth. The `/login` and `/signup` pages use the Better Auth client and
 send users to `/dashboard` on success. The dashboard checks the session on the
 server, redirects unauthenticated users to `/login`, and provides sign-out.
+Signed-in users can open User preferences from the top-right menu to change
+their display language between English and French. The preference is saved to
+their account and applies across the app; English is used until a preference is
+saved. Preference changes are captured by the data audit log.
 The homepage also links signed-in users to the dashboard. Its navigation rail
 switches between placeholder views for Trails, Conditions Reports, Timeline,
 Displays, and Users; it does not provide module functionality or authorization

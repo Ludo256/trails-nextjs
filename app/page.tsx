@@ -1,17 +1,23 @@
+"use client";
+
 import { AccountStatus } from "./components/account-status";
+import { useLocale } from "./components/locale-provider";
+import { translations } from "@/src/lib/translations";
 
 export default function Home() {
+  const text = translations[useLocale()];
+
   return (
-    <main className="flex flex-1 items-center justify-center bg-stone-50 px-6 py-16 text-stone-900">
+    <main className="relative flex flex-1 items-center justify-center bg-stone-50 px-6 py-16 text-stone-900">
       <div className="w-full max-w-xl">
         <p className="text-sm font-bold uppercase tracking-[0.2em] text-emerald-800">
-          Trails
+          {text.brand}
         </p>
         <h1 className="mt-5 text-4xl font-semibold tracking-tight sm:text-5xl">
-          Better days on the trails.
+          {text.homeTitle}
         </h1>
         <p className="mt-5 max-w-lg text-lg leading-8 text-stone-600">
-          Sign in to your account or create one to get started.
+          {text.homeDescription}
         </p>
         <AccountStatus />
       </div>

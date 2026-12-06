@@ -10,11 +10,13 @@ or independently replicated security log.
 
 ## Data changes
 
-The currently implemented application data is the Better Auth user record.
-A database trigger records its creation, actual field changes, and deletion in
-the same transaction as the write. `entity_type` and `entity_id` identify the
-record; `operation` is `create`, `update`, or `delete`. `changes` is an object
-keyed by database column name:
+The currently implemented application data is the Better Auth user record and
+the user's display-language preference. Database triggers record user creation,
+actual field changes, and deletion in the same transaction as the write. User
+preferences are recorded with `entity_type` `user_preferences`; user-record
+events use `user`. `entity_id` identifies the record, `operation` is `create`,
+`update`, or `delete`, and `changes` is an object keyed by database column
+name:
 
 - Creation records each field as `{"after": value}`.
 - Updates include only changed fields, as `{"before": value, "after": value}`.
@@ -32,8 +34,9 @@ verified session. Self-registration without a session attributes the creation
 to the new user. A user change made outside this route must set
 `app.user_id` in the same transaction; otherwise the actor is recorded as
 unknown (`NULL`), rather than guessed. Actor IDs are retained even if the user
-is deleted. Database-originated changes do not imply that the database caller
-is the affected user.
+is deleted. Display-language changes use an authenticated server action that
+sets this verified actor context in the same transaction. Database-originated
+changes do not imply that the database caller is the affected user.
 
 Organization, trail, report, and scheduling mutations are not implemented yet
 and their schema is not deployed by the current migrations. Their eventual

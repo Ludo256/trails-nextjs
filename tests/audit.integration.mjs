@@ -20,7 +20,11 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
 
   try {
     await admin.unsafe(`CREATE SCHEMA "${schema}"`);
-    for (const migration of ["20261205193000_auth", "20261205210000_audit"]) {
+    for (const migration of [
+      "20261205193000_auth",
+      "20261205210000_audit",
+      "20261205220000_user_preferences",
+    ]) {
       const source = await readFile(`drizzle/${migration}/migration.sql`, "utf8");
       for (const statement of source.split("--> statement-breakpoint")) {
         if (statement.trim()) await db.unsafe(statement);
@@ -106,6 +110,20 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
     const defaultDashboard = await fetch(`${base}/dashboard`, { headers: { cookie } });
     const defaultHtml = await defaultDashboard.text();
     assert.ok(defaultHtml.match(/<a[^>]*aria-current="page"[^>]*>/)?.[0].includes('href="/dashboard?module=trails"'));
+
+    await db.begin(async (tx) => {
+      await tx`select set_config('app.user_id', ${actor}, true)`;
+      await tx`insert into user_preferences (user_id, display_language) values (${actor}, 'fr')`;
+    });
+    const frenchDashboard = await fetch(`${base}/dashboard`, { headers: { cookie } });
+    const frenchDashboardHtml = await frenchDashboard.text();
+    assert.ok(frenchDashboardHtml.includes("Sentiers"));
+    assert.ok(frenchDashboardHtml.includes("Préférences utilisateur"));
+    const frenchHome = await fetch(base, { headers: { cookie } });
+    assert.ok((await frenchHome.text()).includes("De belles journées sur les sentiers."));
+    const frenchLogin = await fetch(`${base}/login`, { headers: { cookie } });
+    assert.ok((await frenchLogin.text()).includes("Adresse courriel"));
+
     const invalidDashboard = await fetch(`${base}/dashboard?module=unknown`, { headers: { cookie } });
     const invalidHtml = await invalidDashboard.text();
     assert.ok(invalidHtml.includes("This page could not be found."));
@@ -144,7 +162,7 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
     cookie = login.headers.getSetCookie().map((item) => item.split(";")[0]).join("; ");
     assert.ok(cookie);
 
-    const changes = await db`select * from data_audit_events order by id`;
+    const changes = await db`select * from data_audit_events where entity_type = 'user' order by id`;
     assert.equal(changes.length, 2);
     assert.equal(changes[0].actor_id, actor);
     assert.equal(changes[0].entity_id, actor);
@@ -154,6 +172,13 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
     assert.equal(changes[1].operation, "update");
     assert.deepEqual(changes[1].changes.name, { before: "Original", after: "Changed" });
     assert.deepEqual(Object.keys(changes[1].changes).sort(), ["name", "updated_at"]);
+    const preferenceChanges = await db`
+      select * from data_audit_events where entity_type = 'user_preferences' order by id
+    `;
+    assert.equal(preferenceChanges.length, 1);
+    assert.equal(preferenceChanges[0].actor_id, actor);
+    assert.equal(preferenceChanges[0].entity_id, actor);
+    assert.deepEqual(preferenceChanges[0].changes.display_language, { after: "fr" });
 
     const auth = await db`select * from authentication_audit_events order by id`;
     assert.deepEqual(auth.map((row) => [row.event, row.outcome]), [
@@ -177,7 +202,7 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
       await tx`update "user" set name = 'Rolled back' where id = ${actor}`;
       throw new Error("rollback test");
     }), /rollback test/);
-    const afterRollback = await db`select * from data_audit_events order by id`;
+    const afterRollback = await db`select * from data_audit_events where entity_type = 'user' order by id`;
     assert.equal(afterRollback.length, 2);
     const users = await db`select name from "user" where id = ${actor}`;
     assert.equal(users[0].name, "Changed");

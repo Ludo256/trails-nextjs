@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense, type ReactNode } from "react";
+import { LocaleProvider } from "./components/locale-provider";
+import { getCurrentDisplayLanguage } from "@/src/lib/user-preferences";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,13 +20,22 @@ export const metadata: Metadata = {
   description: "Trail information for your community.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <Suspense fallback={<LocaleProvider locale="en">{children}</LocaleProvider>}>
+          <LocalizedApp>{children}</LocalizedApp>
+        </Suspense>
+      </body>
     </html>
   );
+}
+
+async function LocalizedApp({ children }: { children: ReactNode }) {
+  const locale = await getCurrentDisplayLanguage();
+  return <LocaleProvider locale={locale}>{children}</LocaleProvider>;
 }

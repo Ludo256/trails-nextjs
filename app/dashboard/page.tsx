@@ -3,20 +3,22 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { getSession } from "@/src/lib/auth-guard";
-import { SignOutButton } from "../components/sign-out-button";
+import { getCurrentDisplayLanguage } from "@/src/lib/user-preferences";
+import { translations } from "@/src/lib/translations";
+import { UserPreferencesMenu } from "../components/user-preferences-menu";
 
 export const metadata: Metadata = { title: "Dashboard | Trails" };
 
 const modules: {
   id: string;
-  name: string;
-  description: string;
+  name: keyof typeof translations.en;
+  description: keyof typeof translations.en;
   icon: ReactNode;
 }[] = [
   {
     id: "trails",
-    name: "Trails",
-    description: "Manage trail data, metadata, and hierarchy.",
+    name: "trails",
+    description: "trailsDescription",
     icon: (
       <>
         <path d="m3 19 6-10 4 6 2-3 6 7H3Z" />
@@ -27,8 +29,8 @@ const modules: {
   },
   {
     id: "conditions-reports",
-    name: "Conditions Reports",
-    description: "Prepare reports to keep the public informed about trail conditions.",
+    name: "conditionsReports",
+    description: "conditionsReportsDescription",
     icon: (
       <>
         <path d="M6 3h8l4 4v14H6z" />
@@ -38,8 +40,8 @@ const modules: {
   },
   {
     id: "timeline",
-    name: "Timeline",
-    description: "See recent changes and upcoming scheduled changes.",
+    name: "timeline",
+    description: "timelineDescription",
     icon: (
       <>
         <circle cx="12" cy="12" r="9" />
@@ -49,8 +51,8 @@ const modules: {
   },
   {
     id: "displays",
-    name: "Displays",
-    description: "Create and edit views that present selected trail conditions.",
+    name: "displays",
+    description: "displaysDescription",
     icon: (
       <>
         <rect x="3" y="4" width="18" height="14" rx="2" />
@@ -60,8 +62,8 @@ const modules: {
   },
   {
     id: "users",
-    name: "Users",
-    description: "Manage users, membership, and roles.",
+    name: "users",
+    description: "usersDescription",
     icon: (
       <>
         <circle cx="9" cy="8" r="3" />
@@ -105,6 +107,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
 
   const { module: moduleId } = await searchParams;
   const selectedModule = modules.find((module) => module.id === (moduleId ?? "trails"));
+  const text = translations[await getCurrentDisplayLanguage()];
 
   if (!selectedModule) {
     notFound();
@@ -115,14 +118,14 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
       <header className="border-b border-stone-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-5 sm:px-8">
           <span className="text-sm font-bold uppercase tracking-[0.2em] text-emerald-800">
-            Trails
+            {text.brand}
           </span>
-          <SignOutButton returnHome />
+          <UserPreferencesMenu />
         </div>
       </header>
       <div className="flex flex-1 flex-col sm:flex-row">
         <nav
-          aria-label="Workspace modules"
+          aria-label={text.workspaceModules}
           className="border-b border-stone-200 bg-white sm:w-28 sm:shrink-0 sm:border-r sm:border-b-0"
         >
           <ul className="grid grid-cols-5 gap-1 px-1 py-3 sm:sticky sm:top-0 sm:flex sm:flex-col sm:gap-2 sm:px-2 sm:py-6">
@@ -145,7 +148,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                       <ModuleIcon className="h-6 w-6">{module.icon}</ModuleIcon>
                     </span>
                     <span className={selected ? "font-semibold text-emerald-900" : undefined}>
-                      {module.name}
+                      {text[module.name]}
                     </span>
                   </Link>
                 </li>
@@ -155,14 +158,13 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
         </nav>
         <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12 sm:px-10 sm:py-16">
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-800">
-            Your workspace
+            {text.workspace}
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-            Welcome, {session.user.name}
+            {text.welcome}, {session.user.name}
           </h1>
           <p className="mt-3 max-w-2xl leading-7 text-stone-600">
-            Your trail management workspace is taking shape. Choose a module to
-            see what is coming to Trails.
+            {text.dashboardDescription}
           </p>
 
           <section
@@ -173,13 +175,13 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
               <ModuleIcon className="h-6 w-6">{selectedModule.icon}</ModuleIcon>
             </div>
             <p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-800">
-              Coming soon
+              {text.comingSoon}
             </p>
             <h2 id="module-heading" className="mt-2 text-2xl font-semibold tracking-tight">
-              {selectedModule.name}
+              {text[selectedModule.name]}
             </h2>
             <p className="mt-3 leading-7 text-stone-600">
-              {selectedModule.description}
+              {text[selectedModule.description]}
             </p>
           </section>
         </main>
