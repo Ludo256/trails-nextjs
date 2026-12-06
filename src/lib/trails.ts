@@ -48,13 +48,12 @@ export async function changeTrail(actorId: string, change: TrailChange): Promise
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${actorId}, true), set_config('app.tenant_id', ${change.tenantId}, true)`);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${change.tenantId}, 0))`);
-    const [actor] = await tx.execute<{ role: string; target_languages: string[] }>(sql`
-      select r.name as role, o.target_languages from organizations o
+    const permission = change.kind === "archive" ? "trails_delete" : change.id ? "trails_update" : "trails_create";
+    const [actor] = await tx.execute<{ allowed: boolean; target_languages: string[] }>(sql`
+      select organization_can(o.id, ${permission}) as allowed, o.target_languages from organizations o
       join organization_memberships m on m.tenant_id = o.id and m.user_id = ${actorId}
-      join user_roles ur on ur.tenant_id = m.tenant_id and ur.user_id = m.user_id
-      join roles r on r.tenant_id = ur.tenant_id and r.id = ur.role_id
       where o.id = ${change.tenantId}`);
-    if (!actor || !["owner", "admin"].includes(actor.role)) return { status: "forbidden" };
+    if (!actor?.allowed) return { status: "forbidden" };
     if (!actor.target_languages.every(isLocale)) throw new Error("Organization languages are invalid.");
 
     if (change.kind === "archive") {

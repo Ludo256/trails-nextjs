@@ -5,6 +5,7 @@ import { updateDisplayLanguage } from "../actions/user-preferences";
 import { useLocale } from "./locale-provider";
 import { translations } from "@/src/lib/translations";
 import { SignOutButton } from "./sign-out-button";
+import { Select } from "./select";
 
 export function UserPreferencesMenu({ userName }: { userName?: string }) {
   const locale = useLocale();
@@ -51,16 +52,14 @@ export function UserPreferencesMenu({ userName }: { userName?: string }) {
         >
           {text.displayLanguage}
         </label>
-        <select
+        <Select
           id="display-language"
           value={locale}
           disabled={pending}
-          onChange={(event) => changeLanguage(event.currentTarget.value)}
-          className="mt-2 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
-        >
-          <option value="en">{text.english}</option>
-          <option value="fr">{text.french}</option>
-        </select>
+          onValueChange={changeLanguage}
+          className="mt-2 w-full py-2.5"
+          options={[{ value: "en", label: text.english }, { value: "fr", label: text.french }]}
+        />
         {pending && <p className="mt-2 text-sm text-stone-600">{text.saving}</p>}
         {error && (
           <p role="alert" className="mt-2 text-sm text-red-800">

@@ -70,13 +70,13 @@ export const organizationMemberships = pgTable.withRLS(
     pgPolicy("memberships_insert", {
       for: "insert",
       withCheck: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')`,
+        AND organization_actor_role(${table.tenantId}) = 'owner'`,
     }),
     pgPolicy("memberships_delete", {
       for: "delete",
       using: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND (organization_actor_role(${table.tenantId}) = 'owner' AND coalesce(organization_user_role(${table.tenantId}, ${table.userId}), 'staff') IN ('admin', 'staff')
-          OR organization_actor_role(${table.tenantId}) = 'admin' AND organization_user_role(${table.tenantId}, ${table.userId}) = 'staff')`,
+        AND organization_actor_role(${table.tenantId}) = 'owner'
+        AND organization_user_role(${table.tenantId}, ${table.userId}) IS DISTINCT FROM 'owner'`,
     }),
   ],
 );

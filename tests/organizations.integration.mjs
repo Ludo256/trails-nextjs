@@ -44,12 +44,34 @@ test("organization members, languages, authorization and auditing", { skip: !dat
   let restrictedRoleCreated = false;
   try {
     await admin.unsafe(`CREATE SCHEMA "${schema}"`);
-    for (const migration of ["20261205193000_auth", "20261205210000_audit", "20261205220000_user_preferences", "20261205230000_organizations", "20261205233000_organization_onboarding", "20261206000000_trails", "20261206010000_report_options"]) {
+    const legacyTenant = randomUUID();
+    for (const migration of ["20261205193000_auth", "20261205210000_audit", "20261205220000_user_preferences", "20261205230000_organizations", "20261205233000_organization_onboarding", "20261206000000_trails", "20261206010000_report_options", "20261206020000_custom_roles"]) {
+      if (migration === "20261206020000_custom_roles") {
+        await db`drop policy multilingual_texts_delete on multilingual_texts`;
+        await db`insert into "user" (id, name, email) values ('legacy-owner', 'Owner', 'legacy-owner@example.test'), ('legacy-staff', 'Staff', 'legacy-staff@example.test')`;
+        await db`insert into organizations (id, name) values (${legacyTenant}, 'Legacy')`;
+        await db`insert into roles (tenant_id, name) select ${legacyTenant}, unnest(array['owner','admin','staff'])`;
+        await db`insert into organization_memberships (tenant_id, user_id) values (${legacyTenant}, 'legacy-owner'), (${legacyTenant}, 'legacy-staff')`;
+        await db`insert into user_roles (tenant_id, user_id, role_id)
+          select ${legacyTenant}, case when name = 'owner' then 'legacy-owner' else 'legacy-staff' end, id
+          from roles where tenant_id = ${legacyTenant} and name in ('owner', 'staff')`;
+        await db`insert into invitations (tenant_id, email, role_id, token_hash, invited_by, expires_at, accepted_at)
+          select ${legacyTenant}, 'legacy@example.test', id, 'accepted', 'legacy-owner', now() + interval '1 day', now()
+          from roles where tenant_id = ${legacyTenant} and name = 'staff'`;
+        await db`insert into invitations (tenant_id, email, role_id, token_hash, invited_by, expires_at)
+          select ${legacyTenant}, 'pending@example.test', id, 'pending', 'legacy-owner', now() + interval '1 day'
+          from roles where tenant_id = ${legacyTenant} and name = 'staff'`;
+      }
       const source = await readFile(`drizzle/${migration}/migration.sql`, "utf8");
       for (const statement of source.split("--> statement-breakpoint")) {
         if (statement.trim()) await db.unsafe(statement);
       }
     }
+    assert.deepEqual((await db`select name from roles where tenant_id = ${legacyTenant}`).map((row) => row.name), ["owner"]);
+    assert.equal((await db`select count(*)::int as count from user_roles where tenant_id = ${legacyTenant} and user_id = 'legacy-staff'`)[0].count, 0);
+    assert.equal((await db`select count(*)::int as count from organization_memberships where tenant_id = ${legacyTenant}`)[0].count, 2);
+    const oldInvitations = await db`select token_hash, role_id from invitations where tenant_id = ${legacyTenant}`;
+    assert.deepEqual(oldInvitations.map((row) => [row.token_hash, row.role_id]), [["accepted", null]]);
     await db.unsafe("CREATE TABLE report_status_reference_fixture (status_id uuid NOT NULL REFERENCES statuses(id) ON DELETE RESTRICT)");
     const [privileges] = await admin`select rolsuper or rolcreaterole as can_create_roles from pg_roles where rolname = current_user`;
     if (privileges.can_create_roles) {
@@ -117,13 +139,19 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     const tenantId = created.id;
     const [ownerRole] = await db`select r.name from user_roles ur join roles r on r.id = ur.role_id where ur.tenant_id = ${tenantId} and ur.user_id = ${owner.id}`;
     assert.equal(ownerRole.name, "owner");
+    assert.equal((await db`select count(*)::int as count from roles where tenant_id = ${tenantId}`)[0].count, 1);
     const otherTenant = randomUUID();
     await db`insert into organizations (id, name) values (${otherTenant}, 'Other')`;
-    await db`insert into roles (tenant_id, name) select ${otherTenant}, unnest(array['owner','admin','staff'])`;
-    for (const [user, role] of [[manager, "admin"], [worker, "staff"]]) {
+    await db`insert into roles (tenant_id, name) values (${otherTenant}, 'owner')`;
+    const [managerName] = await db`insert into multilingual_texts (tenant_id, en, fr) values (${tenantId}, 'Manager', 'Gestionnaire') returning id`;
+    const [workerName] = await db`insert into multilingual_texts (tenant_id, en, fr) values (${tenantId}, 'Worker', 'Employé') returning id`;
+    const [managerRole] = await db`insert into roles (tenant_id, name_id, trails_create, trails_update, trails_delete,
+      statuses_create, statuses_update, statuses_delete, comments_create, comments_update, comments_delete)
+      values (${tenantId}, ${managerName.id}, true, true, true, true, true, true, true, true, true) returning id`;
+    const [workerRole] = await db`insert into roles (tenant_id, name_id) values (${tenantId}, ${workerName.id}) returning id`;
+    for (const [user, roleId] of [[manager, managerRole.id], [worker, workerRole.id]]) {
       await db`insert into organization_memberships (tenant_id, user_id) values (${tenantId}, ${user.id})`;
-      await db`insert into user_roles (tenant_id, user_id, role_id)
-        select ${tenantId}, ${user.id}, id from roles where tenant_id = ${tenantId} and name = ${role}`;
+      await db`insert into user_roles (tenant_id, user_id, role_id) values (${tenantId}, ${user.id}, ${roleId})`;
     }
     await db`insert into organization_memberships (tenant_id, user_id) values (${otherTenant}, ${outsider.id})`;
     await db`insert into user_roles (tenant_id, user_id, role_id)
@@ -177,8 +205,6 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.ok(!workerHtml.includes('section=languages'));
     assert.ok(!(await page(outsider)).includes(owner.email));
     await db`insert into organization_memberships (tenant_id, user_id) values (${otherTenant}, ${owner.id})`;
-    await db`insert into user_roles (tenant_id, user_id, role_id)
-      select ${otherTenant}, ${owner.id}, id from roles where tenant_id = ${otherTenant} and name = 'staff'`;
     const multiOrgHtml = await page(owner);
     assert.ok(multiOrgHtml.includes(`organization=${otherTenant}`));
     const otherOrgHtml = await page(owner, `${base}/dashboard?module=organization&organization=${otherTenant}`);
@@ -192,29 +218,26 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     const reportsHtml = await page(owner, `${base}/dashboard?module=conditions-reports&organization=${tenantId}`);
     assert.ok(reportsHtml.includes(`href="/dashboard?module=organization&amp;organization=${tenantId}&amp;section=report-options&amp;optionType=condition"`));
     const forbiddenLanguages = await fetch(languagesUrl, { headers: { cookie: manager.cookie } });
-    assert.equal(forbiddenLanguages.status, 404);
+    assert.ok(!(await forbiddenLanguages.text()).includes('name="kind" value="languages"'));
 
     const changeWorkerRole = actionFields(ownerHtml, "role");
     changeWorkerRole.set("userId", worker.id);
-    changeWorkerRole.set("role", "admin");
+    changeWorkerRole.set("roleId", managerRole.id);
     await submit(owner, changeWorkerRole);
-    assert.equal((await db`select r.name from user_roles ur join roles r on r.id = ur.role_id
-      where ur.tenant_id = ${tenantId} and ur.user_id = ${worker.id}`)[0].name, "admin");
+    assert.equal((await db`select role_id from user_roles where tenant_id = ${tenantId} and user_id = ${worker.id}`)[0].role_id, managerRole.id);
     const forgedRoleChange = actionFields(ownerHtml, "role");
     forgedRoleChange.set("userId", worker.id);
-    forgedRoleChange.set("role", "staff");
+    forgedRoleChange.set("roleId", workerRole.id);
     await submit(manager, forgedRoleChange);
-    assert.equal((await db`select r.name from user_roles ur join roles r on r.id = ur.role_id
-      where ur.tenant_id = ${tenantId} and ur.user_id = ${worker.id}`)[0].name, "admin");
+    assert.equal((await db`select role_id from user_roles where tenant_id = ${tenantId} and user_id = ${worker.id}`)[0].role_id, managerRole.id);
     const restoreWorkerRole = actionFields(ownerHtml, "role");
     restoreWorkerRole.set("userId", worker.id);
-    restoreWorkerRole.set("role", "staff");
+    restoreWorkerRole.set("roleId", workerRole.id);
     await submit(owner, restoreWorkerRole);
-    assert.equal((await db`select r.name from user_roles ur join roles r on r.id = ur.role_id
-      where ur.tenant_id = ${tenantId} and ur.user_id = ${worker.id}`)[0].name, "staff");
+    assert.equal((await db`select role_id from user_roles where tenant_id = ${tenantId} and user_id = ${worker.id}`)[0].role_id, workerRole.id);
     const changeOwnerRole = actionFields(ownerHtml, "role");
     changeOwnerRole.set("userId", owner.id);
-    changeOwnerRole.set("role", "staff");
+    changeOwnerRole.set("roleId", workerRole.id);
     await submit(owner, changeOwnerRole);
     assert.equal((await db`select r.name from user_roles ur join roles r on r.id = ur.role_id
       where ur.tenant_id = ${tenantId} and ur.user_id = ${owner.id}`)[0].name, "owner");
@@ -223,6 +246,72 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.deepEqual(workerRoleAudit.slice(-4).map((item) => [item.operation, item.actor_id]), [
       ["delete", owner.id], ["create", owner.id], ["delete", owner.id], ["create", owner.id],
     ]);
+
+    const rolesUrl = `${url}&section=roles`;
+    const rolesHtml = await page(owner, rolesUrl);
+    assert.ok(rolesHtml.includes("Manager") && rolesHtml.includes("Worker"));
+    assert.ok(!(await page(manager, rolesUrl)).includes('name="kind" value="roleDelete"'));
+    const roleAction = actionFields(rolesHtml, "roleDelete");
+    roleAction.set("kind", "roleSave");
+    roleAction.delete("id");
+    roleAction.set("en", "Limited");
+    roleAction.set("fr", "Limité");
+    roleAction.append("permissions", "trails_create");
+    roleAction.append("permissions", "statuses_update");
+    roleAction.append("permissions", "comments_delete");
+    roleAction.append("permissions", "reports_create");
+    assert.ok((await submit(owner, roleAction, rolesUrl)).includes("Role saved."));
+    const [limited] = await db`select r.* from roles r join multilingual_texts n on n.id = r.name_id
+      where r.tenant_id = ${tenantId} and n.en = 'Limited'`;
+    assert.ok(limited.trails_create && limited.statuses_update && limited.comments_delete && limited.reports_create);
+    assert.ok(!limited.trails_update && !limited.trails_delete && !limited.statuses_create && !limited.comments_create);
+    const editLimited = actionFields(await page(owner, rolesUrl), "roleDelete");
+    editLimited.set("kind", "roleSave");
+    editLimited.set("id", limited.id);
+    editLimited.set("en", "Limited edited");
+    editLimited.set("fr", "Limité modifié");
+    editLimited.append("permissions", "trails_create");
+    editLimited.append("permissions", "statuses_update");
+    editLimited.append("permissions", "comments_delete");
+    editLimited.append("permissions", "reports_create");
+    await submit(owner, editLimited, rolesUrl);
+    assert.equal((await db`select en from multilingual_texts where id = ${limited.name_id}`)[0].en, "Limited edited");
+    const forgedRole = actionFields(rolesHtml, "roleDelete");
+    forgedRole.set("kind", "roleSave");
+    forgedRole.set("id", limited.id);
+    forgedRole.set("en", "Forged");
+    forgedRole.set("fr", "Falsifié");
+    await submit(manager, forgedRole, rolesUrl);
+    assert.equal((await db`select en from multilingual_texts where id = ${limited.name_id}`)[0].en, "Limited edited");
+    const assignLimited = actionFields(ownerHtml, "role");
+    assignLimited.set("userId", worker.id);
+    assignLimited.set("roleId", limited.id);
+    await submit(owner, assignLimited);
+    const deleteLimited = actionFields(await page(owner, rolesUrl), "roleDelete");
+    deleteLimited.set("id", limited.id);
+    assert.ok((await submit(owner, deleteLimited, rolesUrl)).includes("assigned to a member"));
+    assert.equal((await db`select count(*)::int as count from roles where id = ${limited.id}`)[0].count, 1);
+    const limitedTrailHtml = await page(worker, `${base}/dashboard?module=trails&organization=${tenantId}`);
+    assert.ok(limitedTrailHtml.includes("Add trail"));
+    assert.ok(!limitedTrailHtml.includes("Archive trail"));
+    const limitedStatusHtml = await page(worker, statusOptionsUrl);
+    assert.ok(!limitedStatusHtml.includes("Add option"));
+    assert.ok(!limitedStatusHtml.includes('name="kind" value="reportOptionDelete"'));
+    const limitedCommentHtml = await page(worker, reportOptionsUrl);
+    assert.ok(!limitedCommentHtml.includes("Add option"));
+    restoreWorkerRole.set("roleId", workerRole.id);
+    await submit(owner, restoreWorkerRole);
+    const pendingInvite = actionFields(ownerHtml, "invite");
+    pendingInvite.set("email", candidate.email);
+    pendingInvite.set("roleId", limited.id);
+    const pendingResponse = await submit(owner, pendingInvite);
+    const pendingLink = pendingResponse.match(/https?:\/\/[^"'\\\s]*\/invite#invite=[A-Za-z0-9_-]{43}/)?.[0] ?? "";
+    assert.ok(pendingLink);
+    assert.ok((await submit(owner, deleteLimited, rolesUrl)).includes("pending invitation"));
+    const pendingHash = createHash("sha256").update(pendingLink.split("#invite=")[1]).digest("hex");
+    await db`update invitations set expires_at = now() - interval '1 second' where token_hash = ${pendingHash}`;
+    await submit(owner, deleteLimited, rolesUrl);
+    assert.equal((await db`select count(*)::int as count from roles where id = ${limited.id}`)[0].count, 0);
 
     await db`
       with inserted_name as (
@@ -272,6 +361,29 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.ok((await submit(manager, createCondition, reportOptionsUrl)).includes("Report option saved."));
     const [condition] = await db`select c.id, c.name_id, n.en, n.fr from conditions c join multilingual_texts n on n.id = c.name_id where c.tenant_id = ${tenantId} and n.en = 'Muddy'`;
     assert.deepEqual({ en: condition.en, fr: condition.fr }, { en: "Muddy", fr: "Boueux" });
+    await db`update roles set statuses_update = true, comments_delete = true where id = ${workerRole.id}`;
+    const limitedStatusUpdate = reportOptionFields(await page(owner, statusOptionsUrl), "reportOptionDelete", "status", {
+      id: status.id, en: "Worker updated", fr: "Modifié",
+    });
+    limitedStatusUpdate.set("kind", "reportOptionSave");
+    await submit(worker, limitedStatusUpdate, statusOptionsUrl);
+    assert.equal((await db`select en from multilingual_texts where id = ${status.name_id}`)[0].en, "Worker updated");
+    const limitedStatusCreate = reportOptionFields(await page(owner, statusOptionsUrl), "reportOptionDelete", "status", {
+      en: "Unauthorized", fr: "Non autorisé",
+    });
+    limitedStatusCreate.set("kind", "reportOptionSave");
+    limitedStatusCreate.delete("id");
+    await submit(worker, limitedStatusCreate, statusOptionsUrl);
+    assert.equal((await db`select count(*)::int as count from multilingual_texts where tenant_id = ${tenantId} and en = 'Unauthorized'`)[0].count, 0);
+    const limitedStatusDelete = reportOptionFields(await page(owner, statusOptionsUrl), "reportOptionDelete", "status", { id: status.id });
+    await submit(worker, limitedStatusDelete, statusOptionsUrl);
+    assert.equal((await db`select count(*)::int as count from statuses where id = ${status.id}`)[0].count, 1);
+    const [deleteOnlyName] = await db`insert into multilingual_texts (tenant_id, en, fr) values (${tenantId}, 'Delete only', 'Suppression') returning id`;
+    const [deleteOnlyCondition] = await db`insert into conditions (tenant_id, name_id) values (${tenantId}, ${deleteOnlyName.id}) returning id`;
+    const limitedConditionDelete = reportOptionFields(await page(owner, reportOptionsUrl), "reportOptionDelete", "condition", { id: deleteOnlyCondition.id });
+    await submit(worker, limitedConditionDelete, reportOptionsUrl);
+    assert.equal((await db`select count(*)::int as count from conditions where id = ${deleteOnlyCondition.id}`)[0].count, 0);
+    await db`update roles set statuses_update = false, comments_delete = false where id = ${workerRole.id}`;
     const editStatus = reportOptionFields(await page(manager, statusOptionsUrl), "reportOptionDelete", "status", {
       id: status.id, en: "Open now", fr: "Ouvert maintenant",
     });
@@ -294,11 +406,12 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     await db`delete from multilingual_texts where id = ${conditionFixture.name_id}`;
     assert.equal((await db`select count(*)::int as count from conditions where tenant_id = ${tenantId}`)[0].count, 0);
     assert.equal((await db`select count(*)::int as count from multilingual_texts where id = ${condition.name_id}`)[0].count, 0);
-    assert.ok((await db`select id from data_audit_events where entity_type = 'statuses' and entity_id = ${status.id} and actor_id = ${manager.id} and operation = 'create'`).length === 1);
+    assert.ok((await db`select id from data_audit_events where entity_type = 'statuses' and entity_id = ${status.id} and actor_id = ${owner.id} and operation = 'create'`).length === 1);
     const blockedDelete = reportOptionFields(await page(owner, statusOptionsUrl), "reportOptionDelete", "status", {
       id: status.id,
     });
-    assert.ok((await submit(owner, blockedDelete, statusOptionsUrl)).includes("This option is used by a report"));
+    const blockedDeleteResponse = await submit(owner, blockedDelete, statusOptionsUrl);
+    assert.ok(blockedDeleteResponse.includes("This option is used by a report"), `${output}\n${blockedDeleteResponse.slice(-4000)}`);
     assert.equal((await db`select count(*)::int as count from statuses where id = ${status.id}`)[0].count, 1);
     await db`delete from report_status_reference_fixture where status_id = ${status.id}`;
     if (restrictedRoleCreated) {
@@ -432,6 +545,22 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.ok(trailAudit[1].changes.archived_at.after);
     assert.equal((await db`select count(*)::int as count from data_audit_events where entity_type = 'multilingual_texts' and entity_id = ${root.name_id} and actor_id = ${owner.id}`)[0].count, 1);
 
+    await db`update roles set trails_create = true where id = ${workerRole.id}`;
+    await trailSubmit(worker, trailFields(initialTrails, { en: "Create only", fr: "Création" }));
+    const [createdByWorker] = await db`select t.id, t.name_id from trails t join multilingual_texts n on n.id = t.name_id
+      where t.tenant_id = ${tenantId} and n.en = 'Create only'`;
+    assert.ok(createdByWorker);
+    await trailSubmit(worker, trailFields(initialTrails, { id: createdByWorker.id, en: "Forbidden edit", fr: "Interdit" }));
+    assert.equal((await db`select en from multilingual_texts where id = ${createdByWorker.name_id}`)[0].en, "Create only");
+    const workerArchive = actionFields(await trailPage(owner), "archive");
+    workerArchive.set("id", createdByWorker.id);
+    await trailSubmit(worker, workerArchive);
+    assert.equal((await db`select archived_at from trails where id = ${createdByWorker.id}`)[0].archived_at, null);
+    await db`update roles set trails_create = false, trails_delete = true where id = ${workerRole.id}`;
+    await trailSubmit(worker, workerArchive);
+    assert.ok((await db`select archived_at from trails where id = ${createdByWorker.id}`)[0].archived_at);
+    await db`update roles set trails_delete = false where id = ${workerRole.id}`;
+
     const languages = actionFields(await page(owner, languagesUrl), "languages");
     languages.append("languages", "fr");
     await submit(owner, languages);
@@ -460,18 +589,18 @@ test("organization members, languages, authorization and auditing", { skip: !dat
 
     const forgedAdd = actionFields(ownerHtml, "invite");
     forgedAdd.set("email", candidate.email);
-    forgedAdd.set("role", "admin");
+    forgedAdd.set("roleId", managerRole.id);
     await submit(manager, forgedAdd);
     assert.equal((await db`select count(*)::int as count from organization_memberships where tenant_id = ${tenantId} and user_id = ${candidate.id}`)[0].count, 0);
     const outsiderAdd = actionFields(ownerHtml, "invite");
     outsiderAdd.set("email", candidate.email);
-    outsiderAdd.set("role", "staff");
+    outsiderAdd.set("roleId", workerRole.id);
     await submit(outsider, outsiderAdd);
     assert.equal((await db`select count(*)::int as count from organization_memberships where tenant_id = ${tenantId} and user_id = ${candidate.id}`)[0].count, 0);
-    const managerAdd = actionFields(await page(manager), "invite");
+    const managerAdd = actionFields(await page(owner), "invite");
     managerAdd.set("email", candidate.email);
-    managerAdd.set("role", "staff");
-    const managerResponse = await submit(manager, managerAdd);
+    managerAdd.set("roleId", workerRole.id);
+    const managerResponse = await submit(owner, managerAdd);
     const managerLink = managerResponse.match(/https?:\/\/[^"'\\\s]*\/invite#invite=[A-Za-z0-9_-]{43}/)?.[0] ?? "";
     assert.ok(managerLink);
     const token = managerLink.split("#invite=")[1];
@@ -491,25 +620,27 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.ok((await accept(outsider, managerLink)).includes("This invitation is invalid"));
     const acceptResult = await accept(candidate, managerLink);
     assert.ok(acceptResult.includes("Your organization is ready."), output);
-    assert.equal((await db`select r.name from user_roles ur join roles r on r.id = ur.role_id where ur.tenant_id = ${tenantId} and ur.user_id = ${candidate.id}`)[0].name, "staff");
+    assert.equal((await db`select role_id from user_roles where tenant_id = ${tenantId} and user_id = ${candidate.id}`)[0].role_id, workerRole.id);
     assert.ok((await accept(candidate, managerLink)).includes("This invitation is invalid"));
-    const managerRemove = actionFields(await page(manager), "remove");
+    const managerRemove = actionFields(await page(owner), "remove");
     managerRemove.set("userId", candidate.id);
     await submit(manager, managerRemove);
+    assert.equal((await db`select count(*)::int as count from organization_memberships where tenant_id = ${tenantId} and user_id = ${candidate.id}`)[0].count, 1);
+    await submit(owner, managerRemove);
     assert.equal((await db`select count(*)::int as count from organization_memberships where tenant_id = ${tenantId} and user_id = ${candidate.id}`)[0].count, 0);
     assert.ok((await accept(candidate, managerLink)).includes("This invitation is invalid"));
     const add = actionFields(ownerHtml, "invite");
     add.set("email", candidate.email);
-    add.set("role", "admin");
+    add.set("roleId", managerRole.id);
     const ownerResponse = await submit(owner, add);
     const ownerLink = ownerResponse.match(/https?:\/\/[^"'\\\s]*\/invite#invite=[A-Za-z0-9_-]{43}/)?.[0] ?? "";
     assert.ok(ownerLink);
     await accept(candidate, ownerLink);
-    assert.equal((await db`select r.name from user_roles ur join roles r on r.id = ur.role_id where ur.tenant_id = ${tenantId} and ur.user_id = ${candidate.id}`)[0].name, "admin");
+    assert.equal((await db`select role_id from user_roles where tenant_id = ${tenantId} and user_id = ${candidate.id}`)[0].role_id, managerRole.id);
     const memberAudit = await db`select * from data_audit_events where entity_type = 'organization_memberships' and entity_id = ${`${tenantId}:${candidate.id}`} order by id`;
-    assert.deepEqual(memberAudit.map((item) => [item.operation, item.actor_id]), [["create", candidate.id], ["delete", manager.id], ["create", candidate.id]]);
+    assert.deepEqual(memberAudit.map((item) => [item.operation, item.actor_id]), [["create", candidate.id], ["delete", owner.id], ["create", candidate.id]]);
     const roleAudit = await db`select * from data_audit_events where entity_type = 'user_roles' and entity_id = ${`${tenantId}:${candidate.id}`} order by id`;
-    assert.deepEqual(roleAudit.map((item) => [item.operation, item.actor_id]), [["create", candidate.id], ["delete", manager.id], ["create", candidate.id]]);
+    assert.deepEqual(roleAudit.map((item) => [item.operation, item.actor_id]), [["create", candidate.id], ["delete", owner.id], ["create", candidate.id]]);
     const invitationAudit = await db`select changes from data_audit_events where entity_type = 'invitations'`;
     assert.ok(invitationAudit.length >= 4);
     assert.ok(invitationAudit.every((event) => !("token_hash" in event.changes)));
@@ -527,9 +658,19 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     await submit(owner, removeCandidate);
     assert.equal((await db`select count(*)::int as count from organization_memberships where tenant_id = ${tenantId} and user_id = ${candidate.id}`)[0].count, 0);
     assert.equal((await db`select count(*)::int as count from user_roles where tenant_id = ${tenantId} and user_id = ${candidate.id}`)[0].count, 0);
+    const unassignedInvitation = actionFields(await page(owner), "invite");
+    unassignedInvitation.set("email", candidate.email);
+    unassignedInvitation.set("roleId", "");
+    const unassignedResponse = await submit(owner, unassignedInvitation);
+    const unassignedLink = unassignedResponse.match(/https?:\/\/[^"'\\\s]*\/invite#invite=[A-Za-z0-9_-]{43}/)?.[0] ?? "";
+    assert.ok(unassignedLink);
+    assert.ok((await accept(candidate, unassignedLink)).includes("Your organization is ready."));
+    assert.equal((await db`select count(*)::int as count from organization_memberships where tenant_id = ${tenantId} and user_id = ${candidate.id}`)[0].count, 1);
+    assert.equal((await db`select count(*)::int as count from user_roles where tenant_id = ${tenantId} and user_id = ${candidate.id}`)[0].count, 0);
+    await submit(owner, removeCandidate);
     const expiring = actionFields(await page(owner), "invite");
     expiring.set("email", candidate.email);
-    expiring.set("role", "staff");
+    expiring.set("roleId", workerRole.id);
     const expiringResponse = await submit(owner, expiring);
     const expiringLink = expiringResponse.match(/https?:\/\/[^"'\\\s]*\/invite#invite=[A-Za-z0-9_-]{43}/)?.[0] ?? "";
     assert.ok(expiringLink);

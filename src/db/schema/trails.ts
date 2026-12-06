@@ -37,7 +37,14 @@ export const trails = pgTable.withRLS(
     check("trails_parent_check", sql`${table.parentId} IS NULL OR ${table.parentId} <> ${table.id}`),
     index("trails_parent_idx").on(table.tenantId, table.parentId),
     pgPolicy("trails_select", { for: "select", using: tenantMembershipPolicy(table.tenantId) }),
-    pgPolicy("trails_insert", { for: "insert", withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')` }),
-    pgPolicy("trails_update", { for: "update", using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')`, withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')` }),
+    pgPolicy("trails_insert", { for: "insert", withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trails_create')` }),
+    pgPolicy("trails_update", {
+      for: "update",
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND ${table.archivedAt} IS NULL
+        AND (organization_can(${table.tenantId}, 'trails_update') OR organization_can(${table.tenantId}, 'trails_delete'))`,
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND
+        ((${table.archivedAt} IS NULL AND organization_can(${table.tenantId}, 'trails_update'))
+          OR (${table.archivedAt} IS NOT NULL AND organization_can(${table.tenantId}, 'trails_delete')))`,
+    }),
   ],
 );

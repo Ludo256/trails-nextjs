@@ -28,6 +28,7 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
       "20261205233000_organization_onboarding",
       "20261206000000_trails",
       "20261206010000_report_options",
+      "20261206020000_custom_roles",
     ]) {
       const source = await readFile(`drizzle/${migration}/migration.sql`, "utf8");
       for (const statement of source.split("--> statement-breakpoint")) {

@@ -23,8 +23,8 @@ flagged for completion.
 
 Statuses and comment labels reference multilingual values. Updating a value
 changes the label everywhere that value is referenced, including in past
-reports. Each option has its own multilingual value. Owners and admins can
-create, edit, and delete options; deleting an option referenced by a report or
+reports. Each option has its own multilingual value. Owners and members with
+the relevant permissions can create, edit, and delete options; deleting an option referenced by a report or
 scheduled update is prevented by its foreign-key constraint.
 
 ## Trails and reports
@@ -35,7 +35,7 @@ scheduled update is prevented by its foreign-key constraint.
 - Trails have a tenant-local optional parent, a multilingual name, difficulty
   (`easy`, `moderate`, `hard`, `very_hard`, or `extreme`), and dog and bike
   permissions. Their hierarchy cannot contain cycles.
-- Owners and admins can create and edit trails and permanently archive a trail
+- Owners and members with the relevant permissions can create and edit trails and permanently archive a trail
   and all of its descendants. Archiving retains trail data and history;
   archived trails cannot be edited, selected as parents, restored, or made
   publicly accessible. Active trails are visible to organization members.
@@ -82,16 +82,17 @@ to an action for the same tenant and trail. Trail visibility is mandatory and
 has no database default.
 
 The organization, membership, role, multilingual text, trail, status, and
-comment-label tables are deployed by migrations. Owners and admins can manage
-organization-specific statuses and comment labels in Organization; all
+comment-label tables are deployed by migrations. Owners and members with the
+relevant permissions can manage organization-specific statuses and comment labels in Organization; all
 organization members can view them. Names require translations for the
 organization's target languages, and edits update historical report labels.
-Organization members can view their organization and membership list, owners
-and admins can invite and remove members according to their roles, and owners
-can change required languages. Owners can change any non-owner member's role
-between admin and staff; admins cannot assign or change roles. Users create
-an organization or accept an invitation after sign-up; the organization
-creator becomes its owner.
+Organization members can view their organization and membership list. Owners
+manage members, required languages and multilingual custom roles, and assign
+at most one role to each non-owner member. Custom roles store separate create,
+update and delete permissions for trails, Conditions Reports, statuses and
+comment labels. The protected owner has full access; new organizations have no
+custom roles. Role deletion is blocked while assigned to a member or pending
+invitation. Report permissions are stored for future report write paths.
 The remaining domain schema provides data structures, not complete application
 behavior:
 
@@ -127,6 +128,6 @@ The following details are not yet agreed:
 - The handling of changes that would leave a trail's first effective update
   without a status.
 
-Organization access uses owner, admin, and staff roles; see
+Organization access uses a protected owner and organization-defined roles; see
 [authentication](./authentication.md). Report endpoints still need to enforce
 those permissions when implemented.

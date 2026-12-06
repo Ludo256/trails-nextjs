@@ -102,13 +102,15 @@ function OptionRow({
   type,
   languages,
   option,
-  canManage,
+  canUpdate,
+  canDelete,
 }: {
   tenantId: string;
   type: ReportOption["type"];
   languages: Locale[];
   option: ReportOption;
-  canManage: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
 }) {
   const locale = useLocale();
   const text = translations[locale];
@@ -124,12 +126,12 @@ function OptionRow({
           <p className="font-medium">{label}</p>
           {missingTranslation && <p className="mt-1 text-xs font-medium text-amber-800">{text.reportOptionMissingTranslation}</p>}
         </div>
-        {canManage && (
+        {(canUpdate || canDelete) && (
           <div className="flex items-center gap-2">
-            <button type="button" className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium hover:bg-stone-50" onClick={() => setEditing(!editing)}>
+            {canUpdate && <button type="button" className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium hover:bg-stone-50" onClick={() => setEditing(!editing)}>
               {editing ? text.cancel : text.reportOptionEdit}
-            </button>
-            <form
+            </button>}
+            {canDelete && <form
               action={action}
               onSubmit={(event) => {
                 if (!window.confirm(text.confirmDeleteReportOption)) event.preventDefault();
@@ -145,7 +147,7 @@ function OptionRow({
               >
                 {text.reportOptionDelete}
               </button>
-            </form>
+            </form>}
           </div>
         )}
       </div>
@@ -178,7 +180,9 @@ export function ReportOptions({
   tenantId,
   languages,
   options,
-  canManage,
+  canCreate,
+  canUpdate,
+  canDelete,
   selectedType,
   query,
   missingTranslations,
@@ -191,7 +195,9 @@ export function ReportOptions({
   tenantId: string;
   languages: Locale[];
   options: ReportOption[];
-  canManage: boolean;
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
   selectedType: ReportOption["type"];
   query: string;
   missingTranslations: boolean;
@@ -251,18 +257,18 @@ export function ReportOptions({
         <h4 className="text-lg font-semibold">{title}</h4>
         <div className="flex items-center gap-3">
           <span className="text-sm text-stone-600">{rangeLabel}</span>
-          {canManage && (
+          {canCreate && (
             <button type="button" className={buttonClass} onClick={() => setAdding(!adding)}>
               {adding ? text.cancel : text.reportOptionAdd}
             </button>
           )}
         </div>
       </div>
-      {adding && <OptionForm tenantId={tenantId} type={selectedType} languages={languages} onCancel={() => setAdding(false)} />}
+      {adding && canCreate && <OptionForm tenantId={tenantId} type={selectedType} languages={languages} onCancel={() => setAdding(false)} />}
       {options.length > 0 ? (
         <ul className="mt-4 space-y-2">
           {options.map((option) => (
-            <OptionRow key={option.id} tenantId={tenantId} type={selectedType} languages={languages} option={option} canManage={canManage} />
+            <OptionRow key={option.id} tenantId={tenantId} type={selectedType} languages={languages} option={option} canUpdate={canUpdate} canDelete={canDelete} />
           ))}
         </ul>
       ) : (

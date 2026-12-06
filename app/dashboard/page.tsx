@@ -16,6 +16,7 @@ import { PendingInvitationAcceptance } from "../components/onboarding-forms";
 import { getTrails } from "@/src/lib/trails";
 import { TrailModule } from "../components/trail-forms";
 import { ReportOptions } from "../components/report-options";
+import { CustomRoles } from "../components/custom-roles";
 
 export const metadata: Metadata = { title: "Dashboard | Trails" };
 
@@ -99,7 +100,7 @@ function ModuleIcon({ children, className }: { children: ReactNode; className?: 
   );
 }
 
-type OrganizationSection = "members" | "report-options" | "languages";
+type OrganizationSection = "members" | "report-options" | "languages" | "roles";
 
 function organizationHref(
   tenantId: string,
@@ -169,7 +170,8 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     page: pageParam,
   } = await searchParams;
   const selectedModule = modules.find((module) => module.id === (moduleId ?? "trails"));
-  const text = translations[await getCurrentDisplayLanguage()];
+  const locale = await getCurrentDisplayLanguage();
+  const text = translations[locale];
 
   if (!selectedModule) {
     notFound();
@@ -181,11 +183,11 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
   if (selectedModule.id === "organization" &&
       (sectionParam !== undefined &&
         (typeof sectionParam !== "string" ||
-          !["members", "report-options", "languages"].includes(sectionParam)))) {
+          !["members", "report-options", "languages", "roles"].includes(sectionParam)))) {
     notFound();
   }
   const organizationSection: OrganizationSection =
-    sectionParam === "report-options" || sectionParam === "languages" ? sectionParam : "members";
+    sectionParam === "report-options" || sectionParam === "languages" || sectionParam === "roles" ? sectionParam : "members";
   if (selectedModule.id === "organization" && organizationSection === "report-options" &&
       (optionTypeParam !== undefined &&
         (typeof optionTypeParam !== "string" || (optionTypeParam !== "status" && optionTypeParam !== "condition")))) {
@@ -217,8 +219,8 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     ? await getOrganizationView(session.user.id, typeof organizationId === "string" ? organizationId : undefined, reportOptionSelection)
     : null;
   if (organizationView?.invalidSelection) notFound();
-  if (selectedModule.id === "organization" && organizationSection === "languages" &&
-      organizationView?.selected?.role !== "owner") {
+  if (selectedModule.id === "organization" && (organizationSection === "languages" || organizationSection === "roles") &&
+      !organizationView?.selected?.isOwner) {
     notFound();
   }
   const trails = selectedModule.id === "trails" && organizationView?.selected
@@ -283,7 +285,8 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
               {organizationView.selected ? <>
                 <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
                 <TrailModule key={organizationView.selected.id} tenantId={organizationView.selected.id} languages={organizationView.selected.languages}
-                  trails={trails} canManage={organizationView.selected.role === "owner" || organizationView.selected.role === "admin"} />
+                  trails={trails} canCreate={organizationView.selected.permissions.trails_create}
+                  canUpdate={organizationView.selected.permissions.trails_update} canDelete={organizationView.selected.permissions.trails_delete} />
               </> : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
             </section>
           ) : organizationView && selectedModule.id === "organization" ? (
@@ -291,7 +294,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
               <h1 id="module-heading" className="text-2xl font-semibold tracking-tight">
                 {organizationSection === "members" ? text.members
                   : organizationSection === "report-options" ? text.reportOptions
-                  : text.requiredLanguages}
+                  : organizationSection === "roles" ? text.roles : text.requiredLanguages}
               </h1>
               {organizationView.organizations.length > 1 && (
                 <nav aria-label={text.selectOrganization} className="mt-4 flex flex-wrap gap-2">
@@ -311,9 +314,10 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                   <nav aria-label={text.organizationSections} className="mt-5 flex flex-wrap gap-2 border-b border-stone-200 pb-3">
                     <OrganizationSectionLink tenantId={organizationView.selected.id} section="members" current={organizationSection} label={text.members} />
                     <OrganizationSectionLink tenantId={organizationView.selected.id} section="report-options" current={organizationSection} label={text.reportOptions} />
-                    {organizationView.selected.role === "owner" && (
+                    {organizationView.selected.isOwner && <>
+                      <OrganizationSectionLink tenantId={organizationView.selected.id} section="roles" current={organizationSection} label={text.roles} />
                       <OrganizationSectionLink tenantId={organizationView.selected.id} section="languages" current={organizationSection} label={text.requiredLanguages} />
-                    )}
+                    </>}
                   </nav>
                   {organizationSection === "members" && <div className="mt-4 max-w-3xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
                     <h4 className="text-lg font-semibold">{text.members}</h4>
@@ -322,28 +326,29 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                         <li key={member.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                           <div>
                             <p className="font-medium">{member.name}</p>
-                            <p className="text-sm text-stone-600">{member.email} · {member.role ? text[member.role] : text.noRole}</p>
+                            <p className="text-sm text-stone-600">{member.email} · {member.isOwner ? text.owner : (locale === "fr" ? member.roleFr || member.roleEn : member.roleEn || member.roleFr) || text.noRole}</p>
                           </div>
-                          <div className="flex flex-wrap items-center gap-3">
-                            {organizationView.selected?.role === "owner" && member.role !== "owner" && (
-                              <EditMemberRoleForm tenantId={organizationView.selected.id} userId={member.id} role={member.role} />
+                          <div className="flex flex-wrap items-end gap-3">
+                            {organizationView.selected?.isOwner && !member.isOwner && (
+                              <EditMemberRoleForm key={member.roleId ?? "unassigned"} tenantId={organizationView.selected.id} userId={member.id} name={member.name} roleId={member.roleId} roles={organizationView.selected.roles} />
                             )}
-                            {(organizationView.selected?.role === "owner" && member.role !== "owner" ||
-                              organizationView.selected?.role === "admin" && member.role === "staff") && (
+                            {organizationView.selected?.isOwner && !member.isOwner && (
                               <RemoveMemberForm tenantId={organizationView.selected.id} userId={member.id} name={member.name} />
                             )}
                           </div>
                         </li>
                       ))}
                     </ul>
-                    {(organizationView.selected.role === "owner" || organizationView.selected.role === "admin") && (
+                    {organizationView.selected.isOwner && (
                       <details className="mt-5 border-t border-stone-200 pt-5">
                         <summary className="cursor-pointer font-semibold text-emerald-900">{text.inviteMember}</summary>
-                        <InviteMemberForm key={organizationView.selected.id} tenantId={organizationView.selected.id} canAddAdmin={organizationView.selected.role === "owner"} />
+                        <InviteMemberForm key={organizationView.selected.id} tenantId={organizationView.selected.id} roles={organizationView.selected.roles} />
                       </details>
                     )}
                     <PendingInvitationAcceptance />
                   </div>}
+                  {organizationSection === "roles" && <CustomRoles key={organizationView.selected.id}
+                    tenantId={organizationView.selected.id} languages={organizationView.selected.languages} roles={organizationView.selected.roles} />}
                   {organizationSection === "languages" && <div className="mt-4 max-w-3xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
                     <h4 className="text-lg font-semibold">{text.requiredLanguages}</h4>
                     <p className="mt-1 text-sm text-stone-600">{text.requiredLanguagesDescription}</p>
@@ -354,7 +359,9 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                     languages={organizationView.selected.languages}
                     options={organizationView.selected.reportOptions}
                     pageSize={organizationView.selected.reportOptionPageSize}
-                    canManage={organizationView.selected.role === "owner" || organizationView.selected.role === "admin"}
+                    canCreate={organizationView.selected.permissions[optionType === "status" ? "statuses_create" : "comments_create"]}
+                    canUpdate={organizationView.selected.permissions[optionType === "status" ? "statuses_update" : "comments_update"]}
+                    canDelete={organizationView.selected.permissions[optionType === "status" ? "statuses_delete" : "comments_delete"]}
                     selectedType={optionType}
                     query={typeof optionQueryParam === "string" ? optionQueryParam : ""}
                     missingTranslations={missingParam === "1"}

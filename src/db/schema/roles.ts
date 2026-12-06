@@ -1,5 +1,6 @@
 import {
   check,
+  boolean,
   foreignKey,
   index,
   pgPolicy,
@@ -7,11 +8,13 @@ import {
   primaryKey,
   text,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { organizationMemberships, organizations } from "./organizations.js";
 import { user } from "./auth.js";
+import { multilingualTexts } from "./multilingual-text.js";
 
 export const roles = pgTable.withRLS(
   "roles",
@@ -20,18 +23,38 @@ export const roles = pgTable.withRLS(
     tenantId: uuid("tenant_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
+    name: text("name"),
+    nameId: uuid("name_id").unique(),
+    trailsCreate: boolean("trails_create").notNull().default(false),
+    trailsUpdate: boolean("trails_update").notNull().default(false),
+    trailsDelete: boolean("trails_delete").notNull().default(false),
+    reportsCreate: boolean("reports_create").notNull().default(false),
+    reportsUpdate: boolean("reports_update").notNull().default(false),
+    reportsDelete: boolean("reports_delete").notNull().default(false),
+    statusesCreate: boolean("statuses_create").notNull().default(false),
+    statusesUpdate: boolean("statuses_update").notNull().default(false),
+    statusesDelete: boolean("statuses_delete").notNull().default(false),
+    commentsCreate: boolean("comments_create").notNull().default(false),
+    commentsUpdate: boolean("comments_update").notNull().default(false),
+    commentsDelete: boolean("comments_delete").notNull().default(false),
   },
   (table) => [
     unique("roles_tenant_id_id_key").on(table.tenantId, table.id),
-    unique("roles_tenant_name_key").on(table.tenantId, table.name),
+    uniqueIndex("roles_one_owner_per_tenant").on(table.tenantId).where(sql`${table.name} = 'owner'`),
     check(
-      "roles_name_check",
-      sql`${table.name} IN ('owner', 'admin', 'staff')`,
+      "roles_owner_or_custom_check",
+      sql`(${table.name} IS NOT DISTINCT FROM 'owner' AND ${table.nameId} IS NULL)
+        OR (${table.name} IS NULL AND ${table.nameId} IS NOT NULL)`,
     ),
+    foreignKey({ columns: [table.tenantId, table.nameId], foreignColumns: [multilingualTexts.tenantId, multilingualTexts.id], name: "roles_name_fkey" }).onDelete("restrict"),
     pgPolicy("roles_select", {
       for: "select",
       using: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(${table.tenantId})`,
+    }),
+    ...(["insert", "update", "delete"] as const).map((operation) => {
+      const owner = sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND organization_actor_role(${table.tenantId}) = 'owner' AND ${table.name} IS NULL`;
+      return pgPolicy(`roles_${operation}`, { for: operation, ...(operation !== "insert" && { using: owner }), ...(operation !== "delete" && { withCheck: owner }) });
     }),
   ],
 );
@@ -62,7 +85,7 @@ export const userRoles = pgTable.withRLS(
       columns: [table.tenantId, table.roleId],
       foreignColumns: [roles.tenantId, roles.id],
       name: "user_roles_role_fkey",
-    }).onDelete("cascade"),
+    }).onDelete("restrict"),
     index("user_roles_role_id_idx").on(table.tenantId, table.roleId),
     pgPolicy("user_roles_select", {
       for: "select",
@@ -71,15 +94,14 @@ export const userRoles = pgTable.withRLS(
     pgPolicy("user_roles_insert", {
       for: "insert",
       withCheck: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = ${table.tenantId} AND r.id = ${table.roleId}
-          AND (organization_actor_role(${table.tenantId}) = 'owner' AND r.name IN ('admin', 'staff')
-            OR organization_actor_role(${table.tenantId}) = 'admin' AND r.name = 'staff'))`,
+        AND organization_actor_role(${table.tenantId}) = 'owner'
+        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = ${table.tenantId} AND r.id = ${table.roleId} AND r.name IS NULL)`,
     }),
     pgPolicy("user_roles_delete", {
       for: "delete",
       using: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND (organization_actor_role(${table.tenantId}) = 'owner' AND organization_user_role(${table.tenantId}, ${table.userId}) IN ('admin', 'staff')
-          OR organization_actor_role(${table.tenantId}) = 'admin' AND organization_user_role(${table.tenantId}, ${table.userId}) = 'staff')`,
+        AND organization_actor_role(${table.tenantId}) = 'owner'
+        AND organization_user_role(${table.tenantId}, ${table.userId}) IS DISTINCT FROM 'owner'`,
     }),
   ],
 );

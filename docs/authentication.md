@@ -15,7 +15,7 @@ Copy `.env.example` to `.env.local` and set:
   characters. Generate one with `openssl rand -base64 32`.
 
 The Better Auth tables are defined in `src/db/schema/auth.ts`. Apply the
-authentication, audit, user-preference, organization, trail, and report-option
+authentication, audit, user-preference, organization, trail, report-option, and custom-role
 migrations with `pnpm db:migrate`. The organization migration requires
 PostgreSQL 14 or newer. The migrations do not create or migrate the rest of the
 domain schema. Add future database changes as timestamped SQL migrations under
@@ -56,20 +56,22 @@ applies across the app; English is used until a preference is saved.
 Preference changes are captured by the data audit log.
 The homepage also links signed-in users to the dashboard. Conditions Reports,
 Timeline, and Displays remain placeholder views. In Trails, members can view
-active trails; owners and admins can create, edit, and permanently archive
-trails. A searchable hierarchy groups trails by parent, with details for one
-selected trail at a time; owners and admins can change the parent in its edit
-form. Archiving also archives descendants. Trail visibility is saved, but
+active trails; owners and members with the corresponding custom-role permissions
+can create, edit, and permanently archive trails. A searchable hierarchy groups
+trails by parent, with details for one selected trail at a time. Archiving also
+archives descendants. Trail visibility is saved, but
 public pages are not implemented. In Organization,
 members can select among their organizations and view their members, roles,
-and required languages. Owners can invite admins or staff and remove admins,
-staff, or unassigned members, and can change any non-owner member's role
-between admin and staff. Admins can invite and remove staff. Owners cannot be
-removed or have their role changed through this module. Only owners can change
+and required languages. Owners can create, edit and delete custom roles, assign
+at most one role to each non-owner member, invite members, and remove non-owner
+members. Members without a role have no write permissions. A role assigned to a
+member or a pending invitation cannot be deleted. Owners cannot be removed or
+have their role changed through this module. Only owners can change
 required languages, which must include at least one of English and French.
-Organization has Members, Report options, and owner-only Languages sub-pages.
-Owners and admins can create, edit, and delete organization-specific report
-statuses and comment labels; members can view them. Report options are
+Organization has Members, Report options, and owner-only Roles and Languages
+sub-pages. Owners and members with the corresponding custom-role permissions
+can create, edit, and delete organization-specific report statuses and comment
+labels; members can view them. Report options are
 searchable, filterable by missing required translations, and paginated in
 groups of 25. Add and edit forms are shown on demand. Names require
 translations for all required organization languages, and edits affect past
@@ -81,11 +83,13 @@ characters long.
 Email verification, password reset delivery, and OAuth providers are not
 configured.
 
-Creating an organization atomically provisions its creator as owner and creates
-the three role rows. Organization names are required and limited to 120
-characters. English and French are required initially.
+Creating an organization atomically provisions its creator as owner, with no
+custom roles. The custom-role migration removes existing Admin and Staff
+assignments and revokes outstanding invitations; owners must create roles and
+reassign members. Organization names are required and limited to 120 characters.
+English and French are required initially.
 
-An owner or admin enters the invited person's email and role and privately
+An owner enters the invited person's email and optional custom role and privately
 shares the generated link; no email is sent. Links expire after seven days and
 are single-use. The recipient must sign in or register with the matching email
 and explicitly accept; existing members can also accept invitations from the
@@ -106,9 +110,9 @@ the application sets actor and tenant context. Security-definer database
 functions bootstrap organizations and accept valid invitations atomically.
 The migration role owns these functions and must own the relevant tables (or
 otherwise bypass their RLS); application database roles need permission to
-execute them and insert invitations. Trail operations additionally check membership and owner/admin role on each
-write, and apply tenant-scoped row-level policies to trails and multilingual
-text. Report-option operations also check owner/admin role and use
-tenant-scoped row-level policies. Authorization for report creation and other
+execute them and insert invitations. Trail and report-option operations check
+the corresponding create, update or delete permission on every write and use
+tenant-scoped row-level policies. Conditions Report permissions are stored but
+not yet enforced because report write paths do not exist. Authorization for report creation and other
 future tenant-owned data is not implemented. In particular, membership alone
 must not be treated as authorization to modify reports.

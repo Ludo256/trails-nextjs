@@ -11,6 +11,8 @@ import {
   type ReportOptionActionState,
 } from "@/src/lib/organizations";
 import { isLocale } from "@/src/lib/translations";
+import { changeCustomRole, type RoleActionState } from "@/src/lib/custom-roles";
+import { isPermission, permissionKeys, type Permissions } from "@/src/lib/role-permissions";
 
 export async function updateOrganization(
   _previous: OrganizationActionState,
@@ -25,14 +27,14 @@ export async function updateOrganization(
     let result: OrganizationActionState;
     if (kind === "invite") {
       const email = formData.get("email");
-      const role = formData.get("role");
-      if (typeof email !== "string" || (role !== "admin" && role !== "staff")) return { status: "invalid" };
-      result = await changeOrganization(session.user.id, { kind, tenantId, email: email.trim(), role });
+      const roleId = formData.get("roleId");
+      if (typeof email !== "string" || typeof roleId !== "string") return { status: "invalid" };
+      result = await changeOrganization(session.user.id, { kind, tenantId, email: email.trim(), roleId: roleId || null });
     } else if (kind === "role") {
       const userId = formData.get("userId");
-      const role = formData.get("role");
-      if (typeof userId !== "string" || (role !== "admin" && role !== "staff")) return { status: "invalid" };
-      result = await changeOrganization(session.user.id, { kind, tenantId, userId, role });
+      const roleId = formData.get("roleId");
+      if (typeof userId !== "string" || typeof roleId !== "string") return { status: "invalid" };
+      result = await changeOrganization(session.user.id, { kind, tenantId, userId, roleId: roleId || null });
     } else if (kind === "remove") {
       const userId = formData.get("userId");
       if (typeof userId !== "string") return { status: "invalid" };
@@ -52,6 +54,33 @@ export async function updateOrganization(
     return result;
   } catch (error) {
     console.error("Organization update failed:", error);
+    return { status: "error" };
+  }
+}
+
+export async function updateCustomRole(_previous: RoleActionState, formData: FormData): Promise<RoleActionState> {
+  const session = await requireSession();
+  const kind = formData.get("kind");
+  const tenantId = formData.get("tenantId");
+  const id = formData.get("id");
+  if (typeof tenantId !== "string" || (id !== null && typeof id !== "string")) return { status: "invalid" };
+  try {
+    let result: RoleActionState;
+    if (kind === "roleSave") {
+      const en = formData.get("en");
+      const fr = formData.get("fr");
+      const chosen = formData.getAll("permissions");
+      if (typeof en !== "string" || typeof fr !== "string" ||
+          !chosen.every((item): item is string => typeof item === "string" && isPermission(item))) return { status: "invalid" };
+      const permissions = Object.fromEntries(permissionKeys.map((key) => [key, chosen.includes(key)])) as Permissions;
+      result = await changeCustomRole(session.user.id, { kind: "save", tenantId, id, en, fr, permissions });
+    } else if (kind === "roleDelete" && typeof id === "string") {
+      result = await changeCustomRole(session.user.id, { kind: "delete", tenantId, id });
+    } else return { status: "invalid" };
+    if (result.status === "success") revalidatePath("/dashboard");
+    return result;
+  } catch (error) {
+    console.error("Role update failed:", error);
     return { status: "error" };
   }
 }

@@ -1,13 +1,14 @@
 import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { PostgresError } from "postgres";
 import { getDb } from "@/src/db";
 import { isLocale, type Locale } from "./translations";
+import { permissionKeys, type Permissions } from "./role-permissions";
+import { isForeignKeyViolation } from "./database-errors";
 
-type Role = "owner" | "admin" | "staff";
 type OrganizationSummary = { id: string; name: string };
-type Member = { id: string; name: string; email: string; role: Role | null };
+export type CustomRole = Permissions & { id: string; en: string | null; fr: string | null };
+type Member = { id: string; name: string; email: string; roleId: string | null; isOwner: boolean; roleEn: string | null; roleFr: string | null };
 export type ReportOption = {
   id: string;
   type: "status" | "condition";
@@ -18,7 +19,9 @@ export type OrganizationView = {
   organizations: OrganizationSummary[];
   selected: (OrganizationSummary & {
     languages: Locale[];
-    role: Role | null;
+    isOwner: boolean;
+    permissions: Permissions;
+    roles: CustomRole[];
     members: Member[];
     reportOptions: ReportOption[];
     reportOptionPageSize: number;
@@ -103,8 +106,8 @@ export async function getOrganizationView(
 
     await tx.execute(sql`select set_config('app.tenant_id', ${organization.id}, true)`);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${organization.id}, 0))`);
-    const [details] = await tx.execute<{ target_languages: string[]; role: Role | null }>(
-      sql`select o.target_languages, r.name as role
+    const [details] = await tx.execute<{ target_languages: string[]; is_owner: boolean }>(
+      sql`select o.target_languages, coalesce(r.name = 'owner', false) as is_owner
         from organizations o
         join organization_memberships m on m.tenant_id = o.id and m.user_id = ${userId}
         left join user_roles ur on ur.tenant_id = o.id and ur.user_id = ${userId}
@@ -114,14 +117,26 @@ export async function getOrganizationView(
     if (!details) return { organizations: [], selected: null, invalidSelection: true };
     if (!details.target_languages.every(isLocale)) throw new Error("Organization languages are invalid.");
     const members = await tx.execute<Member>(
-      sql`select u.id, u.name, u.email, r.name as role
+      sql`select u.id, u.name, u.email, r.id as "roleId", coalesce(r.name = 'owner', false) as "isOwner",
+          n.en as "roleEn", n.fr as "roleFr"
         from organization_memberships m
         join "user" u on u.id = m.user_id
         left join user_roles ur on ur.tenant_id = m.tenant_id and ur.user_id = m.user_id
         left join roles r on r.tenant_id = ur.tenant_id and r.id = ur.role_id
+        left join multilingual_texts n on n.tenant_id = r.tenant_id and n.id = r.name_id
         where m.tenant_id = ${organization.id}
         order by u.name, u.id`,
     );
+    const roleColumns = sql.join(permissionKeys.map((key) => sql`r.${sql.identifier(key)}`), sql`, `);
+    const roles = await tx.execute<CustomRole>(sql`
+      select r.id, n.en, n.fr, ${roleColumns} from roles r
+      join multilingual_texts n on n.tenant_id = r.tenant_id and n.id = r.name_id
+      where r.tenant_id = ${organization.id} and r.name is null
+      order by lower(coalesce(n.en, n.fr)), r.id`);
+    const permissionColumns = sql.join(permissionKeys.map((key) =>
+      sql`organization_can(${organization.id}::uuid, ${key}) as ${sql.identifier(key)}`), sql`, `);
+    const [permissions] = await tx.execute<Permissions>(sql`select ${permissionColumns}`);
+    if (!permissions) throw new Error("Organization permissions could not be loaded.");
     const [statusCounts] = await tx.execute<{ count: number }>(
       sql`select count(*)::int as count from statuses where tenant_id = ${organization.id}`,
     );
@@ -165,7 +180,9 @@ export async function getOrganizationView(
       selected: {
         ...organization,
         languages: details.target_languages,
-        role: details.role,
+        isOwner: details.is_owner,
+        permissions,
+        roles: [...roles],
         members: [...members],
         reportOptions,
         reportOptionPageSize,
@@ -182,8 +199,8 @@ export async function getOrganizationView(
 }
 
 type Mutation =
-  | { kind: "invite"; tenantId: string; email: string; role: "admin" | "staff" }
-  | { kind: "role"; tenantId: string; userId: string; role: "admin" | "staff" }
+  | { kind: "invite"; tenantId: string; email: string; roleId: string | null }
+  | { kind: "role"; tenantId: string; userId: string; roleId: string | null }
   | { kind: "remove"; tenantId: string; userId: string }
   | { kind: "languages"; tenantId: string; languages: Locale[] };
 
@@ -207,10 +224,6 @@ type ReportOptionChange =
       id: string;
     };
 
-function isForeignKeyViolation(error: unknown): boolean {
-  return error instanceof PostgresError && error.code === "23503";
-}
-
 export async function changeReportOption(
   actorId: string,
   change: ReportOptionChange,
@@ -230,13 +243,12 @@ export async function changeReportOption(
     return await getDb().transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${actorId}, true), set_config('app.tenant_id', ${change.tenantId}, true)`);
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${change.tenantId}, 0))`);
-      const [actor] = await tx.execute<{ role: Role; target_languages: string[] }>(sql`
-        select r.name as role, o.target_languages from organizations o
+      const permission = `${change.type === "status" ? "statuses" : "comments"}_${change.operation === "delete" ? "delete" : change.id ? "update" : "create"}`;
+      const [actor] = await tx.execute<{ allowed: boolean; target_languages: string[] }>(sql`
+        select organization_can(o.id, ${permission}) as allowed, o.target_languages from organizations o
         join organization_memberships m on m.tenant_id = o.id and m.user_id = ${actorId}
-        join user_roles ur on ur.tenant_id = m.tenant_id and ur.user_id = m.user_id
-        join roles r on r.tenant_id = ur.tenant_id and r.id = ur.role_id
         where o.id = ${change.tenantId}`);
-      if (!actor || !["owner", "admin"].includes(actor.role)) return { status: "forbidden" };
+      if (!actor?.allowed) return { status: "forbidden" };
       if (!actor.target_languages.every(isLocale)) throw new Error("Organization languages are invalid.");
 
       const table = change.type === "status" ? "statuses" : "conditions";
@@ -286,7 +298,7 @@ export async function changeOrganization(actorId: string, change: Mutation): Pro
     await tx.execute(sql`select set_config('app.user_id', ${actorId}, true)`);
     await tx.execute(sql`select set_config('app.tenant_id', ${change.tenantId}, true)`);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${change.tenantId}, 0))`);
-    const [actor] = await tx.execute<{ role: Role }>(
+    const [actor] = await tx.execute<{ role: string | null }>(
       sql`select r.name as role from organization_memberships m
         join user_roles ur on ur.tenant_id = m.tenant_id and ur.user_id = m.user_id
         join roles r on r.tenant_id = ur.tenant_id and r.id = ur.role_id
@@ -300,17 +312,16 @@ export async function changeOrganization(actorId: string, change: Mutation): Pro
       const languages = sql.join(change.languages.map((language) => sql`${language}`), sql`, `);
       await tx.execute(sql`update organizations set target_languages = ARRAY[${languages}]::text[] where id = ${change.tenantId}`);
     } else if (change.kind === "invite") {
-      if (actor.role !== "owner" && (actor.role !== "admin" || change.role !== "staff")) {
-        return { status: "forbidden" };
-      }
-      if (!["admin", "staff"].includes(change.role) || change.email.length > 254 ||
+      if (actor.role !== "owner") return { status: "forbidden" };
+      if (change.email.length > 254 ||
           !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(change.email)) {
         return { status: "invalid" };
       }
-      const [role] = await tx.execute<{ id: string }>(
-        sql`select id from roles where tenant_id = ${change.tenantId} and name = ${change.role}`,
-      );
-      if (!role) throw new Error("Organization role is missing.");
+      if (change.roleId) {
+        if (!uuidPattern.test(change.roleId)) return { status: "invalid" };
+        const [role] = await tx.execute(sql`select id from roles where tenant_id = ${change.tenantId} and id = ${change.roleId} and name is null`);
+        if (!role) return { status: "invalid" };
+      }
       const baseUrl = process.env.BETTER_AUTH_URL;
       if (!baseUrl) throw new Error("BETTER_AUTH_URL is required for invitation links.");
       const token = randomBytes(32).toString("base64url");
@@ -318,35 +329,35 @@ export async function changeOrganization(actorId: string, change: Mutation): Pro
       const inviteUrl = new URL("/invite", baseUrl);
       inviteUrl.hash = `invite=${token}`;
       await tx.execute(sql`insert into invitations (tenant_id, email, role_id, token_hash, invited_by, expires_at)
-        values (${change.tenantId}, ${change.email}, ${role.id}, ${hash}, ${actorId}, now() + interval '7 days')`);
+        values (${change.tenantId}, ${change.email}, ${change.roleId}, ${hash}, ${actorId}, now() + interval '7 days')`);
       return { status: "success", invitationUrl: inviteUrl.toString() };
     } else if (change.kind === "role") {
       if (actor.role !== "owner") return { status: "forbidden" };
-      const [target] = await tx.execute<{ role: Role | null }>(
-        sql`select r.name as role from organization_memberships m
+      const [target] = await tx.execute<{ role: string | null; role_id: string | null }>(
+        sql`select r.name as role, r.id as role_id from organization_memberships m
           left join user_roles ur on ur.tenant_id = m.tenant_id and ur.user_id = m.user_id
           left join roles r on r.tenant_id = ur.tenant_id and r.id = ur.role_id
           where m.tenant_id = ${change.tenantId} and m.user_id = ${change.userId}`,
       );
       if (!target || target.role === "owner") return { status: "forbidden" };
-      if (target.role === change.role) return { status: "success" };
-      const [role] = await tx.execute<{ id: string }>(
-        sql`select id from roles where tenant_id = ${change.tenantId} and name = ${change.role}`,
-      );
-      if (!role) throw new Error("Organization role is missing.");
+      if (target.role_id === change.roleId) return { status: "success" };
+      if (change.roleId) {
+        if (!uuidPattern.test(change.roleId)) return { status: "invalid" };
+        const [role] = await tx.execute(sql`select id from roles where tenant_id = ${change.tenantId} and id = ${change.roleId} and name is null`);
+        if (!role) return { status: "invalid" };
+      }
       await tx.execute(sql`delete from user_roles where tenant_id = ${change.tenantId} and user_id = ${change.userId}`);
-      await tx.execute(sql`insert into user_roles (tenant_id, user_id, role_id)
-        values (${change.tenantId}, ${change.userId}, ${role.id})`);
+      if (change.roleId) await tx.execute(sql`insert into user_roles (tenant_id, user_id, role_id)
+        values (${change.tenantId}, ${change.userId}, ${change.roleId})`);
     } else {
       if (!change.userId) return { status: "invalid" };
-      const [target] = await tx.execute<{ role: Role | null }>(
+      const [target] = await tx.execute<{ role: string | null }>(
         sql`select r.name as role from organization_memberships m
           left join user_roles ur on ur.tenant_id = m.tenant_id and ur.user_id = m.user_id
           left join roles r on r.tenant_id = ur.tenant_id and r.id = ur.role_id
           where m.tenant_id = ${change.tenantId} and m.user_id = ${change.userId}`,
       );
-      if (!target || target.role === "owner" ||
-          (actor.role !== "owner" && (actor.role !== "admin" || target.role !== "staff"))) {
+      if (!target || target.role === "owner" || actor.role !== "owner") {
         return { status: "forbidden" };
       }
       await tx.execute(sql`delete from organization_memberships where tenant_id = ${change.tenantId} and user_id = ${change.userId}`);

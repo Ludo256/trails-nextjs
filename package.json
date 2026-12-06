@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@next/env": "16.5.0",
+    "@radix-ui/react-select": "^2.4.2",
     "better-auth": "^1.7.29",
     "drizzle-orm": "1.0.0-rc.6",
     "next": "16.5.0",

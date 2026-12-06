@@ -35,16 +35,16 @@ export const statuses = pgTable.withRLS(
     }),
     pgPolicy("statuses_insert", {
       for: "insert",
-      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')`,
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'statuses_create')`,
     }),
     pgPolicy("statuses_update", {
       for: "update",
-      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')`,
-      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')`,
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'statuses_update')`,
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'statuses_update')`,
     }),
     pgPolicy("statuses_delete", {
       for: "delete",
-      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')`,
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'statuses_delete')`,
     }),
   ],
 );
@@ -73,16 +73,16 @@ export const conditions = pgTable.withRLS(
     }),
     pgPolicy("conditions_insert", {
       for: "insert",
-      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')`,
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'comments_create')`,
     }),
     pgPolicy("conditions_update", {
       for: "update",
-      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')`,
-      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')`,
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'comments_update')`,
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'comments_update')`,
     }),
     pgPolicy("conditions_delete", {
       for: "delete",
-      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_actor_role(${table.tenantId}) IN ('owner', 'admin')`,
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'comments_delete')`,
     }),
   ],
 );

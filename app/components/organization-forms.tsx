@@ -3,8 +3,9 @@
 import { useActionState } from "react";
 import { updateOrganization } from "../actions/organizations";
 import { useLocale } from "./locale-provider";
+import { Select } from "./select";
 import { translations, type Locale } from "@/src/lib/translations";
-import type { OrganizationActionState } from "@/src/lib/organizations";
+import type { CustomRole, OrganizationActionState } from "@/src/lib/organizations";
 
 const initialState: OrganizationActionState = { status: "idle" };
 const inputClass = "rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700";
@@ -24,8 +25,9 @@ function Feedback({ state }: { state: OrganizationActionState }) {
   return <p role={state.status === "success" ? "status" : "alert"} className={`mt-2 text-sm ${state.status === "success" ? "text-emerald-800" : "text-red-800"}`}>{messages[state.status]}</p>;
 }
 
-export function InviteMemberForm({ tenantId, canAddAdmin }: { tenantId: string; canAddAdmin: boolean }) {
-  const text = translations[useLocale()];
+export function InviteMemberForm({ tenantId, roles }: { tenantId: string; roles: CustomRole[] }) {
+  const locale = useLocale();
+  const text = translations[locale];
   const [state, action, pending] = useActionState(updateOrganization, initialState);
   return (
     <form action={action} className="mt-5 border-t border-stone-200 pt-5">
@@ -38,10 +40,10 @@ export function InviteMemberForm({ tenantId, canAddAdmin }: { tenantId: string; 
           <input className={inputClass} name="email" type="email" maxLength={254} required />
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium">{text.role}
-          <select className={inputClass} name="role" defaultValue="staff">
-            <option value="staff">{text.staff}</option>
-            {canAddAdmin && <option value="admin">{text.admin}</option>}
-          </select>
+          <Select name="roleId" defaultValue="" options={[
+            { value: "", label: text.noRole },
+            ...roles.map((role) => ({ value: role.id, label: role[locale] || role[locale === "en" ? "fr" : "en"] || "—" })),
+          ]} />
         </label>
         <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.inviteMember}</button>
       </div>
@@ -65,7 +67,7 @@ export function RemoveMemberForm({ tenantId, userId, name }: { tenantId: string;
       <input type="hidden" name="kind" value="remove" />
       <input type="hidden" name="tenantId" value={tenantId} />
       <input type="hidden" name="userId" value={userId} />
-      <button aria-label={`${text.removeMember}: ${name}`} className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.removeMember}</button>
+      <button aria-label={`${text.removeMember}: ${name}`} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.removeMember}</button>
       <Feedback state={state} />
     </form>
   );
@@ -74,13 +76,18 @@ export function RemoveMemberForm({ tenantId, userId, name }: { tenantId: string;
 export function EditMemberRoleForm({
   tenantId,
   userId,
-  role,
+  name,
+  roleId,
+  roles,
 }: {
   tenantId: string;
   userId: string;
-  role: "admin" | "staff" | null;
+  name: string;
+  roleId: string | null;
+  roles: CustomRole[];
 }) {
-  const text = translations[useLocale()];
+  const locale = useLocale();
+  const text = translations[locale];
   const [state, action, pending] = useActionState(updateOrganization, initialState);
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
@@ -88,10 +95,10 @@ export function EditMemberRoleForm({
       <input type="hidden" name="tenantId" value={tenantId} />
       <input type="hidden" name="userId" value={userId} />
       <label className="flex flex-col gap-1 text-sm font-medium">{text.role}
-        <select className={inputClass} name="role" defaultValue={role ?? "staff"}>
-          <option value="staff">{text.staff}</option>
-          <option value="admin">{text.admin}</option>
-        </select>
+        <Select aria-label={`${text.role}: ${name}`} name="roleId" defaultValue={roleId ?? ""} options={[
+          { value: "", label: text.noRole },
+          ...roles.map((role) => ({ value: role.id, label: role[locale] || role[locale === "en" ? "fr" : "en"] || "—" })),
+        ]} />
       </label>
       <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.saveRole}</button>
       <Feedback state={state} />
