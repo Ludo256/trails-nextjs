@@ -2,7 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/src/lib/auth-guard";
-import { acceptInvitation, changeOrganization, createOrganization, type OrganizationActionState } from "@/src/lib/organizations";
+import {
+  acceptInvitation,
+  changeOrganization,
+  changeReportOption,
+  createOrganization,
+  type OrganizationActionState,
+  type ReportOptionActionState,
+} from "@/src/lib/organizations";
 import { isLocale } from "@/src/lib/translations";
 
 export async function updateOrganization(
@@ -40,6 +47,54 @@ export async function updateOrganization(
     return result;
   } catch (error) {
     console.error("Organization update failed:", error);
+    return { status: "error" };
+  }
+}
+
+export async function updateReportOption(
+  _previous: ReportOptionActionState,
+  formData: FormData,
+): Promise<ReportOptionActionState> {
+  const session = await requireSession();
+  const kind = formData.get("kind");
+  const tenantId = formData.get("tenantId");
+  const type = formData.get("optionType");
+  const id = formData.get("id");
+  if (typeof tenantId !== "string" ||
+      (type !== "status" && type !== "condition") ||
+      (id !== null && typeof id !== "string")) {
+    return { status: "invalid" };
+  }
+
+  let result: ReportOptionActionState;
+  try {
+    if (kind === "reportOptionSave") {
+      const en = formData.get("en");
+      const fr = formData.get("fr");
+      if (typeof en !== "string" || typeof fr !== "string") return { status: "invalid" };
+      result = await changeReportOption(session.user.id, {
+        operation: "save",
+        tenantId,
+        type,
+        id,
+        en,
+        fr,
+      });
+    } else if (kind === "reportOptionDelete" && typeof id === "string") {
+      result = await changeReportOption(session.user.id, {
+        operation: "delete",
+        tenantId,
+        type,
+        id,
+      });
+    } else {
+      return { status: "invalid" };
+    }
+
+    if (result.status === "success") revalidatePath("/dashboard");
+    return result;
+  } catch (error) {
+    console.error("Report option update failed:", error);
     return { status: "error" };
   }
 }

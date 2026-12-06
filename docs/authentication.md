@@ -15,10 +15,10 @@ Copy `.env.example` to `.env.local` and set:
   characters. Generate one with `openssl rand -base64 32`.
 
 The Better Auth tables are defined in `src/db/schema/auth.ts`. Apply the
-authentication, audit, user-preference, and organization migrations with
-`pnpm db:migrate`. The organization migration requires PostgreSQL 14 or newer.
-These do not create or migrate the rest of the domain schema. Add future
-database changes as timestamped SQL migrations under
+authentication, audit, user-preference, organization, trail, and report-option
+migrations with `pnpm db:migrate`. The organization migration requires
+PostgreSQL 14 or newer. The migrations do not create or migrate the rest of the
+domain schema. Add future database changes as timestamped SQL migrations under
 `drizzle/<timestamp>_<name>/migration.sql` and apply them with the same command.
 The migration command uses development `.env` files by default; set
 `NODE_ENV=production` when migrating a production deployment so the same
@@ -53,13 +53,24 @@ Signed-in users can open User preferences from the top-right menu to change
 their display language between English and French. The preference is saved to
 their account and applies across the app; English is used until a preference is
 saved. Preference changes are captured by the data audit log.
-The homepage also links signed-in users to the dashboard. Trails, Conditions
-Reports, Timeline, and Displays remain placeholder views. In Organization,
+The homepage also links signed-in users to the dashboard. Conditions Reports,
+Timeline, and Displays remain placeholder views. In Trails, members can view
+active trails; owners and admins can create, edit, and permanently archive
+trails. A searchable hierarchy groups trails by parent, with details for one
+selected trail at a time; owners and admins can change the parent in its edit
+form. Archiving also archives descendants. Trail visibility is saved, but
+public pages are not implemented. In Organization,
 members can select among their organizations and view their members, roles,
 and required languages. Owners can invite admins or staff and remove admins,
 staff, or unassigned members. Admins can invite and remove staff. Owners
 cannot be removed through this module. Only owners can change
 required languages, which must include at least one of English and French.
+Owners and admins can create, edit, and delete organization-specific report
+statuses and comment labels; members can view them. Names require translations
+for all required organization languages, and edits affect past report labels.
+Deleting options in use by reports or scheduled updates is prevented by
+database constraints. The Conditions Reports placeholder links to these
+settings.
 Invitations replace immediate account additions. New passwords must be 8 to 128
 characters long.
 Email verification, password reset delivery, and OAuth providers are not
@@ -90,6 +101,9 @@ the application sets actor and tenant context. Security-definer database
 functions bootstrap organizations and accept valid invitations atomically.
 The migration role owns these functions and must own the relevant tables (or
 otherwise bypass their RLS); application database roles need permission to
-execute them and insert invitations. Authorization for other
-tenant-owned data is not implemented. In particular, membership alone must not
-be treated as authorization to modify reports.
+execute them and insert invitations. Trail operations additionally check membership and owner/admin role on each
+write, and apply tenant-scoped row-level policies to trails and multilingual
+text. Report-option operations also check owner/admin role and use
+tenant-scoped row-level policies. Authorization for report creation and other
+future tenant-owned data is not implemented. In particular, membership alone
+must not be treated as authorization to modify reports.

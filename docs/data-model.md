@@ -23,13 +23,22 @@ flagged for completion.
 
 Statuses and comment labels reference multilingual values. Updating a value
 changes the label everywhere that value is referenced, including in past
-reports.
+reports. Each option has its own multilingual value. Owners and admins can
+create, edit, and delete options; deleting an option referenced by a report or
+scheduled update is prevented by its foreign-key constraint.
 
 ## Trails and reports
 
 - A trail belongs to an organization and has geographic data representing a
   3D path and metadata, such as difficulty, surface, and whether dogs are
-  allowed.
+  allowed. Geographic paths and surface are not implemented yet.
+- Trails have a tenant-local optional parent, a multilingual name, difficulty
+  (`easy`, `moderate`, `hard`, `very_hard`, or `extreme`), and dog and bike
+  permissions. Their hierarchy cannot contain cycles.
+- Owners and admins can create and edit trails and permanently archive a trail
+  and all of its descendants. Archiving retains trail data and history;
+  archived trails cannot be edited, selected as parents, restored, or made
+  publicly accessible. Active trails are visible to organization members.
 - A trail has a public visibility setting, managed independently of scheduled
   condition updates. Reports do not have their own public visibility setting.
   Reports are accessible to the public only when their trail is public.
@@ -72,7 +81,11 @@ comment can occur only once per update. Reports require a status and are linked
 to an action for the same tenant and trail. Trail visibility is mandatory and
 has no database default.
 
-The organization, membership, and role tables are deployed by migrations.
+The organization, membership, role, multilingual text, trail, status, and
+comment-label tables are deployed by migrations. Owners and admins can manage
+organization-specific statuses and comment labels in Organization; all
+organization members can view them. Names require translations for the
+organization's target languages, and edits update historical report labels.
 Organization members can view their organization and membership list, owners
 and admins can invite and remove members according to their roles, and owners
 can change required languages. Users create an organization or accept an
@@ -82,20 +95,22 @@ behavior:
 
 - Scheduling and processing updates, edits and cancellations, and enforcing the
   first effective update's status are not implemented.
-- Staff authorization and public access to visible trails and their reports
-  are not implemented. Existing tenant row-level security is membership-based;
-  it does not grant anonymous access or enforce staff-only writes.
-- Required-translation validation, identifying incomplete values, and 3D path
-  validation are not implemented.
+- Trail names must have nonblank translations for all currently required
+  organization languages when saved. Names missing a newly required translation
+  are flagged in the list and may be completed by editing the trail. Names
+  are limited to 120 characters per language and are owned by one trail.
+- Public access to visible trails and their reports, report authorization, and
+  3D path validation are not implemented. The saved visibility setting does
+  not itself expose a trail. Future public access must exclude archived trails.
 - Creation sequence is stored for ordering; no worker currently applies updates.
-- Audit capture covers user records, organization records, memberships, and
-  user roles, not the unimplemented trail and report write paths. See
+- Audit capture covers trails, trail names, report statuses, and comment
+  labels, in addition to user and organization records. Report write paths are
+  not implemented. See
   [auditing](./auditing.md).
 
-The forward migration to this model requires existing trails, statuses, and
-conditions to be empty. It stops before modifying the schema if any exist;
-it is intended for a clean development database, not for migrating existing
-trail data.
+The trail and report-options migrations create the trail, multilingual,
+status, and comment-label tables. Scheduling and report tables are not yet
+deployed. Geographic data is nullable until path management is implemented.
 
 ## Open design questions
 
@@ -103,7 +118,8 @@ The following details are not yet agreed:
 
 - How multilingual values are shared between otherwise unrelated entities and
   how their ownership and lifecycle are managed.
-- How missing translations are displayed while they are being completed.
+- How missing translations for other entity types are displayed while they are
+  being completed.
 - Whether historical reports are publicly accessible.
 - The storage format and validation rules for geographic data and metadata.
 - The handling of changes that would leave a trail's first effective update

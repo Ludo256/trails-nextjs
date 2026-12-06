@@ -26,6 +26,8 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
       "20261205220000_user_preferences",
       "20261205230000_organizations",
       "20261205233000_organization_onboarding",
+      "20261206000000_trails",
+      "20261206010000_report_options",
     ]) {
       const source = await readFile(`drizzle/${migration}/migration.sql`, "utf8");
       for (const statement of source.split("--> statement-breakpoint")) {
@@ -111,10 +113,13 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
       assert.ok(selectedLink?.[0].includes(`href="/dashboard?module=${id}"`));
       assert.ok(html.includes(`id="module-heading" class=`));
       assert.ok(html.includes(`>${label}</h2>`));
-      if (id === "organization") {
+      if (id === "organization" || id === "trails") {
         assert.ok(html.includes("Audit Test"));
       } else {
         assert.ok(html.includes("Coming soon"));
+      }
+      if (id === "conditions-reports") {
+        assert.ok(html.includes("Manage report options in Organization"));
       }
     }
     const defaultDashboard = await fetch(`${base}/dashboard`, { headers: { cookie } });

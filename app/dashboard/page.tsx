@@ -9,6 +9,9 @@ import { getOrganizationView, hasOrganization } from "@/src/lib/organizations";
 import { UserPreferencesMenu } from "../components/user-preferences-menu";
 import { InviteMemberForm, LanguagesForm, RemoveMemberForm } from "../components/organization-forms";
 import { AcceptInvitationForm } from "../components/onboarding-forms";
+import { getTrails } from "@/src/lib/trails";
+import { TrailModule } from "../components/trail-forms";
+import { ReportOptions } from "../components/report-options";
 
 export const metadata: Metadata = { title: "Dashboard | Trails" };
 
@@ -118,13 +121,18 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     notFound();
   }
 
-  if (selectedModule.id === "organization" && organizationId !== undefined && typeof organizationId !== "string") {
+  if ((selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports") && organizationId !== undefined && typeof organizationId !== "string") {
     notFound();
   }
-  const organizationView = selectedModule.id === "organization"
+  const organizationView = selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports"
     ? await getOrganizationView(session.user.id, typeof organizationId === "string" ? organizationId : undefined)
     : null;
   if (organizationView?.invalidSelection) notFound();
+  const trails = selectedModule.id === "trails" && organizationView?.selected
+    ? await getTrails(session.user.id, organizationView.selected.id) : [];
+  const reportOptionsOrganization = selectedModule.id === "conditions-reports"
+    ? organizationView?.selected ?? null
+    : null;
 
   return (
     <div className="flex flex-1 flex-col bg-stone-50 text-stone-900">
@@ -180,7 +188,22 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
             {text.dashboardDescription}
           </p>
 
-          {organizationView ? (
+          {organizationView && selectedModule.id === "trails" ? (
+            <section aria-labelledby="module-heading" className="mt-10">
+              <h2 id="module-heading" className="text-2xl font-semibold tracking-tight">{text.trails}</h2>
+              {organizationView.organizations.length > 1 && <nav aria-label={text.selectOrganization} className="mt-4 flex flex-wrap gap-2">
+                {organizationView.organizations.map((organization) => <Link key={organization.id}
+                  href={`/dashboard?module=trails&organization=${organization.id}`}
+                  aria-current={organization.id === organizationView.selected?.id ? "page" : undefined}
+                  className={`rounded-lg border px-3 py-2 text-sm ${organization.id === organizationView.selected?.id ? "border-emerald-700 bg-emerald-50 font-semibold" : "border-stone-300 bg-white"}`}>{organization.name}</Link>)}
+              </nav>}
+              {organizationView.selected ? <>
+                <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
+                <TrailModule key={organizationView.selected.id} tenantId={organizationView.selected.id} languages={organizationView.selected.languages}
+                  trails={trails} canManage={organizationView.selected.role === "owner" || organizationView.selected.role === "admin"} />
+              </> : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
+            </section>
+          ) : organizationView && selectedModule.id === "organization" ? (
             <section aria-labelledby="module-heading" className="mt-10 max-w-3xl">
               <h2 id="module-heading" className="text-2xl font-semibold tracking-tight">{text.organization}</h2>
               {organizationView.organizations.length > 1 && (
@@ -228,6 +251,12 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                       </ul>
                     )}
                   </div>
+                  <ReportOptions
+                    tenantId={organizationView.selected.id}
+                    languages={organizationView.selected.languages}
+                    options={organizationView.selected.reportOptions}
+                    canManage={organizationView.selected.role === "owner" || organizationView.selected.role === "admin"}
+                  />
                   <div className="mt-4"><AcceptInvitationForm /></div>
                 </>
               ) : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
@@ -248,6 +277,14 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
             <p className="mt-3 leading-7 text-stone-600">
               {text[selectedModule.description]}
             </p>
+            {reportOptionsOrganization && (
+              <Link
+                href={`/dashboard?module=organization&organization=${reportOptionsOrganization.id}`}
+                className="mt-5 inline-flex rounded-lg border border-emerald-800 px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                {text.reportsOptionsLink}
+              </Link>
+            )}
           </section>}
         </main>
       </div>

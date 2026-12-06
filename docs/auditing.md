@@ -48,10 +48,15 @@ actor in the same transaction; invitation acceptance is attributed to the
 recipient. Changes made directly by an operator without actor context have an
 unknown actor.
 
-Trail, report, and scheduling mutations are not implemented yet and their schema
-is not deployed by the current migrations. Their eventual implementation must
-add transactional audit capture, set the verified actor and tenant context,
-and define safe reconstructable per-field changes before those write paths are
+Trail, multilingual-text, status, and comment-label changes use `entity_type`
+values `trails`, `multilingual_texts`, `statuses`, and `conditions`, with the
+row UUID as `entity_id`. Their per-field changes are recorded transactionally,
+including archiving each descendant. Trail and report-option mutations set
+verified actor and tenant context in the same transaction.
+Report and scheduling mutations are not implemented yet and their schema is not
+deployed by the current migrations. Their eventual implementation must add
+transactional audit capture, set the verified actor and tenant context, and
+define safe reconstructable per-field changes before those write paths are
 exposed. Access control and tenant isolation for future audit readers must also
 be designed before exposing a viewer.
 
