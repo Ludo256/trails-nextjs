@@ -1,14 +1,22 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { getSession } from "@/src/lib/auth-guard";
 import { SignOutButton } from "../components/sign-out-button";
 
 export const metadata: Metadata = { title: "Dashboard | Trails" };
 
-const modules: { name: string; icon: ReactNode }[] = [
+const modules: {
+  id: string;
+  name: string;
+  description: string;
+  icon: ReactNode;
+}[] = [
   {
+    id: "trails",
     name: "Trails",
+    description: "Manage trail data, metadata, and hierarchy.",
     icon: (
       <>
         <path d="m3 19 6-10 4 6 2-3 6 7H3Z" />
@@ -18,7 +26,9 @@ const modules: { name: string; icon: ReactNode }[] = [
     ),
   },
   {
-    name: "Reports",
+    id: "conditions-reports",
+    name: "Conditions Reports",
+    description: "Prepare reports to keep the public informed about trail conditions.",
     icon: (
       <>
         <path d="M6 3h8l4 4v14H6z" />
@@ -27,25 +37,31 @@ const modules: { name: string; icon: ReactNode }[] = [
     ),
   },
   {
-    name: "Schedule",
+    id: "timeline",
+    name: "Timeline",
+    description: "See recent changes and upcoming scheduled changes.",
     icon: (
       <>
-        <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 17h2" />
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
       </>
     ),
   },
   {
-    name: "Dictionary",
+    id: "displays",
+    name: "Displays",
+    description: "Create and edit views that present selected trail conditions.",
     icon: (
       <>
-        <path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2V5Z" />
-        <path d="M4 18a2 2 0 0 1 2-2h13M8 7h7M8 10h5" />
+        <rect x="3" y="4" width="18" height="14" rx="2" />
+        <path d="M8 21h8M12 18v3M7 8h4v6H7zM14 8h3M14 11h3M14 14h3" />
       </>
     ),
   },
   {
-    name: "User management",
+    id: "users",
+    name: "Users",
+    description: "Manage users, membership, and roles.",
     icon: (
       <>
         <circle cx="9" cy="8" r="3" />
@@ -55,77 +71,119 @@ const modules: { name: string; icon: ReactNode }[] = [
   },
 ];
 
-export default function DashboardPage() {
+function ModuleIcon({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
     <Suspense fallback={<p className="p-8 text-stone-600">Loading dashboard...</p>}>
-      <Dashboard />
+      <Dashboard searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Dashboard() {
+async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "searchParams">) {
   const session = await getSession();
 
   if (!session) {
     redirect("/login");
   }
 
+  const { module: moduleId } = await searchParams;
+  const selectedModule = modules.find((module) => module.id === (moduleId ?? "trails"));
+
+  if (!selectedModule) {
+    notFound();
+  }
+
   return (
     <div className="flex flex-1 flex-col bg-stone-50 text-stone-900">
       <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-5 sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-5 sm:px-8">
           <span className="text-sm font-bold uppercase tracking-[0.2em] text-emerald-800">
             Trails
           </span>
           <SignOutButton returnHome />
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12 sm:px-8 sm:py-16">
-        <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-800">
-          Your workspace
-        </p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Welcome, {session.user.name}
-        </h1>
-        <p className="mt-3 max-w-2xl leading-7 text-stone-600">
-          Your trail management workspace is taking shape. Explore the modules
-          coming to Trails.
-        </p>
-
-        <section className="mt-12" aria-labelledby="modules-heading">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="modules-heading" className="text-xl font-semibold">
-              Modules
-            </h2>
-            <p className="text-sm text-stone-500">Available in a future update</p>
-          </div>
-          <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {modules.map((module) => (
-              <li
-                key={module.name}
-                className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
-              >
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-6 w-6"
+      <div className="flex flex-1 flex-col sm:flex-row">
+        <nav
+          aria-label="Workspace modules"
+          className="border-b border-stone-200 bg-white sm:w-28 sm:shrink-0 sm:border-r sm:border-b-0"
+        >
+          <ul className="grid grid-cols-5 gap-1 px-1 py-3 sm:sticky sm:top-0 sm:flex sm:flex-col sm:gap-2 sm:px-2 sm:py-6">
+            {modules.map((module) => {
+              const selected = module.id === selectedModule.id;
+              return (
+                <li key={module.id} className="min-w-0">
+                  <Link
+                    href={`/dashboard?module=${module.id}`}
+                    aria-current={selected ? "page" : undefined}
+                    className="group flex min-h-18 flex-col items-center gap-1 rounded-xl px-1 py-1 text-center text-[11px] leading-tight font-medium text-stone-600 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:min-h-20 sm:text-xs"
                   >
-                    {module.icon}
-                  </svg>
-                </div>
-                <h3 className="mt-5 font-semibold">{module.name}</h3>
-                <p className="mt-1 text-sm text-stone-500">Coming soon</p>
-              </li>
-            ))}
+                    <span
+                      className={`flex h-8 w-14 items-center justify-center rounded-full transition ${
+                        selected
+                          ? "bg-emerald-100 text-emerald-900"
+                          : "text-stone-600 group-hover:bg-stone-200"
+                      }`}
+                    >
+                      <ModuleIcon className="h-6 w-6">{module.icon}</ModuleIcon>
+                    </span>
+                    <span className={selected ? "font-semibold text-emerald-900" : undefined}>
+                      {module.name}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
-        </section>
-      </main>
+        </nav>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12 sm:px-10 sm:py-16">
+          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-800">
+            Your workspace
+          </p>
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+            Welcome, {session.user.name}
+          </h1>
+          <p className="mt-3 max-w-2xl leading-7 text-stone-600">
+            Your trail management workspace is taking shape. Choose a module to
+            see what is coming to Trails.
+          </p>
+
+          <section
+            aria-labelledby="module-heading"
+            className="mt-10 max-w-2xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+              <ModuleIcon className="h-6 w-6">{selectedModule.icon}</ModuleIcon>
+            </div>
+            <p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-800">
+              Coming soon
+            </p>
+            <h2 id="module-heading" className="mt-2 text-2xl font-semibold tracking-tight">
+              {selectedModule.name}
+            </h2>
+            <p className="mt-3 leading-7 text-stone-600">
+              {selectedModule.description}
+            </p>
+          </section>
+        </main>
+      </div>
     </div>
   );
 }

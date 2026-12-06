@@ -9,7 +9,7 @@ import postgres from "postgres";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
-test("authentication and user changes produce audit events", { skip: !databaseUrl, timeout: 120000 }, async () => {
+test("dashboard navigation and authentication auditing", { skip: !databaseUrl, timeout: 120000 }, async () => {
   const schema = `audit_test_${randomUUID().replaceAll("-", "")}`;
   const admin = postgres(databaseUrl);
   const isolatedUrl = new URL(databaseUrl);
@@ -84,6 +84,41 @@ test("authentication and user changes produce audit events", { skip: !databaseUr
     const actor = signupBody.user.id;
     let cookie = signup.headers.getSetCookie().map((item) => item.split(";")[0]).join("; ");
     assert.ok(cookie);
+
+    const destinations = [
+      ["trails", "Trails"],
+      ["conditions-reports", "Conditions Reports"],
+      ["timeline", "Timeline"],
+      ["displays", "Displays"],
+      ["users", "Users"],
+    ];
+    for (const [id, label] of destinations) {
+      const dashboard = await fetch(`${base}/dashboard?module=${id}`, { headers: { cookie } });
+      assert.equal(dashboard.status, 200);
+      const html = await dashboard.text();
+      assert.match(html, /aria-label="Workspace modules"/);
+      const selectedLink = html.match(/<a[^>]*aria-current="page"[^>]*>/);
+      assert.ok(selectedLink?.[0].includes(`href="/dashboard?module=${id}"`));
+      assert.ok(html.includes(`id="module-heading" class=`));
+      assert.ok(html.includes(`>${label}</h2>`));
+      assert.ok(html.includes("Coming soon"));
+    }
+    const defaultDashboard = await fetch(`${base}/dashboard`, { headers: { cookie } });
+    const defaultHtml = await defaultDashboard.text();
+    assert.ok(defaultHtml.match(/<a[^>]*aria-current="page"[^>]*>/)?.[0].includes('href="/dashboard?module=trails"'));
+    const invalidDashboard = await fetch(`${base}/dashboard?module=unknown`, { headers: { cookie } });
+    const invalidHtml = await invalidDashboard.text();
+    assert.ok(invalidHtml.includes("This page could not be found."));
+    assert.ok(!invalidHtml.includes('aria-label="Workspace modules"'));
+    const signedOutDashboard = await fetch(`${base}/dashboard`, { redirect: "manual" });
+    if (signedOutDashboard.status === 200) {
+      const signedOutHtml = await signedOutDashboard.text();
+      assert.ok(signedOutHtml.includes("/login"));
+      assert.ok(!signedOutHtml.includes('aria-label="Workspace modules"'));
+    } else {
+      assert.equal(signedOutDashboard.status, 307);
+      assert.equal(signedOutDashboard.headers.get("location"), "/login");
+    }
 
     const update = await post("update-user", { name: "Changed" }, cookie);
     assert.equal(update.status, 200, await update.clone().text());

@@ -45,9 +45,10 @@ Email/password sign-up, sign-in, session lookup, and sign-out are provided by
 Better Auth. The `/login` and `/signup` pages use the Better Auth client and
 send users to `/dashboard` on success. The dashboard checks the session on the
 server, redirects unauthenticated users to `/login`, and provides sign-out.
-The homepage also links signed-in users to the dashboard. The dashboard's
-module icons are placeholders, not links or authorization checks. New passwords
-must be 8 to 128 characters long.
+The homepage also links signed-in users to the dashboard. Its navigation rail
+switches between placeholder views for Trails, Conditions Reports, Timeline,
+Displays, and Users; it does not provide module functionality or authorization
+checks. New passwords must be 8 to 128 characters long.
 Email verification, password reset delivery, and OAuth providers are not
 configured.
 
