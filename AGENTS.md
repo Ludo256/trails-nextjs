@@ -15,3 +15,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Project documentation
+
+Before changing application behavior or the database schema, read the relevant
+documentation in `docs/`. In particular, consult `docs/data-model.md` for the
+agreed domain model and implementation status, and `docs/authentication.md` for
+authentication, organization access, and authorization requirements. Keep
+relevant documentation in `docs/` aligned with implementation changes. Do not
+edit `README.md` unless the user explicitly asks you to.
