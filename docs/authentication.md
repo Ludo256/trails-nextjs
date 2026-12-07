@@ -15,10 +15,10 @@ Copy `.env.example` to `.env.local` and set:
   characters. Generate one with `openssl rand -base64 32`.
 
 The Better Auth tables are defined in `src/db/schema/auth.ts`. Apply the
-authentication, audit, user-preference, organization, trail, report-option, and custom-role
-migrations with `pnpm db:migrate`. The organization migration requires
-PostgreSQL 14 or newer. The migrations do not create or migrate the rest of the
-domain schema. Add future database changes as timestamped SQL migrations under
+authentication, audit, user-preference, organization, trail, report-option,
+custom-role, and condition-report migrations with `pnpm db:migrate`. The
+organization migration requires PostgreSQL 14 or newer. The migrations do not
+implement domain behavior beyond their deployed schema. Add future database changes as timestamped SQL migrations under
 `drizzle/<timestamp>_<name>/migration.sql` and apply them with the same command.
 The migration command uses development `.env` files by default; set
 `NODE_ENV=production` when migrating a production deployment so the same
@@ -54,13 +54,14 @@ opens User preferences and sign-out. Users can change their display language
 between English and French. The preference is saved to their account and
 applies across the app; English is used until a preference is saved.
 Preference changes are captured by the data audit log.
-The homepage also links signed-in users to the dashboard. Conditions Reports,
-Timeline, and Displays remain placeholder views. In Trails, members can view
+The homepage also links signed-in users to the dashboard. Timeline and Displays
+remain placeholder views. In Trails, members can view
 active trails; owners and members with the corresponding custom-role permissions
 can create, edit, and permanently archive trails. A searchable hierarchy groups
 trails by parent, with details for one selected trail at a time. Archiving also
-archives descendants. Trail visibility is saved, but
-public pages are not implemented. In Organization,
+archives descendants. Active public trails have a public page that shows only their
+current condition report; archived and private trails are never exposed. In
+Organization,
 members can select among their organizations and view their members, roles,
 and required languages. Owners can create, edit and delete custom roles, assign
 at most one role to each non-owner member, invite members, and remove non-owner
@@ -76,8 +77,19 @@ searchable, filterable by missing required translations, and paginated in
 groups of 25. Add and edit forms are shown on demand. Names require
 translations for all required organization languages, and edits affect past
 report labels. Deleting options in use by reports or scheduled updates is
-prevented by database constraints. The Conditions Reports placeholder links
-directly to the comment-label settings.
+prevented by database constraints. In Conditions Reports, members can view
+active trails' reports and report history for one selected trail. Members with
+`reports_create` can select multiple trails and publish an immediate update
+atomically, creating one report per trail. They can set or retain the status,
+and keep, add, remove, or replace condition labels. Selecting a parent does not
+select its descendants. Keeping both fields unchanged confirms current conditions
+and publishes a freshly dated snapshot. Publishing replaces each current snapshot and preserves
+the previous report for organization members. Effective reports cannot be edited or deleted;
+corrections are published as a new report. The public trail page exposes only
+its current report. The first report for a trail must include a status. Future
+scheduling, editing, and cancellation are not available yet. Report effective
+times are stored as timezone-aware database instants and displayed in the
+viewing browser's local timezone.
 Invitations replace immediate account additions. New passwords must be 8 to 128
 characters long.
 Email verification, password reset delivery, and OAuth providers are not
@@ -110,9 +122,9 @@ the application sets actor and tenant context. Security-definer database
 functions bootstrap organizations and accept valid invitations atomically.
 The migration role owns these functions and must own the relevant tables (or
 otherwise bypass their RLS); application database roles need permission to
-execute them and insert invitations. Trail and report-option operations check
-the corresponding create, update or delete permission on every write and use
-tenant-scoped row-level policies. Conditions Report permissions are stored but
-not yet enforced because report write paths do not exist. Authorization for report creation and other
-future tenant-owned data is not implemented. In particular, membership alone
-must not be treated as authorization to modify reports.
+execute them and insert invitations. Trail, report-option, and condition-report
+operations check the corresponding permission on each write and use
+tenant-scoped row-level policies. Report creation checks `reports_create` in
+both the server-side write path and database policy. Membership alone does not
+authorize publishing reports. `reports_update` and `reports_delete` remain
+reserved for future scheduled-report operations.

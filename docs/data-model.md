@@ -50,8 +50,10 @@ scheduled update is prevented by its foreign-key constraint.
 
 ## Scheduled condition updates
 
-Every condition update is scheduled for an effective time. An immediate update
-is scheduled for the current time. Staff can edit or cancel future updates.
+The model represents condition updates as scheduled actions with an effective
+time. An immediate update is effective at the time it is created. The first
+release supports immediate updates only; future scheduling, editing and
+cancellation are deferred.
 
 One update can combine changes that take effect together:
 
@@ -92,28 +94,45 @@ at most one role to each non-owner member. Custom roles store separate create,
 update and delete permissions for trails, Conditions Reports, statuses and
 comment labels. The protected owner has full access; new organizations have no
 custom roles. Role deletion is blocked while assigned to a member or pending
-invitation. Report permissions are stored for future report write paths.
+invitation. Report creation permissions are enforced by the report write path;
+update and delete permissions are reserved for future scheduled updates.
 The remaining domain schema provides data structures, not complete application
 behavior:
 
-- Scheduling and processing updates, edits and cancellations, and enforcing the
-  first effective update's status are not implemented.
+- Scheduling, processing future updates, edits and cancellations are not
+  implemented. Immediate reports create an applied action and a complete
+  condition snapshot in one transaction. Each report requires a status,
+  including a trail's first report. Reports cannot be edited or deleted after
+  publication; a new report replaces the current condition snapshot while
+  preserving prior reports for organization members. A bulk update validates
+  all selected trails and publishes one report per trail in a single transaction,
+  or publishes none. Staff can keep or set the status and keep, add, remove, or
+  replace labels; unchanged values come from each trail's current report. A
+  submission that keeps both status and labels confirms the current conditions,
+  creating a new snapshot and refreshing its effective time. A status is
+  required if any selected trail has no previous report. The applied
+  action stores a full reset-and-add snapshot of the resulting labels rather
+  than the partial operation submitted by staff.
 - Trail names must have nonblank translations for all currently required
   organization languages when saved. Names missing a newly required translation
   are flagged in the list and may be completed by editing the trail. Names
   are limited to 120 characters per language and are owned by one trail.
-- Public access to visible trails and their reports, report authorization, and
-  3D path validation are not implemented. The saved visibility setting does
-  not itself expose a trail. Future public access must exclude archived trails.
-- Creation sequence is stored for ordering; no worker currently applies updates.
-- Audit capture covers trails, trail names, report statuses, and comment
-  labels, in addition to user and organization records. Report write paths are
-  not implemented. See
-  [auditing](./auditing.md).
+- Public access is available at `/trails/<trail-id>` for active public trails.
+  It exposes only the latest report and its condition labels; archived and
+  private trails are not exposed. Report creation requires the `reports_create`
+  permission. Update/delete permissions remain reserved for future scheduled
+  updates. 3D path validation is not implemented.
+- Creation sequence is stored for ordering. Immediate reports are applied
+  synchronously; no worker currently applies future updates.
+- Audit capture covers trails, trail names, report statuses, comment labels,
+  reports, and scheduled actions, in addition to user and organization
+  records. See [auditing](./auditing.md).
 
-The trail and report-options migrations create the trail, multilingual,
-status, and comment-label tables. Scheduling and report tables are not yet
-deployed. Geographic data is nullable until path management is implemented.
+The trail, report-options, custom-role, and condition-report migrations deploy
+the trail, multilingual, scheduling, and report tables. Geographic data is
+nullable until path management is implemented. Effective and audit timestamps
+use PostgreSQL `timestamp with time zone` values, which represent UTC instants;
+condition-report times are formatted in the viewing browser's local timezone.
 
 ## Open design questions
 
@@ -123,11 +142,7 @@ The following details are not yet agreed:
   how their ownership and lifecycle are managed.
 - How missing translations for other entity types are displayed while they are
   being completed.
-- Whether historical reports are publicly accessible.
 - The storage format and validation rules for geographic data and metadata.
-- The handling of changes that would leave a trail's first effective update
-  without a status.
 
 Organization access uses a protected owner and organization-defined roles; see
-[authentication](./authentication.md). Report endpoints still need to enforce
-those permissions when implemented.
+[authentication](./authentication.md).

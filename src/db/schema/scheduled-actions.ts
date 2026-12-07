@@ -5,6 +5,7 @@ import {
   check,
   foreignKey,
   index,
+  pgPolicy,
   pgTable,
   primaryKey,
   text,
@@ -16,7 +17,7 @@ import { user } from "./auth.js";
 import { createdAt } from "./common.js";
 import { conditions, statuses } from "./conditions.js";
 import { organizations } from "./organizations.js";
-import { tenantPolicy } from "./tenant-access.js";
+import { tenantMembershipPolicy } from "./tenant-access.js";
 import { trails } from "./trails.js";
 
 export const scheduledActions = pgTable.withRLS(
@@ -71,7 +72,29 @@ export const scheduledActions = pgTable.withRLS(
     ),
     index("scheduled_actions_status_id_idx").on(table.tenantId, table.statusId),
     index("scheduled_actions_author_id_idx").on(table.tenantId, table.authorId),
-    tenantPolicy("scheduled_actions", table.tenantId),
+    pgPolicy("scheduled_actions_select", {
+      for: "select",
+      using: tenantMembershipPolicy(table.tenantId),
+    }),
+    pgPolicy("scheduled_actions_insert", {
+      for: "insert",
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'reports_create')
+        AND ${table.authorId} = nullif(current_setting('app.user_id', true), '')
+        AND ${table.appliedAt} IS NOT NULL AND ${table.effectiveAt} <= ${table.appliedAt}
+        AND ${table.appliedAt} <= clock_timestamp() AND ${table.statusId} IS NOT NULL`,
+    }),
+    pgPolicy("scheduled_actions_update", {
+      for: "update",
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'reports_update')
+        AND ${table.appliedAt} IS NULL AND ${table.effectiveAt} > now()`,
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'reports_update')
+        AND ${table.appliedAt} IS NULL AND ${table.effectiveAt} > now()`,
+    }),
+    pgPolicy("scheduled_actions_delete", {
+      for: "delete",
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'reports_delete')
+        AND ${table.appliedAt} IS NULL AND ${table.effectiveAt} > now()`,
+    }),
   ],
 );
 
@@ -107,6 +130,30 @@ export const scheduledActionConditions = pgTable.withRLS(
       table.tenantId,
       table.conditionId,
     ),
-    tenantPolicy("scheduled_action_conditions", table.tenantId),
+    pgPolicy("scheduled_action_conditions_select", {
+      for: "select",
+      using: tenantMembershipPolicy(table.tenantId),
+    }),
+    pgPolicy("scheduled_action_conditions_insert", {
+      for: "insert",
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND (
+        (organization_can(${table.tenantId}, 'reports_create') AND
+          EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = ${table.tenantId}
+            AND a.id = ${table.actionId}
+            AND a.author_id = nullif(current_setting('app.user_id', true), '')
+            AND a.created_at = transaction_timestamp()))
+        OR (organization_can(${table.tenantId}, 'reports_update') AND
+          EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = ${table.tenantId}
+            AND a.id = ${table.actionId} AND a.applied_at IS NULL AND a.effective_at > now()
+            )
+        )
+      )`,
+    }),
+    pgPolicy("scheduled_action_conditions_delete", {
+      for: "delete",
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'reports_update')
+        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = ${table.tenantId}
+          AND a.id = ${table.actionId} AND a.applied_at IS NULL AND a.effective_at > now())`,
+    }),
   ],
 );

@@ -1,6 +1,8 @@
+import { sql } from "drizzle-orm";
 import {
   foreignKey,
   index,
+  pgPolicy,
   pgTable,
   primaryKey,
   text,
@@ -13,7 +15,7 @@ import { createdAt, updatedAt } from "./common.js";
 import { conditions, statuses } from "./conditions.js";
 import { organizations } from "./organizations.js";
 import { scheduledActions } from "./scheduled-actions.js";
-import { tenantPolicy } from "./tenant-access.js";
+import { tenantMembershipPolicy } from "./tenant-access.js";
 import { trails } from "./trails.js";
 
 export const reports = pgTable.withRLS(
@@ -62,7 +64,34 @@ export const reports = pgTable.withRLS(
     ),
     index("reports_status_id_idx").on(table.tenantId, table.statusId),
     index("reports_author_id_idx").on(table.tenantId, table.authorId),
-    tenantPolicy("reports", table.tenantId),
+    pgPolicy("reports_select", {
+      for: "select",
+      using: tenantMembershipPolicy(table.tenantId),
+    }),
+    pgPolicy("reports_insert", {
+      for: "insert",
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'reports_create')
+        AND ${table.authorId} = nullif(current_setting('app.user_id', true), '')
+        AND ${table.effectiveAt} <= clock_timestamp()
+        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = ${table.tenantId}
+          AND a.id = ${table.actionId} AND a.applied_at IS NOT NULL
+          AND a.effective_at = ${table.effectiveAt})`,
+    }),
+    pgPolicy("reports_update", {
+      for: "update",
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'reports_update')
+        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = ${table.tenantId}
+          AND a.id = ${table.actionId} AND a.applied_at IS NULL AND a.effective_at > now())`,
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'reports_update')
+        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = ${table.tenantId}
+          AND a.id = ${table.actionId} AND a.applied_at IS NULL AND a.effective_at > now())`,
+    }),
+    pgPolicy("reports_delete", {
+      for: "delete",
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'reports_delete')
+        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = ${table.tenantId}
+          AND a.id = ${table.actionId} AND a.applied_at IS NULL AND a.effective_at > now())`,
+    }),
   ],
 );
 
@@ -93,6 +122,33 @@ export const reportConditions = pgTable.withRLS(
       table.tenantId,
       table.conditionId,
     ),
-    tenantPolicy("report_conditions", table.tenantId),
+    pgPolicy("report_conditions_select", {
+      for: "select",
+      using: tenantMembershipPolicy(table.tenantId),
+    }),
+    pgPolicy("report_conditions_insert", {
+      for: "insert",
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND (
+        (organization_can(${table.tenantId}, 'reports_create') AND
+          EXISTS (SELECT 1 FROM reports r JOIN scheduled_actions a
+            ON a.tenant_id = r.tenant_id AND a.id = r.action_id
+            WHERE r.tenant_id = ${table.tenantId} AND r.id = ${table.reportId}
+            AND r.author_id = nullif(current_setting('app.user_id', true), '')
+            AND r.created_at = transaction_timestamp() AND a.created_at = transaction_timestamp()))
+        OR (organization_can(${table.tenantId}, 'reports_update') AND
+          EXISTS (SELECT 1 FROM reports r JOIN scheduled_actions a
+            ON a.tenant_id = r.tenant_id AND a.id = r.action_id
+            WHERE r.tenant_id = ${table.tenantId} AND r.id = ${table.reportId}
+            AND a.applied_at IS NULL AND a.effective_at > now()))
+      )`,
+    }),
+    pgPolicy("report_conditions_delete", {
+      for: "delete",
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'reports_update')
+        AND EXISTS (SELECT 1 FROM reports r JOIN scheduled_actions a
+          ON a.tenant_id = r.tenant_id AND a.id = r.action_id
+          WHERE r.tenant_id = ${table.tenantId} AND r.id = ${table.reportId}
+          AND a.applied_at IS NULL AND a.effective_at > now())`,
+    }),
   ],
 );

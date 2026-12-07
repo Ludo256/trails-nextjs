@@ -53,12 +53,19 @@ values `trails`, `multilingual_texts`, `statuses`, and `conditions`, with the
 row UUID as `entity_id`. Their per-field changes are recorded transactionally,
 including archiving each descendant. Trail and report-option mutations set
 verified actor and tenant context in the same transaction.
-Report and scheduling mutations are not implemented yet and their schema is not
-deployed by the current migrations. Their eventual implementation must add
-transactional audit capture, set the verified actor and tenant context, and
-define safe reconstructable per-field changes before those write paths are
-exposed. Access control and tenant isolation for future audit readers must also
-be designed before exposing a viewer.
+
+Report and scheduling mutations use `entity_type` values `reports`,
+`scheduled_actions`, `report_conditions`, and `scheduled_action_conditions`.
+Rows with a single UUID use that UUID as `entity_id`; condition join rows use
+`tenant_id:report_id:condition_id` or `tenant_id:action_id:condition_id`.
+Creation, update, and deletion are captured transactionally using
+reconstructable per-field changes. Report writes set verified actor and tenant
+context in the same transaction. A bulk report update creates separate audit
+events for each trail's report, action, and condition rows; all commit or roll
+back together. Confirming unchanged conditions is recorded in the same way as
+an update, including the actor and time; the stored snapshot does not separately
+identify the submitted operation as a confirmation. Access control and tenant isolation for future
+audit readers must be designed before exposing a viewer.
 
 ## Authentication events
 

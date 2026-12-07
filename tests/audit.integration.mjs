@@ -29,6 +29,7 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
       "20261206000000_trails",
       "20261206010000_report_options",
       "20261206020000_custom_roles",
+      "20261206030000_condition_reports",
     ]) {
       const source = await readFile(`drizzle/${migration}/migration.sql`, "utf8");
       for (const statement of source.split("--> statement-breakpoint")) {
@@ -117,13 +118,16 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
       assert.ok(html.includes('aria-label="User preferences: Original"'));
       assert.ok(!html.includes("Your workspace"));
       assert.ok(!html.includes("Manage your trails and organization from your workspace."));
-      if (id === "organization" || id === "trails") {
+      if (id === "organization" || id === "trails" || id === "conditions-reports") {
         assert.ok(html.includes("Audit Test"));
-      } else {
-        assert.ok(html.includes("Coming soon"));
       }
       if (id === "conditions-reports") {
-        assert.ok(html.includes("Manage report options in Organization"));
+        assert.ok(!html.includes("Coming soon"));
+        assert.ok(html.includes("Create an active trail before publishing a condition report."));
+      } else if (id === "organization" || id === "trails") {
+        assert.ok(!html.includes("Coming soon"));
+      } else {
+        assert.ok(html.includes("Coming soon"));
       }
     }
     const defaultDashboard = await fetch(`${base}/dashboard`, { headers: { cookie } });

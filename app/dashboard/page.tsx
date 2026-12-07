@@ -17,6 +17,8 @@ import { getTrails } from "@/src/lib/trails";
 import { TrailModule } from "../components/trail-forms";
 import { ReportOptions } from "../components/report-options";
 import { CustomRoles } from "../components/custom-roles";
+import { ConditionReports } from "../components/condition-reports";
+import { getConditionReportData } from "@/src/lib/condition-reports";
 
 export const metadata: Metadata = { title: "Dashboard | Trails" };
 
@@ -168,6 +170,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     q: optionQueryParam,
     missing: missingParam,
     page: pageParam,
+    trail: trailParam,
   } = await searchParams;
   const selectedModule = modules.find((module) => module.id === (moduleId ?? "trails"));
   const locale = await getCurrentDisplayLanguage();
@@ -178,6 +181,12 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
   }
 
   if ((selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports") && organizationId !== undefined && typeof organizationId !== "string") {
+    notFound();
+  }
+  if (selectedModule.id === "conditions-reports" &&
+      trailParam !== undefined &&
+      (typeof trailParam !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trailParam))) {
     notFound();
   }
   if (selectedModule.id === "organization" &&
@@ -225,9 +234,14 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
   }
   const trails = selectedModule.id === "trails" && organizationView?.selected
     ? await getTrails(session.user.id, organizationView.selected.id) : [];
-  const reportOptionsOrganization = selectedModule.id === "conditions-reports"
-    ? organizationView?.selected ?? null
+  const conditionReportData = selectedModule.id === "conditions-reports" && organizationView?.selected
+    ? await getConditionReportData(
+        session.user.id,
+        organizationView.selected.id,
+        typeof trailParam === "string" ? trailParam : undefined,
+      )
     : null;
+  if (conditionReportData?.invalidSelection) notFound();
 
   return (
     <div className="flex flex-1 flex-col bg-stone-50 text-stone-900">
@@ -373,6 +387,32 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                 </>
               ) : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
             </section>
+          ) : organizationView && selectedModule.id === "conditions-reports" ? (
+            <section aria-labelledby="module-heading">
+              <h1 id="module-heading" className="text-2xl font-semibold tracking-tight">{text.conditionsReports}</h1>
+              {organizationView.organizations.length > 1 && (
+                <nav aria-label={text.selectOrganization} className="mt-4 flex flex-wrap gap-2">
+                  {organizationView.organizations.map((organization) => (
+                    <Link key={organization.id}
+                      href={`/dashboard?module=conditions-reports&organization=${organization.id}`}
+                      aria-current={organization.id === organizationView.selected?.id ? "page" : undefined}
+                      className={`rounded-lg border px-3 py-2 text-sm ${organization.id === organizationView.selected?.id ? "border-emerald-700 bg-emerald-50 font-semibold" : "border-stone-300 bg-white"}`}>
+                      {organization.name}
+                    </Link>
+                  ))}
+                </nav>
+              )}
+              {organizationView.selected && conditionReportData ? (
+                <>
+                  <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
+                  <ConditionReports
+                    key={organizationView.selected.id}
+                    tenantId={organizationView.selected.id}
+                    data={conditionReportData}
+                  />
+                </>
+              ) : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
+            </section>
           ) : <section
             aria-labelledby="module-heading"
             className="max-w-2xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8"
@@ -389,14 +429,6 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
             <p className="mt-3 leading-7 text-stone-600">
               {text[selectedModule.description]}
             </p>
-            {reportOptionsOrganization && (
-              <Link
-                href={`/dashboard?module=organization&organization=${reportOptionsOrganization.id}&section=report-options&optionType=condition`}
-                className="mt-5 inline-flex rounded-lg border border-emerald-800 px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-              >
-                {text.reportsOptionsLink}
-              </Link>
-            )}
           </section>}
         </main>
       </div>
