@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import net from "node:net";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import test from "node:test";
 import postgres from "postgres";
+import { applyDatabaseSchema, readDatabaseSchema } from "../scripts/database-schema.mjs";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -20,22 +20,7 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
 
   try {
     await admin.unsafe(`CREATE SCHEMA "${schema}"`);
-    for (const migration of [
-      "20261205193000_auth",
-      "20261205210000_audit",
-      "20261205220000_user_preferences",
-      "20261205230000_organizations",
-      "20261205233000_organization_onboarding",
-      "20261206000000_trails",
-      "20261206010000_report_options",
-      "20261206020000_custom_roles",
-      "20261206030000_condition_reports",
-    ]) {
-      const source = await readFile(`drizzle/${migration}/migration.sql`, "utf8");
-      for (const statement of source.split("--> statement-breakpoint")) {
-        if (statement.trim()) await db.unsafe(statement);
-      }
-    }
+    await applyDatabaseSchema(db, await readDatabaseSchema());
 
     const listener = net.createServer();
     listener.listen(0, "127.0.0.1");

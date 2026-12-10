@@ -19,6 +19,8 @@ import { ReportOptions } from "../components/report-options";
 import { CustomRoles } from "../components/custom-roles";
 import { ConditionReports } from "../components/condition-reports";
 import { getConditionReportData } from "@/src/lib/condition-reports";
+import { getDisplays } from "@/src/lib/displays";
+import { DisplayModule } from "../components/display-forms";
 
 export const metadata: Metadata = { title: "Dashboard | Trails" };
 
@@ -180,7 +182,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     notFound();
   }
 
-  if ((selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports") && organizationId !== undefined && typeof organizationId !== "string") {
+  if ((selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports" || selectedModule.id === "displays") && organizationId !== undefined && typeof organizationId !== "string") {
     notFound();
   }
   if (selectedModule.id === "conditions-reports" &&
@@ -224,7 +226,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
           page: pageNumber,
         }
       : undefined;
-  const organizationView = selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports"
+  const organizationView = selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports" || selectedModule.id === "displays"
     ? await getOrganizationView(session.user.id, typeof organizationId === "string" ? organizationId : undefined, reportOptionSelection)
     : null;
   if (organizationView?.invalidSelection) notFound();
@@ -232,8 +234,10 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
       !organizationView?.selected?.isOwner) {
     notFound();
   }
-  const trails = selectedModule.id === "trails" && organizationView?.selected
+  const trails = (selectedModule.id === "trails" || selectedModule.id === "displays") && organizationView?.selected
     ? await getTrails(session.user.id, organizationView.selected.id) : [];
+  const displays = selectedModule.id === "displays" && organizationView?.selected
+    ? await getDisplays(session.user.id, organizationView.selected.id) : [];
   const conditionReportData = selectedModule.id === "conditions-reports" && organizationView?.selected
     ? await getConditionReportData(
         session.user.id,
@@ -412,6 +416,30 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                   />
                 </>
               ) : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
+            </section>
+          ) : organizationView && selectedModule.id === "displays" ? (
+            <section aria-labelledby="module-heading">
+              <h1 id="module-heading" className="text-2xl font-semibold tracking-tight">{text.displays}</h1>
+              {organizationView.organizations.length > 1 && (
+                <nav aria-label={text.selectOrganization} className="mt-4 flex flex-wrap gap-2">
+                  {organizationView.organizations.map((organization) => (
+                    <Link key={organization.id}
+                      href={`/dashboard?module=displays&organization=${organization.id}`}
+                      aria-current={organization.id === organizationView.selected?.id ? "page" : undefined}
+                      className={`rounded-lg border px-3 py-2 text-sm ${organization.id === organizationView.selected?.id ? "border-emerald-700 bg-emerald-50 font-semibold" : "border-stone-300 bg-white"}`}>
+                      {organization.name}
+                    </Link>
+                  ))}
+                </nav>
+              )}
+              {organizationView.selected ? <>
+                <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
+                <DisplayModule key={organizationView.selected.id} tenantId={organizationView.selected.id} languages={organizationView.selected.languages}
+                  displays={displays} trails={trails}
+                  canCreate={organizationView.selected.permissions.displays_create}
+                  canUpdate={organizationView.selected.permissions.displays_update}
+                  canDelete={organizationView.selected.permissions.displays_delete} />
+              </> : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
             </section>
           ) : <section
             aria-labelledby="module-heading"

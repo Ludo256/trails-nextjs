@@ -37,6 +37,9 @@ export const roles = pgTable.withRLS(
     commentsCreate: boolean("comments_create").notNull().default(false),
     commentsUpdate: boolean("comments_update").notNull().default(false),
     commentsDelete: boolean("comments_delete").notNull().default(false),
+    displaysCreate: boolean("displays_create").notNull().default(false),
+    displaysUpdate: boolean("displays_update").notNull().default(false),
+    displaysDelete: boolean("displays_delete").notNull().default(false),
   },
   (table) => [
     unique("roles_tenant_id_id_key").on(table.tenantId, table.id),

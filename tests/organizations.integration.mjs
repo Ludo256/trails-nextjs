@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import net from "node:net";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import test from "node:test";
 import postgres from "postgres";
+import { applyDatabaseSchema, readDatabaseSchema } from "../scripts/database-schema.mjs";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -64,34 +64,7 @@ test("organization members, languages, authorization and auditing", { skip: !dat
   let restrictedRoleCreated = false;
   try {
     await admin.unsafe(`CREATE SCHEMA "${schema}"`);
-    const legacyTenant = randomUUID();
-    for (const migration of ["20261205193000_auth", "20261205210000_audit", "20261205220000_user_preferences", "20261205230000_organizations", "20261205233000_organization_onboarding", "20261206000000_trails", "20261206010000_report_options", "20261206020000_custom_roles", "20261206030000_condition_reports"]) {
-      if (migration === "20261206020000_custom_roles") {
-        await db`drop policy multilingual_texts_delete on multilingual_texts`;
-        await db`insert into "user" (id, name, email) values ('legacy-owner', 'Owner', 'legacy-owner@example.test'), ('legacy-staff', 'Staff', 'legacy-staff@example.test')`;
-        await db`insert into organizations (id, name) values (${legacyTenant}, 'Legacy')`;
-        await db`insert into roles (tenant_id, name) select ${legacyTenant}, unnest(array['owner','admin','staff'])`;
-        await db`insert into organization_memberships (tenant_id, user_id) values (${legacyTenant}, 'legacy-owner'), (${legacyTenant}, 'legacy-staff')`;
-        await db`insert into user_roles (tenant_id, user_id, role_id)
-          select ${legacyTenant}, case when name = 'owner' then 'legacy-owner' else 'legacy-staff' end, id
-          from roles where tenant_id = ${legacyTenant} and name in ('owner', 'staff')`;
-        await db`insert into invitations (tenant_id, email, role_id, token_hash, invited_by, expires_at, accepted_at)
-          select ${legacyTenant}, 'legacy@example.test', id, 'accepted', 'legacy-owner', now() + interval '1 day', now()
-          from roles where tenant_id = ${legacyTenant} and name = 'staff'`;
-        await db`insert into invitations (tenant_id, email, role_id, token_hash, invited_by, expires_at)
-          select ${legacyTenant}, 'pending@example.test', id, 'pending', 'legacy-owner', now() + interval '1 day'
-          from roles where tenant_id = ${legacyTenant} and name = 'staff'`;
-      }
-      const source = await readFile(`drizzle/${migration}/migration.sql`, "utf8");
-      for (const statement of source.split("--> statement-breakpoint")) {
-        if (statement.trim()) await db.unsafe(statement);
-      }
-    }
-    assert.deepEqual((await db`select name from roles where tenant_id = ${legacyTenant}`).map((row) => row.name), ["owner"]);
-    assert.equal((await db`select count(*)::int as count from user_roles where tenant_id = ${legacyTenant} and user_id = 'legacy-staff'`)[0].count, 0);
-    assert.equal((await db`select count(*)::int as count from organization_memberships where tenant_id = ${legacyTenant}`)[0].count, 2);
-    const oldInvitations = await db`select token_hash, role_id from invitations where tenant_id = ${legacyTenant}`;
-    assert.deepEqual(oldInvitations.map((row) => [row.token_hash, row.role_id]), [["accepted", null]]);
+    await applyDatabaseSchema(db, await readDatabaseSchema());
     await db.unsafe("CREATE TABLE report_status_reference_fixture (status_id uuid NOT NULL REFERENCES statuses(id) ON DELETE RESTRICT)");
     const [privileges] = await admin`select rolsuper or rolcreaterole as can_create_roles from pg_roles where rolname = current_user`;
     if (privileges.can_create_roles) {

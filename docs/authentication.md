@@ -14,16 +14,72 @@ Copy `.env.example` to `.env.local` and set:
 - `BETTER_AUTH_SECRET` to a unique, high-entropy secret of at least 32
   characters. Generate one with `openssl rand -base64 32`.
 
-The Better Auth tables are defined in `src/db/schema/auth.ts`. Apply the
-authentication, audit, user-preference, organization, trail, report-option,
-custom-role, and condition-report migrations with `pnpm db:migrate`. The
-organization migration requires PostgreSQL 14 or newer. The migrations do not
-implement domain behavior beyond their deployed schema. Add future database changes as timestamped SQL migrations under
-`drizzle/<timestamp>_<name>/migration.sql` and apply them with the same command.
-The migration command uses development `.env` files by default; set
-`NODE_ENV=production` when migrating a production deployment so the same
-production environment files are used. Ensure the command and the running
-application use the same `DATABASE_URL`.
+The Better Auth tables are defined in `src/db/schema/auth.ts`. During disposable
+development, the complete PostgreSQL schema is built from
+`src/db/baseline.sql`, which also contains functions, triggers and policies.
+PostgreSQL 14 or newer is required. Keep the baseline and the Drizzle schema in
+sync when changing database behavior. The baseline was consolidated from the
+existing migrations and contains their ordered SQL; it is not automatically
+generated from the Drizzle schema.
+
+`pnpm db:generate --name=initial --explain` previews SQL generated from the
+Drizzle schema without writing a migration. The existing SQL-only migrations
+have no Drizzle snapshots, so generation treats the schema as new and produces
+table-creation statements rather than an upgrade from the existing database.
+Do not apply that initial migration to a database already built from the
+baseline. Generated SQL also does not replace the baseline's functions,
+triggers and policies; review and reconcile it before adopting migrations.
+
+### Resetting a disposable database
+
+For development or testing, `pnpm db:reset --confirm=<database name>` rebuilds
+the database from the SQL baseline without seeding application data.
+It drops **all non-system schemas and their contents**, including unrelated
+objects and the Drizzle migration history, then creates `public` and applies
+the baseline in a single transaction.
+PostgreSQL roles, large objects and other database-level objects are not reset,
+and schema permissions and ownership are not preserved. This is a schema
+reset, not a complete replacement of the PostgreSQL database itself. Use a
+dedicated, disposable database, never a shared or production database.
+If the baseline inserts application rows, the reset fails and rolls back instead
+of leaving seeded data.
+
+The command loads `NODE_ENV` and `DATABASE_URL` using the same Next.js
+environment loading as `pnpm db:migrate`. Set `NODE_ENV=development` or
+`NODE_ENV=test` and point `DATABASE_URL` to a disposable database in `.env`
+or the process environment. Process environment values take precedence over
+`.env` files; other Next.js `.env` files may also take precedence over `.env`.
+The `--confirm` value must match the connected database's actual name. For
+example, with those values configured in `.env`:
+
+```sh
+pnpm db:reset --confirm=trails_dev
+```
+
+**After the database transaction commits, the command also deletes every file
+and subdirectory inside `drizzle/`, including untracked files.** Back up anything
+you want to keep. This filesystem deletion cannot be rolled back with the
+database transaction; if it fails, the command reports that the database was
+reset but some files may remain. A failed database reset leaves the files alone.
+The baseline lives outside `drizzle/` and is not deleted. Before resetting,
+each `drizzle/<directory>/migration.sql` must already be included in the
+baseline; the command refuses to reset if it finds an unincorporated migration.
+Other files in `drizzle/` are still deleted, so review them before running it.
+
+These safeguards do not prove that the target is safe: a production database
+can still be reached with development environment variables. Verify the
+connection before running the command. The connecting role must be able to
+drop the non-system schemas and create schemas and all migration objects. Stop
+other application connections first. Changing the Drizzle schema alone does not
+update the baseline or a rebuilt database. The legacy `pnpm db:migrate` command
+does not apply the baseline and fails when the migrations folder is empty.
+Before production or retaining real data, adopt reviewed, versioned migrations
+and test upgrades; do not use this destructive reset for production.
+
+To test the reset itself, run
+`TEST_DATABASE_URL=<disposable PostgreSQL URL> node --test tests/reset-database.integration.mjs`.
+The test role needs `CREATEDB` privileges; the test creates and drops two
+uniquely named temporary databases.
 
 Authentication security events and user-record changes are audited; see
 [auditing](./auditing.md) for scope, privacy, trusted proxy configuration, and
@@ -54,8 +110,9 @@ opens User preferences and sign-out. Users can change their display language
 between English and French. The preference is saved to their account and
 applies across the app; English is used until a preference is saved.
 Preference changes are captured by the data audit log.
-The homepage also links signed-in users to the dashboard. Timeline and Displays
-remain placeholder views. In Trails, members can view
+The homepage also links signed-in users to the dashboard. Timeline remains a
+placeholder view; Displays lets owners and members with the displays permissions
+add, edit and delete displays. In Trails, members can view
 active trails; owners and members with the corresponding custom-role permissions
 can create, edit, and permanently archive trails. A searchable hierarchy groups
 trails by parent, with details for one selected trail at a time. Archiving also
@@ -96,9 +153,7 @@ Email verification, password reset delivery, and OAuth providers are not
 configured.
 
 Creating an organization atomically provisions its creator as owner, with no
-custom roles. The custom-role migration removes existing Admin and Staff
-assignments and revokes outstanding invitations; owners must create roles and
-reassign members. Organization names are required and limited to 120 characters.
+custom roles. Organization names are required and limited to 120 characters.
 English and French are required initially.
 
 An owner enters the invited person's email and optional custom role and privately
@@ -120,7 +175,7 @@ using a non-owner, non-superuser database role. Table owners and superusers
 bypass row-level security, and database credentials must remain trusted because
 the application sets actor and tenant context. Security-definer database
 functions bootstrap organizations and accept valid invitations atomically.
-The migration role owns these functions and must own the relevant tables (or
+The schema-creation role owns these functions and must own the relevant tables (or
 otherwise bypass their RLS); application database roles need permission to
 execute them and insert invitations. Trail, report-option, and condition-report
 operations check the corresponding permission on each write and use
