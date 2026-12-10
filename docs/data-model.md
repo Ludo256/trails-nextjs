@@ -110,7 +110,12 @@ organization's target languages, and edits update historical report labels.
 Organization members can view their organization and membership list. Owners
 manage required languages and can grant custom roles separate `members_manage`,
 `roles_manage` and `roles_assign` permissions. Member managers can invite and
-remove non-owners; selecting a role for an invitation also requires `roles_assign`.
+remove non-owners and revoke pending or expired invitations; selecting a role for an invitation also requires `roles_assign`.
+An invitation cannot be created for an address that already belongs to that
+organization, and a batch containing one is rejected without creating any
+invitations.
+Invitations record creation and revocation timestamps; pre-upgrade creation
+dates are unknown. Links are shared manually, not sent by email.
 Role managers can create, edit and delete custom roles. Any saved role must
 contain only permissions the acting user already has. An actor cannot add
 or remove permissions from a custom role assigned to themselves, or assign

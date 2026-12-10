@@ -385,6 +385,8 @@ CREATE TABLE invitations (
   role_id uuid NOT NULL,
   token_hash text NOT NULL UNIQUE,
   invited_by text NOT NULL REFERENCES "user"(id),
+  created_at timestamp with time zone DEFAULT now(),
+  revoked_at timestamp with time zone,
   expires_at timestamp with time zone NOT NULL,
   accepted_at timestamp with time zone,
   CONSTRAINT invitations_role_fkey FOREIGN KEY (tenant_id, role_id)
@@ -420,7 +422,7 @@ BEGIN ATOMIC
   WITH accepted AS (
     UPDATE invitations i SET accepted_at = now()
     FROM "user" u
-    WHERE i.token_hash = p_hash AND i.accepted_at IS NULL AND i.expires_at > now()
+    WHERE i.token_hash = p_hash AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()
       AND u.id = nullif(current_setting('app.user_id', true), '')
       AND lower(u.email) = lower(i.email)
       AND NOT EXISTS (SELECT 1 FROM organization_memberships m WHERE m.tenant_id = i.tenant_id AND m.user_id = u.id)
@@ -729,7 +731,7 @@ BEGIN ATOMIC
   WITH accepted AS (
     UPDATE invitations i SET accepted_at = now()
     FROM "user" u
-    WHERE i.token_hash = p_hash AND i.accepted_at IS NULL AND i.expires_at > now()
+    WHERE i.token_hash = p_hash AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()
       AND u.id = nullif(current_setting('app.user_id', true), '')
       AND lower(u.email) = lower(i.email)
       AND NOT EXISTS (SELECT 1 FROM organization_memberships m WHERE m.tenant_id = i.tenant_id AND m.user_id = u.id)
@@ -816,6 +818,45 @@ CREATE POLICY invitations_select ON invitations FOR SELECT USING (
 CREATE POLICY invitations_delete ON invitations FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'roles_manage')
   AND (accepted_at IS NOT NULL OR expires_at <= now()));
+--> statement-breakpoint
+CREATE FUNCTION revoke_organization_invitation(p_tenant uuid, p_invitation uuid) RETURNS boolean
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog
+BEGIN ATOMIC
+  WITH revoked AS (
+    UPDATE invitations SET revoked_at = now(), role_id = NULL
+    WHERE tenant_id = p_tenant AND id = p_invitation
+      AND p_tenant = nullif(current_setting('app.tenant_id', true), '')::uuid
+      AND organization_can(p_tenant, 'members_manage')
+      AND accepted_at IS NULL AND revoked_at IS NULL
+    RETURNING id
+  )
+  SELECT EXISTS (SELECT 1 FROM revoked);
+END;
+--> statement-breakpoint
+CREATE FUNCTION inspect_organization_invitation(p_hash text)
+RETURNS TABLE(organization_name text, status text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
+BEGIN ATOMIC
+  SELECT o.name, CASE WHEN i.accepted_at IS NOT NULL THEN 'accepted'
+    WHEN i.revoked_at IS NOT NULL THEN 'revoked'
+    WHEN i.expires_at <= now() THEN 'expired' ELSE 'pending' END
+  FROM invitations i JOIN organizations o ON o.id = i.tenant_id
+  WHERE i.token_hash = p_hash;
+END;
+--> statement-breakpoint
+CREATE FUNCTION decline_organization_invitation(p_hash text) RETURNS boolean
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog
+BEGIN ATOMIC
+  WITH declined AS (
+    UPDATE invitations i SET revoked_at = now(), role_id = NULL
+    FROM "user" u
+    WHERE i.token_hash = p_hash AND i.accepted_at IS NULL AND i.revoked_at IS NULL
+      AND i.expires_at > now() AND u.id = nullif(current_setting('app.user_id', true), '')
+      AND lower(u.email) = lower(i.email)
+    RETURNING i.id
+  )
+  SELECT EXISTS (SELECT 1 FROM declined);
+END;
 --> statement-breakpoint
 DROP POLICY trails_insert ON trails;
 --> statement-breakpoint

@@ -5,17 +5,20 @@ import { useSyncExternalStore } from "react";
 import { authClient } from "@/src/lib/auth-client";
 import { translations } from "@/src/lib/translations";
 import { useLocale } from "./locale-provider";
+import { InvitationDetails, useInvitationDetails } from "./invitation-details";
 
 export function InvitationLanding() {
   const text = translations[useLocale()];
   const { data: session, isPending, error } = authClient.useSession();
-  const valid = useSyncExternalStore(subscribeInvitation, getInvitation, () => false);
+  const token = useSyncExternalStore(subscribeInvitation, getInvitation, () => "");
+  const details = useInvitationDetails(token);
   return (
     <main className="flex flex-1 items-center justify-center bg-stone-50 px-5 py-12">
       <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
         <h1 className="text-2xl font-semibold">{text.invitationReady}</h1>
-        <p className="mt-3 text-sm text-stone-600">{valid ? text.invitationReadyDescription : text.invitationInvalid}</p>
-        {error ? <p role="alert" className="mt-4 text-sm text-red-800">{text.sessionError}</p> : isPending ? <p className="mt-4 text-sm">{text.checkingSession}</p> : valid && (
+        {token ? <InvitationDetails details={details} /> : <p className="mt-3 text-sm text-stone-600">{text.invitationInvalid}</p>}
+        {details?.status === "pending" && <p className="mt-3 text-sm text-stone-600">{text.invitationReadyDescription}</p>}
+        {error ? <p role="alert" className="mt-4 text-sm text-red-800">{text.sessionError}</p> : isPending ? <p className="mt-4 text-sm">{text.checkingSession}</p> : details?.status === "pending" && (
           <div className="mt-6 flex flex-wrap gap-3">
             {session ? <Link className="rounded-lg bg-emerald-800 px-4 py-3 text-sm font-semibold text-white" href="/onboarding">{text.invitationContinue}</Link> : (
               <>
@@ -42,5 +45,5 @@ function subscribeInvitation(callback: () => void) {
 
 function getInvitation() {
   const token = new URLSearchParams(window.location.hash.slice(1)).get("invite") ?? sessionStorage.getItem("trails-invitation");
-  return Boolean(token && /^[A-Za-z0-9_-]{43}$/.test(token));
+  return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : "";
 }

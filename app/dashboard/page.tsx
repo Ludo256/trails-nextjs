@@ -12,7 +12,7 @@ import {
   type ReportOptionSelection,
 } from "@/src/services/organizations";
 import { UserPreferencesMenu } from "../components/user-preferences-menu";
-import { EditMemberRoleForm, InviteMemberForm, LanguagesForm, RemoveMemberForm } from "../components/organization-forms";
+import { EditMemberRoleForm, InviteMemberForm, LanguagesForm, PendingInvitations, RemoveMemberForm } from "../components/organization-forms";
 import { PendingInvitationAcceptance } from "../components/onboarding-forms";
 import { getTrails } from "@/src/services/trails/trails";
 import { TrailModule } from "../components/trail-forms";
@@ -344,28 +344,33 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                   {organizationSection === "members" && <div className="mt-4 max-w-3xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
                     <h4 className="text-lg font-semibold">{text.members}</h4>
                     <ul className="mt-3 divide-y divide-stone-200">
-                      {organizationView.selected.members.map((member) => (
-                        <li key={member.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      {organizationView.selected.members.map((member) => {
+                        const selected = organizationView.selected;
+                        if (!selected) return null;
+                        return <li key={member.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                           <div>
                             <p className="font-medium">{member.name}</p>
                             <p className="text-sm text-stone-600">{member.email} · {member.isOwner ? text.owner : (locale === "fr" ? member.roleFr || member.roleEn : member.roleEn || member.roleFr) || text.noRole}</p>
                           </div>
                           <div className="flex flex-wrap items-end gap-3">
-                            {organizationView.selected.permissions.roles_assign &&
-                              (!member.isOwner || (organizationView.selected.isOwner && organizationView.selected.ownerCount > 1)) && (
-                              <EditMemberRoleForm key={member.roleId ?? "unassigned"} tenantId={organizationView.selected.id} userId={member.id} name={member.name} roleId={member.roleId} roles={organizationView.selected.roles} permissions={organizationView.selected.permissions}
-                                ownerRoleId={organizationView.selected.isOwner && (member.id !== session.user.id || member.isOwner) ? organizationView.selected.ownerRoleId : undefined} />
+                            {selected.permissions.roles_assign &&
+                              (!member.isOwner || (selected.isOwner && selected.ownerCount > 1)) && (
+                              <EditMemberRoleForm key={member.roleId ?? "unassigned"} tenantId={selected.id} userId={member.id} name={member.name} roleId={member.roleId} roles={selected.roles} permissions={selected.permissions}
+                                ownerRoleId={selected.isOwner && (member.id !== session.user.id || member.isOwner) ? selected.ownerRoleId : undefined} />
                             )}
-                            {organizationView.selected.permissions.members_manage &&
-                              (!member.isOwner || (organizationView.selected.isOwner && organizationView.selected.ownerCount > 1)) && (
-                              <RemoveMemberForm tenantId={organizationView.selected.id} userId={member.id} name={member.name} />
+                            {selected.permissions.members_manage &&
+                              (!member.isOwner || (selected.isOwner && selected.ownerCount > 1)) && (
+                              <RemoveMemberForm tenantId={selected.id} userId={member.id} name={member.name} />
                             )}
                           </div>
-                        </li>
-                      ))}
+                        </li>;
+                      })}
                     </ul>
                     {organizationView.selected.permissions.members_manage && (
-                      <InviteMemberForm key={organizationView.selected.id} tenantId={organizationView.selected.id} roles={organizationView.selected.roles} canAssignRoles={organizationView.selected.permissions.roles_assign} permissions={organizationView.selected.permissions} />
+                      <>
+                        <InviteMemberForm key={organizationView.selected.id} tenantId={organizationView.selected.id} roles={organizationView.selected.roles} canAssignRoles={organizationView.selected.permissions.roles_assign} permissions={organizationView.selected.permissions} />
+                        <PendingInvitations tenantId={organizationView.selected.id} invitations={organizationView.selected.invitations} />
+                      </>
                     )}
                     <PendingInvitationAcceptance />
                   </div>}

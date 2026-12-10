@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/src/db";
 import { isLocale, type Locale } from "@/src/lib/translations";
@@ -8,6 +8,7 @@ import { permissionKeys, type Permissions } from "@/src/lib/role-permissions";
 type OrganizationSummary = { id: string; name: string };
 export type CustomRole = Permissions & { id: string; en: string | null; fr: string | null };
 type Member = { id: string; name: string; email: string; roleId: string | null; isOwner: boolean; roleEn: string | null; roleFr: string | null };
+export type PendingInvitation = { id: string; email: string; createdAt: Date | null; expiresAt: Date; expired: boolean; copyable: boolean };
 export type ReportOption = {
   id: string;
   type: "status" | "condition";
@@ -24,6 +25,7 @@ export type OrganizationView = {
     permissions: Permissions;
     roles: CustomRole[];
     members: Member[];
+    invitations: PendingInvitation[];
     reportOptions: ReportOption[];
     reportOptionPageSize: number;
     reportOptionCounts: { status: number; condition: number };
@@ -40,8 +42,10 @@ export type ReportOptionSelection = {
 };
 
 export type OrganizationActionState = {
-  status: "idle" | "success" | "invalid" | "forbidden" | "invalidInvitation" | "error";
+  status: "idle" | "success" | "invalid" | "forbidden" | "alreadyMember" | "invalidInvitation" | "error";
   invitationUrl?: string;
+  invitationLinks?: { email: string; url: string }[];
+  emailError?: boolean;
 };
 
 export type CreateOrganizationState =
@@ -50,6 +54,20 @@ export type CreateOrganizationState =
   | { status: "success"; organizationId: string };
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function invitationToken(id: string): string {
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (!secret || secret.length < 32) throw new Error("BETTER_AUTH_SECRET must be set to at least 32 characters.");
+  return createHmac("sha256", secret).update("trails:invitation:v1:").update(id).digest("base64url");
+}
+
+function invitationUrl(token: string): string {
+  const baseUrl = process.env.BETTER_AUTH_URL;
+  if (!baseUrl) throw new Error("BETTER_AUTH_URL is required for invitation links.");
+  const url = new URL("/invite", baseUrl);
+  url.hash = `invite=${token}`;
+  return url.toString();
+}
 
 function validOrganizationLanguages(languages: string[]): languages is Locale[] {
   return languages.length > 0 && languages.every(isLocale) && new Set(languages).size === languages.length;
@@ -94,11 +112,39 @@ export async function createOrganization(userId: string, name: string, languages
   return { status: "success", organizationId };
 }
 
-export async function acceptInvitation(userId: string, value: string): Promise<OrganizationActionState> {
+function invitationHash(value: string): string | null {
   let token = value.trim();
   if (token.includes("#invite=")) token = token.slice(token.indexOf("#invite=") + 8);
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return { status: "invalidInvitation" };
-  const hash = createHash("sha256").update(token).digest("hex");
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export type InvitationDetails =
+  | { status: "pending" | "expired" | "revoked" | "accepted"; organizationName: string }
+  | { status: "invalid" | "error" };
+
+export async function inspectInvitation(value: string): Promise<InvitationDetails> {
+  const hash = invitationHash(value);
+  if (!hash) return { status: "invalid" };
+  const [row] = await getDb().execute<{ organization_name: string; status: "pending" | "expired" | "revoked" | "accepted" }>(
+    sql`select * from inspect_organization_invitation(${hash})`,
+  );
+  return row ? { status: row.status, organizationName: row.organization_name } : { status: "invalid" };
+}
+
+export async function declineInvitation(userId: string, value: string): Promise<OrganizationActionState> {
+  const hash = invitationHash(value);
+  if (!hash) return { status: "invalidInvitation" };
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+    const [row] = await tx.execute<{ declined: boolean }>(sql`select decline_organization_invitation(${hash}) as declined`);
+    return { status: row?.declined ? "success" : "invalidInvitation" };
+  });
+}
+
+export async function acceptInvitation(userId: string, value: string): Promise<OrganizationActionState> {
+  const hash = invitationHash(value);
+  if (!hash) return { status: "invalidInvitation" };
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
     const [row] = await tx.execute<{ tenant_id: string | null }>(
@@ -172,6 +218,18 @@ export async function getOrganizationView(
       sql`organization_can(${organization.id}::uuid, ${key}) as ${sql.identifier(key)}`), sql`, `);
     const [permissions] = await tx.execute<Permissions>(sql`select ${permissionColumns}`);
     if (!permissions) throw new Error("Organization permissions could not be loaded.");
+    const invitationRows = permissions.members_manage
+      ? await tx.execute<Omit<PendingInvitation, "copyable"> & { tokenHash: string }>(sql`
+        select id, email, token_hash as "tokenHash", created_at as "createdAt", expires_at as "expiresAt",
+          expires_at <= now() as expired
+        from invitations where tenant_id = ${organization.id}
+          and accepted_at is null and revoked_at is null
+        order by created_at desc nulls last, id`)
+      : [];
+    const invitations: PendingInvitation[] = invitationRows.map(({ tokenHash, ...invitation }) => ({
+      ...invitation,
+      copyable: createHash("sha256").update(invitationToken(invitation.id)).digest("hex") === tokenHash,
+    }));
     const [statusCounts] = await tx.execute<{ count: number }>(
       sql`select count(*)::int as count from trail_statuses where tenant_id = ${organization.id}`,
     );
@@ -221,6 +279,7 @@ export async function getOrganizationView(
         permissions,
         roles: [...roles],
         members: [...members],
+        invitations: [...invitations],
         reportOptions,
         reportOptionPageSize,
         reportOptionCounts: {
@@ -237,6 +296,8 @@ export async function getOrganizationView(
 
 type Mutation =
   | { kind: "invite"; tenantId: string; email: string; roleId: string | null }
+  | { kind: "revokeInvitation"; tenantId: string; invitationId: string }
+  | { kind: "copyInvitation"; tenantId: string; invitationId: string }
   | { kind: "role"; tenantId: string; userId: string; roleId: string | null }
   | { kind: "remove"; tenantId: string; userId: string }
   | { kind: "languages"; tenantId: string; languages: Locale[] };
@@ -262,10 +323,20 @@ export async function changeOrganization(actorId: string, change: Mutation): Pro
       await tx.execute(sql`update organizations set target_languages = ARRAY[${languages}]::text[] where id = ${change.tenantId}`);
     } else if (change.kind === "invite") {
       if (!actor.can_manage_members) return { status: "forbidden" };
-      if (change.email.length > 254 ||
-          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(change.email)) {
-        return { status: "invalid" };
+      const emails = change.email.split(/[,;\n\r]+/).map((email) => email.trim()).filter(Boolean);
+      if (!emails.length || emails.some((email) =>
+        email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+        return { status: "invalid", emailError: true };
       }
+      const uniqueEmails = [...new Map(emails.map((email) => [email.toLowerCase(), email])).values()];
+      const emailValues = sql.join(uniqueEmails.map((email) => sql`${email.toLowerCase()}`), sql`, `);
+      const [existingMember] = await tx.execute<{ exists: boolean }>(sql`
+        select exists (
+          select 1 from organization_memberships m
+          join "user" u on u.id = m.user_id
+          where m.tenant_id = ${change.tenantId} and lower(u.email) in (${emailValues})
+        ) as exists`);
+      if (existingMember?.exists) return { status: "alreadyMember" };
       if (change.roleId) {
         if (!actor.can_assign) return { status: "forbidden" };
         if (!uuidPattern.test(change.roleId)) return { status: "invalid" };
@@ -274,15 +345,32 @@ export async function changeOrganization(actorId: string, change: Mutation): Pro
         if (!role) return { status: "invalid" };
         if (!role.allowed) return { status: "forbidden" };
       }
-      const baseUrl = process.env.BETTER_AUTH_URL;
-      if (!baseUrl) throw new Error("BETTER_AUTH_URL is required for invitation links.");
-      const token = randomBytes(32).toString("base64url");
+      const invitations = uniqueEmails.map((email) => {
+        const id = randomUUID();
+        const token = invitationToken(id);
+        return { id, email, hash: createHash("sha256").update(token).digest("hex"), url: invitationUrl(token) };
+      });
+      const values = sql.join(invitations.map(({ id, email, hash }) =>
+        sql`(${id}, ${change.tenantId}, ${email}, ${change.roleId}, ${hash}, ${actorId}, now() + interval '7 days')`), sql`, `);
+      await tx.execute(sql`insert into invitations (id, tenant_id, email, role_id, token_hash, invited_by, expires_at)
+        values ${values}`);
+      return { status: "success", invitationLinks: invitations.map(({ email, url }) => ({ email, url })) };
+    } else if (change.kind === "copyInvitation") {
+      if (!actor.can_manage_members) return { status: "forbidden" };
+      if (!uuidPattern.test(change.invitationId)) return { status: "invalid" };
+      const token = invitationToken(change.invitationId);
       const hash = createHash("sha256").update(token).digest("hex");
-      const inviteUrl = new URL("/invite", baseUrl);
-      inviteUrl.hash = `invite=${token}`;
-      await tx.execute(sql`insert into invitations (tenant_id, email, role_id, token_hash, invited_by, expires_at)
-        values (${change.tenantId}, ${change.email}, ${change.roleId}, ${hash}, ${actorId}, now() + interval '7 days')`);
-      return { status: "success", invitationUrl: inviteUrl.toString() };
+      const [invitation] = await tx.execute(sql`select id from invitations
+        where tenant_id = ${change.tenantId} and id = ${change.invitationId} and token_hash = ${hash}
+          and accepted_at is null and revoked_at is null and expires_at > now()`);
+      if (!invitation) return { status: "invalidInvitation" };
+      return { status: "success", invitationUrl: invitationUrl(token) };
+    } else if (change.kind === "revokeInvitation") {
+      if (!actor.can_manage_members) return { status: "forbidden" };
+      if (!uuidPattern.test(change.invitationId)) return { status: "invalid" };
+      const [result] = await tx.execute<{ revoked: boolean }>(sql`
+        select revoke_organization_invitation(${change.tenantId}::uuid, ${change.invitationId}::uuid) as revoked`);
+      if (!result?.revoked) return { status: "invalidInvitation" };
     } else if (change.kind === "role") {
       if (!actor.can_assign) return { status: "forbidden" };
       const [target] = await tx.execute<{ role: string | null; role_id: string | null }>(

@@ -7,12 +7,16 @@ import { locales, translations } from "@/src/lib/translations";
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   accept: vi.fn(),
+  decline: vi.fn(),
+  details: vi.fn(),
   replace: vi.fn(),
 }));
 
 vi.mock("@/app/actions/organizations", () => ({
   createOnboardingOrganization: mocks.create,
   completeOnboarding: mocks.accept,
+  declineOnboardingInvitation: mocks.decline,
+  invitationDetails: mocks.details,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: mocks.replace }) }));
 
@@ -89,6 +93,19 @@ describe("organization onboarding", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(translations.en.onboardingDone);
     expect(screen.getByRole("link", { name: translations.en.openDashboard })).toHaveAttribute("href", "/dashboard?module=organization");
     expect(mocks.replace).not.toHaveBeenCalled();
+    await waitFor(() => expect(sessionStorage.getItem("trails-invitation")).toBeNull());
+  });
+
+  test("identifies the organization and allows declining a pending invitation", async () => {
+    const token = "a".repeat(43);
+    sessionStorage.setItem("trails-invitation", token);
+    mocks.details.mockResolvedValue({ status: "pending", organizationName: "Mountain club" });
+    mocks.decline.mockResolvedValue({ status: "success" });
+    render(<AcceptInvitationForm />);
+    expect(await screen.findByText(/Mountain club/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: translations.en.declineInvitation }));
+    expect(await screen.findByText(translations.en.invitationDeclined)).toBeInTheDocument();
+    expect(mocks.decline.mock.calls[0][1].get("invitation")).toBe(token);
     await waitFor(() => expect(sessionStorage.getItem("trails-invitation")).toBeNull());
   });
 });

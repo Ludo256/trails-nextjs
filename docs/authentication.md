@@ -189,22 +189,44 @@ Review and back up the database before either upgrade.
 The permission-subset rule requires the current baseline and database
 reinitialization; those older upgrade scripts do not install it.
 
-A member manager opens the invitation modal using Add member, enters the invited person's email and, if also permitted to
-assign roles, an optional custom role, and privately
-shares the generated link; no email is sent. Links expire after seven days and
+A member manager opens the invitation modal using Add member, enters one or more
+email addresses separated by commas, semicolons or new lines and, if also
+permitted to assign roles, an optional custom role applied to all recipients.
+Addresses are validated together and duplicates within the batch are ignored
+case-insensitively. Addresses already belonging to the organization are rejected;
+if any address is already a member, no invitation in the batch is created. The
+batch is created atomically, and the manager privately
+shares each generated link with its matching recipient; no email is sent. Links expire after seven days and
 are single-use. The recipient must sign in or register with the matching email
-and explicitly accept; existing members can also accept invitations from the
+and explicitly accept or decline; the invitation page identifies the organization
+and distinguishes expired, revoked or declined, and already accepted links.
+Existing members can also accept invitations from the
 Organization module. Possession of the link is required: email verification is
 not configured, so matching an email address alone does not establish ownership
 of that address. Share links only with the intended recipient. The token is in
 the URL fragment, temporarily stored in the browser tab's session storage while
 signing in or registering, and cleared on successful acceptance or organization
-creation. Only its hash is stored in the database. A link cannot be recovered
-after leaving the invitation form; generate another if needed. Closing and reopening
-the modal preserves the link while the form remains mounted. Outstanding links
-cannot yet be revoked individually. An invitation refers to a live role, so its
+creation. Only its hash is stored in the database. New links are derived from
+the invitation ID using a domain-separated HMAC with `BETTER_AUTH_SECRET`, so
+member managers can copy them later without storing the token. Links created
+before this change cannot be recovered, and rotating the secret prevents
+recovering existing links (though previously shared links remain valid until
+expiry or revocation). Create a new invitation if the link is unavailable.
+Closing and reopening the modal preserves the link while the form remains mounted. Member managers
+can see pending and expired invitations separately from members and revoke
+either; each invitation shows its recipient and status, and can be expanded to
+view dates, sharing information, and available actions. Revoked links cannot be accepted. Invitation dates for records created
+before the invitation-management upgrade are unknown. No invitation email is
+sent, so the last-sent date is always shown as never; resend is unavailable.
+An invitation refers to a live role, so its
 permissions at acceptance may differ from those when the invitation was created.
 Role edits are subject to the editor's current permissions.
+
+Existing databases need `scripts/upgrade-invitation-management.sql` applied by
+the schema owner after review and backup, with the application schema on the
+PostgreSQL search path. For example, run
+`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/upgrade-invitation-management.sql`.
+The development reset baseline already includes this change.
 
 Organization management checks the current session, tenant membership and role
 on each operation; the database policies provide additional isolation when

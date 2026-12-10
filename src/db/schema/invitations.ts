@@ -13,6 +13,8 @@ export const invitations = pgTable.withRLS(
     roleId: uuid("role_id"),
     tokenHash: text("token_hash").notNull().unique(),
     invitedBy: text("invited_by").notNull().references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   },

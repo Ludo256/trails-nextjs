@@ -6,6 +6,9 @@ import {
   acceptInvitation,
   changeOrganization,
   createOrganization,
+  declineInvitation,
+  inspectInvitation,
+  type InvitationDetails,
   type CreateOrganizationState,
   type OrganizationActionState,
 } from "@/src/services/organizations";
@@ -33,6 +36,10 @@ export async function updateOrganization(
       const roleId = formData.get("roleId");
       if (typeof email !== "string" || typeof roleId !== "string") return { status: "invalid" };
       result = await changeOrganization(session.user.id, { kind, tenantId, email: email.trim(), roleId: roleId || null });
+    } else if (kind === "revokeInvitation" || kind === "copyInvitation") {
+      const invitationId = formData.get("invitationId");
+      if (typeof invitationId !== "string") return { status: "invalid" };
+      result = await changeOrganization(session.user.id, { kind, tenantId, invitationId });
     } else if (kind === "role") {
       const userId = formData.get("userId");
       const roleId = formData.get("roleId");
@@ -53,10 +60,36 @@ export async function updateOrganization(
       return { status: "invalid" };
     }
 
-    if (result.status === "success") revalidatePath("/dashboard");
+    if (result.status === "success" && kind !== "copyInvitation") revalidatePath("/dashboard");
     return result;
   } catch (error) {
     console.error("Organization update failed:", error);
+    return { status: "error" };
+  }
+}
+
+export async function invitationDetails(value: string): Promise<InvitationDetails> {
+  try {
+    return await inspectInvitation(value);
+  } catch (error) {
+    console.error("Invitation lookup failed:", error);
+    return { status: "error" };
+  }
+}
+
+export async function declineOnboardingInvitation(
+  _previous: OrganizationActionState,
+  formData: FormData,
+): Promise<OrganizationActionState> {
+  const session = await requireSession();
+  const value = formData.get("invitation");
+  if (typeof value !== "string") return { status: "invalid" };
+  try {
+    const result = await declineInvitation(session.user.id, value);
+    if (result.status === "success") revalidatePath("/dashboard");
+    return result;
+  } catch (error) {
+    console.error("Invitation decline failed:", error);
     return { status: "error" };
   }
 }
