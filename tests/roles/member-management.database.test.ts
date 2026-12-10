@@ -11,6 +11,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("member and r
     await db`insert into "user" (id, name, email) values ('target', 'Target', 'target@example.test')`;
     await db`insert into organization_memberships (tenant_id, user_id) values (${tenant}, 'target')`;
     const [ownerRole] = await db`select id from roles where tenant_id = ${tenant} and name = 'owner'`;
+    await expect(asActor("owner", (tx) => tx`
+      update user_roles set user_id = 'target'
+      where tenant_id = ${tenant} and user_id = 'owner' returning user_id`)).rejects.toThrow();
+    await expect(asActor("owner", (tx) => tx`
+      update user_roles set role_id = ${customRole}
+      where tenant_id = ${tenant} and user_id = 'owner' returning role_id`)).rejects.toThrow();
+    await expect(asActor("owner", (tx) => tx`
+      delete from user_roles where tenant_id = ${tenant} and user_id = 'owner' returning user_id`)).rejects.toThrow();
     const invite = (role: string | null) => asActor("member", (tx) => tx`insert into invitations
       (tenant_id, email, role_id, token_hash, invited_by, expires_at)
       values (${tenant}, 'new@example.test', ${role}, ${randomUUID()}, 'member', now() + interval '1 day')`);

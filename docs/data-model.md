@@ -112,12 +112,16 @@ manage required languages and can grant custom roles separate `members_manage`,
 `roles_manage` and `roles_assign` permissions. Member managers can invite and
 remove non-owners; selecting a role for an invitation also requires `roles_assign`.
 Role managers can create, edit and delete custom roles. Any saved role must
-contain only permissions the acting user already has. Owners and members with
+contain only permissions the acting user already has. An actor cannot add
+or remove permissions from a custom role assigned to themselves, or assign
+themselves a role that grants permissions they do not already hold. Owners and members with
 `roles_assign` can assign a custom role to a non-owner member only if all its
 permissions are held by the actor, or remove that member's role. They may also
-change their own role; each member has at most one role. This permission
-does not grant authority over the owner, invitations, membership removal, or
-custom role definitions. Custom roles store separate create,
+remove or reduce their own role, but cannot increase their permissions through
+that assignment; each member has at most one role. The last owner cannot be
+removed or downgraded. This permission does not grant authority over another
+owner, invitations, membership removal, or custom role definitions. Custom
+roles store separate create,
 update and delete permissions for trails, Conditions Reports, trail statuses,
 trail conditions and displays, plus the distinct member management, role management
 and role assignment permissions. The protected owner has full access. New

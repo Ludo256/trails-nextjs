@@ -84,6 +84,42 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("member and r
     expect((await getOrganizationView("member", tenantId)).selected?.permissions.members_manage).toBe(false);
   });
 
+  test("role managers cannot change their own permissions through a custom role or self-assign a stronger role", async () => {
+    const { db, tenantId, customRoleId } = fixture;
+    await db`update roles set roles_manage = true, roles_assign = true, trails_create = true where id = ${customRoleId}`;
+    const [name] = await db`insert into multilingual_texts (tenant_id, en) values (${tenantId}, 'Stronger role') returning id`;
+    const [strongerRole] = await db`insert into roles (tenant_id, name_id, trails_delete)
+      values (${tenantId}, ${name.id}, true) returning id`;
+    mocks.requireSession.mockResolvedValue({ user: { id: "member" } });
+
+    const edit = new FormData();
+    edit.set("kind", "roleSave"); edit.set("tenantId", tenantId); edit.set("id", customRoleId);
+    edit.set("en", "Staff"); edit.set("fr", "Personnel");
+    edit.append("permissions", "roles_manage"); edit.append("permissions", "roles_assign");
+    expect(await updateCustomRole({ status: "idle" }, edit)).toEqual({ status: "forbidden" });
+
+    const assign = new FormData();
+    assign.set("kind", "role"); assign.set("tenantId", tenantId);
+    assign.set("userId", "member"); assign.set("roleId", strongerRole.id);
+    expect(await updateOrganization({ status: "idle" }, assign)).toEqual({ status: "forbidden" });
+    expect((await getOrganizationView("member", tenantId)).selected?.permissions).toMatchObject({
+      roles_manage: true, roles_assign: true, trails_create: true, trails_delete: false,
+    });
+  });
+
+  test("the last owner cannot be removed or downgraded", async () => {
+    const { tenantId, customRoleId } = fixture;
+    mocks.requireSession.mockResolvedValue({ user: { id: "owner" } });
+    const downgrade = new FormData();
+    downgrade.set("kind", "role"); downgrade.set("tenantId", tenantId);
+    downgrade.set("userId", "owner"); downgrade.set("roleId", customRoleId);
+    expect(await updateOrganization({ status: "idle" }, downgrade)).toEqual({ status: "forbidden" });
+
+    const remove = new FormData();
+    remove.set("kind", "remove"); remove.set("tenantId", tenantId); remove.set("userId", "owner");
+    expect(await updateOrganization({ status: "idle" }, remove)).toEqual({ status: "forbidden" });
+  });
+
   test("a member manager can remove their own membership", async () => {
     const { db, tenantId, customRoleId } = fixture;
     await db`update roles set members_manage = true where id = ${customRoleId}`;

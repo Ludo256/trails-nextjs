@@ -1280,7 +1280,8 @@ CREATE FUNCTION protect_last_organization_owner() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   IF organization_user_role_for_guard(OLD.tenant_id, OLD.role_id) AND
-      (TG_OP = 'DELETE' OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id OR NEW.role_id IS DISTINCT FROM OLD.role_id) THEN
+      (TG_OP = 'DELETE' OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+        OR NEW.user_id IS DISTINCT FROM OLD.user_id OR NEW.role_id IS DISTINCT FROM OLD.role_id) THEN
     PERFORM pg_advisory_xact_lock(hashtextextended(OLD.tenant_id::text, 0));
     IF organization_exists_for_owner_guard(OLD.tenant_id) AND organization_owner_count(OLD.tenant_id) <= 1 THEN
       RAISE EXCEPTION 'Cannot remove the last organization owner' USING ERRCODE = '23514';

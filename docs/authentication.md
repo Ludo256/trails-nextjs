@@ -111,9 +111,10 @@ permission allows inviting and removing non-owner members; choosing a role for a
 `roles_assign`. The `roles_manage` permission allows creating, editing and
 deleting custom roles. A role's saved permissions must be a subset of the
 editor's permissions; the same restriction applies when assigning a role to a
-member or invitation. Separate restrictions on editing or assigning one's own
-role have not yet been implemented.
-None of these permissions allows changing or removing the owner.
+member or invitation. Members cannot grant themselves additional permissions
+or change the permissions of a custom role assigned to them.
+Only an owner can change another owner's role or remove them, and the last
+owner cannot be removed or downgraded.
 Members without a role have no write permissions. A role assigned to a
 member or a pending invitation cannot be deleted. Owners cannot be removed or
 have their role changed through this module. Only owners can change
