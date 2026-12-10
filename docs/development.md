@@ -21,12 +21,18 @@ scheduled actions live with trail reports. The access-points folders are
 placeholders for future work. Shared schema remains at the schema root, and
 `src/db/schema.ts` exports the complete schema for application and Drizzle use.
 
-Database and integration tests must explicitly configure and isolate external services. Use a
-disposable test database, not the development or production database; Vitest
-does not automatically provision a database or load a test database URL.
-The trail-status and trail-condition database and integration tests run when
-`TEST_DATABASE_URL` is set; they create and drop isolated schemas and PostgreSQL
-roles, so the test database user needs schema and role creation privileges.
+Database and integration tests must explicitly configure and isolate external
+services. The package test scripts load the root `.env.test` file if present;
+variables already set in the process take precedence for application settings.
+The file is Git-ignored. Set its `DATABASE_URL` to a disposable test database,
+never a development, shared, or production database. Database tests read that
+value directly from `.env.test`, rather than inheriting `DATABASE_URL` from the
+process, to avoid accidentally connecting to a development database. For CI
+or an explicit override, set `TEST_DATABASE_URL` in the process environment;
+it takes precedence over the file. Vitest does not provision the database.
+The trail-status and trail-condition database and integration tests create and
+drop isolated schemas and PostgreSQL roles, so the test database user needs
+schema and role creation privileges.
 They skip locally without the URL, but fail in CI if it is missing. Vitest
 replaces the Next.js `server-only` marker with a test-only stub; this does not
 change the application runtime.

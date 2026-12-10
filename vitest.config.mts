@@ -1,6 +1,13 @@
 import react from "@vitejs/plugin-react";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { resolveTestDatabaseUrl } from "./tests/test-database-config.mjs";
+
+const testEnvFile = fileURLToPath(new URL("./.env.test", import.meta.url));
+const testEnv = existsSync(testEnvFile) ? readFileSync(testEnvFile, "utf8") : undefined;
+const testDatabaseUrl = resolveTestDatabaseUrl(testEnv, process.env.TEST_DATABASE_URL);
+if (testDatabaseUrl !== undefined) process.env.TEST_DATABASE_URL = testDatabaseUrl;
 
 const integrationTests = "**/*.integration.{test,spec}.?(c|m)[jt]s?(x)";
 const databaseTests = "**/*.database.{test,spec}.?(c|m)[jt]s?(x)";

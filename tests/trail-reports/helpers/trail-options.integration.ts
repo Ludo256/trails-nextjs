@@ -61,7 +61,10 @@ export function optionIntegrationFixture(type: "status" | "condition") {
     if (app) await app.end();
     if (db) await db.end();
     if (admin) {
-      await admin.unsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      await admin.begin(async (tx) => {
+        await tx`SET LOCAL client_min_messages = warning`;
+        await tx.unsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      });
       await admin.unsafe(`DROP ROLE IF EXISTS "${role}"`);
       await admin.end();
     }
