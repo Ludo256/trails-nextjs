@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { updateOrganization } from "../actions/organizations";
 import { useLocale } from "./locale-provider";
+import { Modal } from "./modal";
 import { Select } from "./select";
 import { translations, type Locale } from "@/src/lib/translations";
 import type { CustomRole, OrganizationActionState } from "@/src/services/organizations";
@@ -29,34 +30,38 @@ function Feedback({ state }: { state: OrganizationActionState }) {
 export function InviteMemberForm({ tenantId, roles, canAssignRoles, permissions }: { tenantId: string; roles: CustomRole[]; canAssignRoles: boolean; permissions: Permissions }) {
   const locale = useLocale();
   const text = translations[locale];
+  const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(updateOrganization, initialState);
   return (
-    <form action={action} className="mt-5 border-t border-stone-200 pt-5">
-      <h4 className="font-semibold">{text.inviteMember}</h4>
-      <p className="mt-1 text-sm text-stone-600">{text.invitationHint}</p>
-      <input type="hidden" name="kind" value="invite" />
-      <input type="hidden" name="tenantId" value={tenantId} />
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm font-medium">{text.email}
-          <input className={inputClass} name="email" type="email" maxLength={254} required />
-        </label>
-        {canAssignRoles ? <label className="flex flex-col gap-1 text-sm font-medium">{text.role}
-          <Select name="roleId" defaultValue="" options={[
-            { value: "", label: text.noRole },
-            ...roles.filter((role) => canGrantPermissions(permissions, role)).map((role) => ({ value: role.id, label: role[locale] || role[locale === "en" ? "fr" : "en"] || "—" })),
-          ]} />
-        </label> : <input type="hidden" name="roleId" value="" />}
-        <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.inviteMember}</button>
-      </div>
-      <Feedback state={state} />
-      {state.invitationUrl && (
-        <div className="mt-3">
-          <label className="block text-sm font-medium">{text.invitationCreated}
-            <input readOnly value={state.invitationUrl} onFocus={(event) => event.currentTarget.select()} className={`${inputClass} mt-2 w-full`} />
-          </label>
-        </div>
-      )}
-    </form>
+    <div className="mt-5 border-t border-stone-200 pt-5">
+      <button type="button" className={buttonClass} onClick={() => setOpen(true)}>{text.addMember}</button>
+      <Modal open={open} onClose={() => setOpen(false)} title={text.inviteMember} description={text.invitationHint} closeLabel={text.close} closeDisabled={pending}>
+        <form action={action}>
+          <input type="hidden" name="kind" value="invite" />
+          <input type="hidden" name="tenantId" value={tenantId} />
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1 text-sm font-medium">{text.email}
+              <input className={inputClass} name="email" type="email" maxLength={254} required />
+            </label>
+            {canAssignRoles ? <label className="flex flex-col gap-1 text-sm font-medium">{text.role}
+              <Select name="roleId" defaultValue="" options={[
+                { value: "", label: text.noRole },
+                ...roles.filter((role) => canGrantPermissions(permissions, role)).map((role) => ({ value: role.id, label: role[locale] || role[locale === "en" ? "fr" : "en"] || "—" })),
+              ]} />
+            </label> : <input type="hidden" name="roleId" value="" />}
+            <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.inviteMember}</button>
+          </div>
+          <Feedback state={state} />
+          {state.invitationUrl && (
+            <div className="mt-3">
+              <label className="block text-sm font-medium">{text.invitationCreated}
+                <input readOnly value={state.invitationUrl} onFocus={(event) => event.currentTarget.select()} className={`${inputClass} mt-2 w-full`} />
+              </label>
+            </div>
+          )}
+        </form>
+      </Modal>
+    </div>
   );
 }
 

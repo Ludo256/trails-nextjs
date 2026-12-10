@@ -364,10 +364,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                       ))}
                     </ul>
                     {organizationView.selected.permissions.members_manage && (
-                      <details className="mt-5 border-t border-stone-200 pt-5">
-                        <summary className="cursor-pointer font-semibold text-emerald-900">{text.inviteMember}</summary>
-                        <InviteMemberForm key={organizationView.selected.id} tenantId={organizationView.selected.id} roles={organizationView.selected.roles} canAssignRoles={organizationView.selected.permissions.roles_assign} permissions={organizationView.selected.permissions} />
-                      </details>
+                      <InviteMemberForm key={organizationView.selected.id} tenantId={organizationView.selected.id} roles={organizationView.selected.roles} canAssignRoles={organizationView.selected.permissions.roles_assign} permissions={organizationView.selected.permissions} />
                     )}
                     <PendingInvitationAcceptance />
                   </div>}

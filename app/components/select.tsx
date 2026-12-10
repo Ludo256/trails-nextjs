@@ -29,6 +29,8 @@ export function Select({
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? "");
   const initialValue = useRef(defaultValue ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const selectedValue = value ?? uncontrolledValue;
 
   useEffect(() => {
@@ -45,6 +47,9 @@ export function Select({
       <SelectPrimitive.Root
         value={`option:${selectedValue}`}
         disabled={disabled}
+        onOpenChange={(open) => {
+          if (open) setPortalContainer(triggerRef.current?.closest("dialog") ?? null);
+        }}
         onValueChange={(next) => {
           const nextValue = next.slice("option:".length);
           if (value === undefined) setUncontrolledValue(nextValue);
@@ -52,6 +57,7 @@ export function Select({
         }}
       >
         <SelectPrimitive.Trigger
+          ref={triggerRef}
           id={id}
           aria-label={ariaLabel}
           className={`flex min-w-0 items-center justify-between gap-3 rounded-lg border border-stone-300 bg-white px-3 py-2 text-left text-sm text-stone-900 transition hover:border-stone-400 hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60 ${className}`}
@@ -63,7 +69,7 @@ export function Select({
             </svg>
           </SelectPrimitive.Icon>
         </SelectPrimitive.Trigger>
-        <SelectPrimitive.Portal>
+        <SelectPrimitive.Portal container={portalContainer}>
           <SelectPrimitive.Content position="popper" sideOffset={4} className="z-50 max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-xl border border-stone-200 bg-white p-1 text-sm text-stone-900 shadow-lg">
             <SelectPrimitive.Viewport className="max-h-64">
               {options.map((option) => (

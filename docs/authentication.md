@@ -189,7 +189,7 @@ Review and back up the database before either upgrade.
 The permission-subset rule requires the current baseline and database
 reinitialization; those older upgrade scripts do not install it.
 
-A member manager enters the invited person's email and, if also permitted to
+A member manager opens the invitation modal using Add member, enters the invited person's email and, if also permitted to
 assign roles, an optional custom role, and privately
 shares the generated link; no email is sent. Links expire after seven days and
 are single-use. The recipient must sign in or register with the matching email
@@ -200,7 +200,8 @@ of that address. Share links only with the intended recipient. The token is in
 the URL fragment, temporarily stored in the browser tab's session storage while
 signing in or registering, and cleared on successful acceptance or organization
 creation. Only its hash is stored in the database. A link cannot be recovered
-after leaving the invitation form; generate another if needed. Outstanding links
+after leaving the invitation form; generate another if needed. Closing and reopening
+the modal preserves the link while the form remains mounted. Outstanding links
 cannot yet be revoked individually. An invitation refers to a live role, so its
 permissions at acceptance may differ from those when the invitation was created.
 Role edits are subject to the editor's current permissions.
