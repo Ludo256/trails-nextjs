@@ -1,3 +1,4 @@
+import { NavRailList } from "../components/nav-rail-list";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -263,7 +264,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
           aria-label={text.workspaceModules}
           className="border-b border-stone-200 bg-white sm:w-28 sm:shrink-0 sm:border-r sm:border-b-0"
         >
-          <ul className="grid grid-cols-5 gap-1 px-1 py-3 sm:sticky sm:top-0 sm:flex sm:flex-col sm:gap-2 sm:px-2 sm:py-6">
+          <NavRailList>
             {modules.map((module) => {
               const selected = module.id === selectedModule.id;
               return (
@@ -271,25 +272,25 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                   <Link
                     href={`/dashboard?module=${module.id}`}
                     aria-current={selected ? "page" : undefined}
-                    className="group flex min-h-18 flex-col items-center gap-1 rounded-xl px-1 py-1 text-center text-[11px] leading-tight font-medium text-stone-600 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:min-h-20 sm:text-xs"
+                    className="nav-rail-link group flex min-h-18 flex-col items-center gap-1 rounded-xl px-1 py-1 text-center text-[11px] leading-tight font-medium text-stone-600 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:min-h-20 sm:text-xs"
                   >
                     <span
-                      className={`flex h-8 w-14 items-center justify-center rounded-full transition ${
+                      className={`nav-rail-pill flex h-8 w-14 items-center justify-center rounded-full transition ${
                         selected
                           ? "bg-emerald-100 text-emerald-900"
                           : "text-stone-600 group-hover:bg-stone-200"
                       }`}
                     >
-                      <ModuleIcon className="h-6 w-6">{module.icon}</ModuleIcon>
+                      <ModuleIcon className="nav-rail-icon h-6 w-6">{module.icon}</ModuleIcon>
                     </span>
-                    <span className={selected ? "font-semibold text-emerald-900" : undefined}>
+                    <span className={`nav-rail-label ${selected ? "font-semibold text-emerald-900" : ""}`}>
                       {text[module.name]}
                     </span>
                   </Link>
                 </li>
               );
             })}
-          </ul>
+          </NavRailList>
         </nav>
         <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12 sm:px-10 sm:py-16">
           {organizationView && selectedModule.id === "trails" ? (

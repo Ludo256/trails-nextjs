@@ -24,3 +24,73 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Navigation rail: cursor-following glow and hover motion */
+.nav-rail {
+  position: relative;
+  isolation: isolate;
+  --rail-x: -200px;
+  --rail-y: -200px;
+}
+
+.nav-rail::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(120px circle at var(--rail-x) var(--rail-y), rgb(16 185 129 / 0.16), transparent 70%);
+  transition: opacity 300ms ease;
+}
+
+.nav-rail:hover::before {
+  opacity: 1;
+}
+
+.nav-rail-link .nav-rail-pill {
+  transition: background-color 200ms ease, transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1), width 300ms ease;
+}
+
+.nav-rail-link .nav-rail-icon {
+  transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.nav-rail-link .nav-rail-label {
+  transition: transform 250ms ease, color 200ms ease;
+}
+
+.nav-rail-link:hover .nav-rail-pill {
+  transform: scale(1.1);
+}
+
+.nav-rail-link:hover .nav-rail-icon {
+  transform: translateY(-1px) scale(1.12) rotate(-6deg);
+}
+
+.nav-rail-link:hover .nav-rail-label {
+  transform: translateY(1px);
+  color: var(--color-emerald-900, #064e3b);
+}
+
+.nav-rail-link:active .nav-rail-pill {
+  transform: scale(0.94);
+}
+
+.nav-rail-link[aria-current="page"] .nav-rail-pill {
+  animation: nav-rail-pop 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes nav-rail-pop {
+  from { transform: scale(0.8); }
+  to { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-rail-link *,
+  .nav-rail::before {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}
