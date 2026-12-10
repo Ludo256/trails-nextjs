@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/src/lib/auth-guard";
-import { changeTrail, type TrailActionState } from "@/src/lib/trails";
+import { changeTrail, type TrailActionState } from "@/src/services/trails/trails";
 
 export async function updateTrail(_previous: TrailActionState, formData: FormData): Promise<TrailActionState> {
   const session = await requireSession();

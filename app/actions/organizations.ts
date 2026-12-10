@@ -5,13 +5,16 @@ import { requireSession } from "@/src/lib/auth-guard";
 import {
   acceptInvitation,
   changeOrganization,
-  changeReportOption,
   createOrganization,
+  type CreateOrganizationState,
   type OrganizationActionState,
+} from "@/src/services/organizations";
+import {
+  changeReportOption,
   type ReportOptionActionState,
-} from "@/src/lib/organizations";
+} from "@/src/services/trail-reports/report-options";
 import { isLocale } from "@/src/lib/translations";
-import { changeCustomRole, type RoleActionState } from "@/src/lib/custom-roles";
+import { changeCustomRole, type RoleActionState } from "@/src/services/roles";
 import { isPermission, permissionKeys, type Permissions } from "@/src/lib/role-permissions";
 
 export async function updateOrganization(
@@ -133,18 +136,37 @@ export async function updateReportOption(
   }
 }
 
+export async function createOnboardingOrganization(
+  _previous: CreateOrganizationState,
+  formData: FormData,
+): Promise<CreateOrganizationState> {
+  const session = await requireSession();
+  const name = formData.get("name");
+  if (typeof name !== "string") return { status: "invalid" };
+  const languages = formData.getAll("languages");
+  if (!languages.every((language): language is string => typeof language === "string")) {
+    return { status: "invalidLanguages" };
+  }
+  try {
+    const result = await createOrganization(session.user.id, name, languages);
+    if (result.status === "success") revalidatePath("/dashboard");
+    return result;
+  } catch (error) {
+    console.error("Organization onboarding failed:", error);
+    return { status: "error" };
+  }
+}
+
 export async function completeOnboarding(
   _previous: OrganizationActionState,
   formData: FormData,
 ): Promise<OrganizationActionState> {
   const session = await requireSession();
   const kind = formData.get("kind");
-  const value = formData.get(kind === "create" ? "name" : "invitation");
-  if ((kind !== "create" && kind !== "accept") || typeof value !== "string") return { status: "invalid" };
+  const value = formData.get("invitation");
+  if (kind !== "accept" || typeof value !== "string") return { status: "invalid" };
   try {
-    const result = kind === "create"
-      ? await createOrganization(session.user.id, value)
-      : await acceptInvitation(session.user.id, value);
+    const result = await acceptInvitation(session.user.id, value);
     if (result.status === "success") revalidatePath("/dashboard");
     return result;
   } catch (error) {

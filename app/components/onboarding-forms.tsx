@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useSyncExternalStore } from "react";
-import { completeOnboarding } from "../actions/organizations";
-import { translations } from "@/src/lib/translations";
-import type { OrganizationActionState } from "@/src/lib/organizations";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { completeOnboarding, createOnboardingOrganization } from "../actions/organizations";
+import { locales, translations, type Locale } from "@/src/lib/translations";
+import type { OrganizationActionState } from "@/src/services/organizations";
 import { useLocale } from "./locale-provider";
 
 const initialState: OrganizationActionState = { status: "idle" };
@@ -28,23 +29,50 @@ function Feedback({ state }: { state: OrganizationActionState }) {
 
 export function CreateOrganizationForm() {
   const text = translations[useLocale()];
-  const [state, action, pending] = useActionState(completeOnboarding, initialState);
+  const router = useRouter();
+  const [state, action, pending] = useActionState(createOnboardingOrganization, { status: "idle" });
+  const [name, setName] = useState("");
+  const [languages, setLanguages] = useState<Locale[]>([...locales]);
   useEffect(() => {
-    if (state.status === "success") sessionStorage.removeItem("trails-invitation");
-  }, [state.status]);
+    if (state.status === "success") {
+      sessionStorage.removeItem("trails-invitation");
+      window.dispatchEvent(new Event("trails-invitation-change"));
+      router.replace(`/dashboard?module=organization&organization=${encodeURIComponent(state.organizationId)}`);
+    }
+  }, [router, state]);
   if (state.status === "success") {
-    return <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"><Feedback state={state} /></div>;
+    return <noscript><a href={`/dashboard?module=organization&organization=${encodeURIComponent(state.organizationId)}`}>{text.openDashboard}</a></noscript>;
   }
   return (
-    <form action={action} className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+    <form action={action} onReset={(event) => event.preventDefault()} className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
       <h2 className="text-xl font-semibold">{text.createOrganization}</h2>
       <p className="mt-2 text-sm text-stone-600">{text.createOrganizationHint}</p>
       <input type="hidden" name="kind" value="create" />
       <label className="mt-4 block text-sm font-semibold">{text.organizationName}
-        <input className={inputClass} name="name" required maxLength={120} />
+        <input className={inputClass} name="name" required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
       </label>
+      <fieldset className="mt-4" aria-describedby={state.status === "invalidLanguages" ? "onboarding-languages-hint onboarding-languages-error" : "onboarding-languages-hint"}>
+        <legend className="text-sm font-semibold">{text.onboardingLanguages}</legend>
+        <p id="onboarding-languages-hint" className="mt-1 text-sm text-stone-600">{text.onboardingLanguagesHint}</p>
+        <div className="mt-3 flex flex-wrap gap-5">
+          {locales.map((language) => (
+            <label key={language} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="languages" value={language} checked={languages.includes(language)}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setLanguages((current) => checked
+                    ? [...current, language]
+                    : current.filter((item) => item !== language));
+                }} />
+              {language === "en" ? text.english : text.french}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.createOrganization}</button>
-      <Feedback state={state} />
+      {state.status === "invalidLanguages"
+        ? <p id="onboarding-languages-error" role="alert" className="mt-3 text-sm text-red-800">{text.onboardingLanguagesInvalid}</p>
+        : <Feedback state={state} />}
     </form>
   );
 }

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { updateReportOption } from "../actions/organizations";
-import type { ReportOption, ReportOptionActionState } from "@/src/lib/organizations";
+import type { ReportOption } from "@/src/services/organizations";
+import type { ReportOptionActionState } from "@/src/services/trail-reports/report-options";
 import { translations, type Locale } from "@/src/lib/translations";
 import { useLocale } from "./locale-provider";
 

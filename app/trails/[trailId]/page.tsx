@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getPublicConditionReport } from "@/src/lib/condition-reports";
+import { getPublicConditionReport } from "@/src/services/trail-reports/condition-reports";
 import { LocalTimestamp } from "../../components/local-timestamp";
 
 export default function PublicTrailPage({ params }: PageProps<"/trails/[trailId]">) {

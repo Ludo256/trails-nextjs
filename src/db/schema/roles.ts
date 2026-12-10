@@ -40,6 +40,9 @@ export const roles = pgTable.withRLS(
     displaysCreate: boolean("displays_create").notNull().default(false),
     displaysUpdate: boolean("displays_update").notNull().default(false),
     displaysDelete: boolean("displays_delete").notNull().default(false),
+    rolesAssign: boolean("roles_assign").notNull().default(false),
+    rolesManage: boolean("roles_manage").notNull().default(false),
+    membersManage: boolean("members_manage").notNull().default(false),
   },
   (table) => [
     unique("roles_tenant_id_id_key").on(table.tenantId, table.id),
@@ -56,8 +59,15 @@ export const roles = pgTable.withRLS(
     }),
     ...(["insert", "update", "delete"] as const).map((operation) => {
       const owner = sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role(${table.tenantId}) = 'owner' AND ${table.name} IS NULL`;
-      return pgPolicy(`roles_${operation}`, { for: operation, ...(operation !== "insert" && { using: owner }), ...(operation !== "delete" && { withCheck: owner }) });
+        AND organization_can(${table.tenantId}, 'roles_manage') AND ${table.name} IS NULL`;
+      return pgPolicy(`roles_${operation}`, {
+        for: operation,
+        ...(operation !== "insert" && { using: owner }),
+        ...(operation !== "delete" && { withCheck: operation === "update"
+          ? sql`${owner} AND organization_can_grant_permissions(${table.tenantId}, to_jsonb(roles))
+            AND organization_role_edit_allowed(${table.tenantId}, ${table.id}, to_jsonb(roles))`
+          : sql`${owner} AND organization_can_grant_permissions(${table.tenantId}, to_jsonb(roles))` }),
+      });
     }),
   ],
 );
@@ -97,14 +107,32 @@ export const userRoles = pgTable.withRLS(
     pgPolicy("user_roles_insert", {
       for: "insert",
       withCheck: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role(${table.tenantId}) = 'owner'
-        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = ${table.tenantId} AND r.id = ${table.roleId} AND r.name IS NULL)`,
+        AND organization_can(${table.tenantId}, 'roles_assign')
+        AND ${table.userId} <> nullif(current_setting('app.user_id', true), '')
+        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = ${table.tenantId} AND r.id = ${table.roleId}
+          AND (r.name IS NULL OR organization_actor_role(${table.tenantId}) = 'owner')
+          AND organization_can_grant_permissions(r.tenant_id, to_jsonb(r)))`,
     }),
     pgPolicy("user_roles_delete", {
       for: "delete",
       using: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role(${table.tenantId}) = 'owner'
-        AND organization_user_role(${table.tenantId}, ${table.userId}) IS DISTINCT FROM 'owner'`,
+        AND organization_can(${table.tenantId}, 'roles_assign')
+        AND (organization_user_role(${table.tenantId}, ${table.userId}) IS DISTINCT FROM 'owner'
+          OR organization_actor_role(${table.tenantId}) = 'owner')`,
+    }),
+    pgPolicy("user_roles_update", {
+      for: "update",
+      using: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND organization_can(${table.tenantId}, 'roles_assign')
+        AND (organization_user_role(${table.tenantId}, ${table.userId}) IS DISTINCT FROM 'owner'
+          OR organization_actor_role(${table.tenantId}) = 'owner')`,
+      withCheck: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND organization_can(${table.tenantId}, 'roles_assign')
+        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = ${table.tenantId} AND r.id = ${table.roleId}
+          AND (r.name IS NULL OR (organization_actor_role(${table.tenantId}) = 'owner'
+            AND (${table.userId} <> nullif(current_setting('app.user_id', true), '')
+              OR organization_user_role(${table.tenantId}, ${table.userId}) = 'owner')))
+          AND organization_can_grant_permissions(r.tenant_id, to_jsonb(r)))`,
     }),
   ],
 );

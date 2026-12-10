@@ -777,19 +777,19 @@ CREATE POLICY memberships_insert ON organization_memberships FOR INSERT WITH CHE
 DROP POLICY memberships_delete ON organization_memberships;
 --> statement-breakpoint
 CREATE POLICY memberships_delete ON organization_memberships FOR DELETE USING (
-  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_actor_role(tenant_id) = 'owner'
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'members_manage')
   AND organization_user_role(tenant_id, user_id) IS DISTINCT FROM 'owner');
 --> statement-breakpoint
 CREATE POLICY roles_insert ON roles FOR INSERT WITH CHECK (
-  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_actor_role(tenant_id) = 'owner' AND name IS NULL);
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'roles_manage') AND name IS NULL);
 --> statement-breakpoint
 CREATE POLICY roles_update ON roles FOR UPDATE USING (
-  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_actor_role(tenant_id) = 'owner' AND name IS NULL
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'roles_manage') AND name IS NULL
 ) WITH CHECK (
-  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_actor_role(tenant_id) = 'owner' AND name IS NULL);
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'roles_manage') AND name IS NULL);
 --> statement-breakpoint
 CREATE POLICY roles_delete ON roles FOR DELETE USING (
-  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_actor_role(tenant_id) = 'owner' AND name IS NULL);
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'roles_manage') AND name IS NULL);
 --> statement-breakpoint
 DROP POLICY user_roles_insert ON user_roles;
 --> statement-breakpoint
@@ -806,15 +806,15 @@ CREATE POLICY user_roles_delete ON user_roles FOR DELETE USING (
 DROP POLICY invitations_insert ON invitations;
 --> statement-breakpoint
 CREATE POLICY invitations_insert ON invitations FOR INSERT WITH CHECK (
-  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_actor_role(tenant_id) = 'owner'
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'members_manage')
   AND invited_by = nullif(current_setting('app.user_id', true), '')
-  AND (role_id IS NULL OR EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = invitations.tenant_id AND r.id = invitations.role_id AND r.name IS NULL)));
+  AND (role_id IS NULL OR (organization_can(tenant_id, 'roles_assign') AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = invitations.tenant_id AND r.id = invitations.role_id AND r.name IS NULL))));
 --> statement-breakpoint
 CREATE POLICY invitations_select ON invitations FOR SELECT USING (
-  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_actor_role(tenant_id) = 'owner');
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND (organization_can(tenant_id, 'members_manage') OR organization_can(tenant_id, 'roles_manage')));
 --> statement-breakpoint
 CREATE POLICY invitations_delete ON invitations FOR DELETE USING (
-  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_actor_role(tenant_id) = 'owner'
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'roles_manage')
   AND (accepted_at IS NOT NULL OR expires_at <= now()));
 --> statement-breakpoint
 DROP POLICY trails_insert ON trails;
@@ -1182,7 +1182,39 @@ GRANT EXECUTE ON FUNCTION get_public_trail_report(uuid) TO PUBLIC;
 ALTER TABLE roles
   ADD COLUMN displays_create boolean NOT NULL DEFAULT false,
   ADD COLUMN displays_update boolean NOT NULL DEFAULT false,
-  ADD COLUMN displays_delete boolean NOT NULL DEFAULT false;
+  ADD COLUMN displays_delete boolean NOT NULL DEFAULT false,
+  ADD COLUMN roles_assign boolean NOT NULL DEFAULT false,
+  ADD COLUMN roles_manage boolean NOT NULL DEFAULT false,
+  ADD COLUMN members_manage boolean NOT NULL DEFAULT false;
+--> statement-breakpoint
+CREATE FUNCTION normalize_owner_permissions() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog
+AS $$
+BEGIN
+  IF NEW.name = 'owner' THEN
+    NEW.trails_create := true; NEW.trails_update := true; NEW.trails_delete := true;
+    NEW.reports_create := true; NEW.reports_update := true; NEW.reports_delete := true;
+    IF to_jsonb(NEW) ?& ARRAY['trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
+      'trail_conditions_create', 'trail_conditions_update', 'trail_conditions_delete'] THEN
+      NEW.trail_statuses_create := true; NEW.trail_statuses_update := true; NEW.trail_statuses_delete := true;
+      NEW.trail_conditions_create := true; NEW.trail_conditions_update := true; NEW.trail_conditions_delete := true;
+    ELSIF to_jsonb(NEW) ?& ARRAY['statuses_create', 'statuses_update', 'statuses_delete',
+      'comments_create', 'comments_update', 'comments_delete'] THEN
+      NEW.statuses_create := true; NEW.statuses_update := true; NEW.statuses_delete := true;
+      NEW.comments_create := true; NEW.comments_update := true; NEW.comments_delete := true;
+    ELSE
+      RAISE EXCEPTION 'Unsupported owner permission schema';
+    END IF;
+    NEW.displays_create := true; NEW.displays_update := true; NEW.displays_delete := true;
+    NEW.roles_assign := true;
+    NEW.roles_manage := true; NEW.members_manage := true;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER roles_normalize_owner_permissions BEFORE INSERT OR UPDATE ON roles
+FOR EACH ROW EXECUTE FUNCTION normalize_owner_permissions();
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION organization_can(p_tenant uuid, p_permission text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
@@ -1193,7 +1225,7 @@ BEGIN ATOMIC
       'reports_create', 'reports_update', 'reports_delete',
       'trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
       'trail_conditions_create', 'trail_conditions_update', 'trail_conditions_delete',
-      'displays_create', 'displays_update', 'displays_delete'
+      'displays_create', 'displays_update', 'displays_delete', 'roles_assign', 'roles_manage', 'members_manage'
     ) ELSE
       CASE p_permission
         WHEN 'trails_create' THEN r.trails_create WHEN 'trails_update' THEN r.trails_update
@@ -1203,13 +1235,146 @@ BEGIN ATOMIC
         WHEN 'trail_statuses_delete' THEN r.trail_statuses_delete WHEN 'trail_conditions_create' THEN r.trail_conditions_create
         WHEN 'trail_conditions_update' THEN r.trail_conditions_update WHEN 'trail_conditions_delete' THEN r.trail_conditions_delete
         WHEN 'displays_create' THEN r.displays_create WHEN 'displays_update' THEN r.displays_update
-        WHEN 'displays_delete' THEN r.displays_delete
+        WHEN 'displays_delete' THEN r.displays_delete WHEN 'roles_assign' THEN r.roles_assign
+        WHEN 'roles_manage' THEN r.roles_manage WHEN 'members_manage' THEN r.members_manage
         ELSE false END END
     FROM organization_memberships m JOIN user_roles ur USING (tenant_id, user_id)
     JOIN roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
     WHERE m.tenant_id = p_tenant AND m.user_id = nullif(current_setting('app.user_id', true), '')
   ), false);
 END;
+--> statement-breakpoint
+CREATE FUNCTION organization_can_grant_permissions(p_tenant uuid, p_values jsonb) RETURNS boolean
+LANGUAGE sql STABLE
+BEGIN ATOMIC
+  SELECT organization_member(p_tenant)
+    AND NOT EXISTS (
+      SELECT 1 FROM jsonb_each(p_values) AS entry(key, value)
+      WHERE jsonb_typeof(entry.value) = 'boolean' AND entry.value = 'true'::jsonb
+        AND NOT organization_can(p_tenant, entry.key)
+    );
+END;
+--> statement-breakpoint
+CREATE FUNCTION organization_role_edit_allowed(p_tenant uuid, p_role uuid, p_values jsonb) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
+BEGIN ATOMIC
+  SELECT NOT EXISTS (
+    SELECT 1 FROM user_roles ur JOIN roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
+    WHERE ur.tenant_id = p_tenant AND ur.user_id = nullif(current_setting('app.user_id', true), '')
+      AND ur.role_id = p_role
+      AND EXISTS (
+        SELECT 1 FROM jsonb_each(to_jsonb(r)) entry(key, value)
+        WHERE jsonb_typeof(entry.value) = 'boolean' AND entry.value IS DISTINCT FROM p_values -> entry.key
+      )
+  );
+END;
+--> statement-breakpoint
+CREATE FUNCTION organization_owner_count(p_tenant uuid) RETURNS bigint
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog
+BEGIN ATOMIC
+  SELECT count(*) FROM user_roles ur JOIN roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
+  WHERE ur.tenant_id = p_tenant AND r.name = 'owner';
+END;
+--> statement-breakpoint
+CREATE FUNCTION protect_last_organization_owner() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF organization_user_role_for_guard(OLD.tenant_id, OLD.role_id) AND
+      (TG_OP = 'DELETE' OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id OR NEW.role_id IS DISTINCT FROM OLD.role_id) THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(OLD.tenant_id::text, 0));
+    IF organization_exists_for_owner_guard(OLD.tenant_id) AND organization_owner_count(OLD.tenant_id) <= 1 THEN
+      RAISE EXCEPTION 'Cannot remove the last organization owner' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+--> statement-breakpoint
+CREATE FUNCTION organization_user_role_for_guard(p_tenant uuid, p_role uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
+BEGIN ATOMIC
+  SELECT EXISTS (SELECT 1 FROM roles WHERE tenant_id = p_tenant AND id = p_role AND name = 'owner');
+END;
+--> statement-breakpoint
+CREATE FUNCTION organization_exists_for_owner_guard(p_tenant uuid) RETURNS boolean
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog
+BEGIN ATOMIC
+  SELECT EXISTS (SELECT 1 FROM organizations WHERE id = p_tenant);
+END;
+--> statement-breakpoint
+DO $$
+BEGIN
+  EXECUTE format('ALTER FUNCTION protect_last_organization_owner() SET search_path = pg_catalog, %I', current_schema());
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER user_roles_protect_last_owner BEFORE UPDATE OR DELETE ON user_roles
+FOR EACH ROW EXECUTE FUNCTION protect_last_organization_owner();
+--> statement-breakpoint
+DROP POLICY roles_insert ON roles;
+--> statement-breakpoint
+CREATE POLICY roles_insert ON roles FOR INSERT WITH CHECK (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_can(tenant_id, 'roles_manage') AND name IS NULL
+  AND organization_can_grant_permissions(tenant_id, to_jsonb(roles)));
+--> statement-breakpoint
+DROP POLICY roles_update ON roles;
+--> statement-breakpoint
+CREATE POLICY roles_update ON roles FOR UPDATE USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_can(tenant_id, 'roles_manage') AND name IS NULL
+) WITH CHECK (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_can(tenant_id, 'roles_manage') AND name IS NULL
+  AND organization_can_grant_permissions(tenant_id, to_jsonb(roles))
+  AND organization_role_edit_allowed(tenant_id, id, to_jsonb(roles)));
+--> statement-breakpoint
+DROP POLICY invitations_insert ON invitations;
+--> statement-breakpoint
+CREATE POLICY invitations_insert ON invitations FOR INSERT WITH CHECK (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_can(tenant_id, 'members_manage')
+  AND invited_by = nullif(current_setting('app.user_id', true), '')
+  AND (role_id IS NULL OR (organization_can(tenant_id, 'roles_assign') AND EXISTS (
+    SELECT 1 FROM roles r WHERE r.tenant_id = invitations.tenant_id AND r.id = invitations.role_id
+      AND r.name IS NULL AND organization_can_grant_permissions(r.tenant_id, to_jsonb(r))))));
+--> statement-breakpoint
+DROP POLICY user_roles_insert ON user_roles;
+--> statement-breakpoint
+CREATE POLICY user_roles_insert ON user_roles FOR INSERT WITH CHECK (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_can(tenant_id, 'roles_assign')
+  AND user_id <> nullif(current_setting('app.user_id', true), '')
+  AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = user_roles.tenant_id AND r.id = user_roles.role_id
+    AND (r.name IS NULL OR organization_actor_role(tenant_id) = 'owner')
+    AND organization_can_grant_permissions(r.tenant_id, to_jsonb(r))));
+--> statement-breakpoint
+DROP POLICY user_roles_delete ON user_roles;
+--> statement-breakpoint
+CREATE POLICY user_roles_delete ON user_roles FOR DELETE USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_can(tenant_id, 'roles_assign')
+  AND (organization_user_role(tenant_id, user_id) IS DISTINCT FROM 'owner' OR organization_actor_role(tenant_id) = 'owner'));
+--> statement-breakpoint
+CREATE POLICY user_roles_update ON user_roles FOR UPDATE USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_can(tenant_id, 'roles_assign')
+  AND (organization_user_role(tenant_id, user_id) IS DISTINCT FROM 'owner' OR organization_actor_role(tenant_id) = 'owner')
+) WITH CHECK (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_can(tenant_id, 'roles_assign')
+  AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = user_roles.tenant_id AND r.id = user_roles.role_id
+    AND (r.name IS NULL OR (organization_actor_role(user_roles.tenant_id) = 'owner'
+      AND (user_roles.user_id <> nullif(current_setting('app.user_id', true), '')
+        OR organization_user_role(user_roles.tenant_id, user_roles.user_id) = 'owner')))
+    AND organization_can_grant_permissions(r.tenant_id, to_jsonb(r))));
+--> statement-breakpoint
+DROP POLICY memberships_delete ON organization_memberships;
+--> statement-breakpoint
+CREATE POLICY memberships_delete ON organization_memberships FOR DELETE USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_can(tenant_id, 'members_manage')
+  AND (organization_user_role(tenant_id, user_id) IS DISTINCT FROM 'owner' OR organization_actor_role(tenant_id) = 'owner'));
 --> statement-breakpoint
 CREATE TABLE displays (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1447,7 +1612,7 @@ CREATE POLICY multilingual_texts_insert ON multilingual_texts FOR INSERT WITH CH
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND (organization_actor_role(tenant_id) = 'owner' OR organization_can(tenant_id, 'trails_create')
     OR organization_can(tenant_id, 'trail_statuses_create') OR organization_can(tenant_id, 'trail_conditions_create')
-    OR organization_can(tenant_id, 'displays_create')));
+    OR organization_can(tenant_id, 'displays_create') OR organization_can(tenant_id, 'roles_manage')));
 --> statement-breakpoint
 DROP POLICY multilingual_texts_update ON multilingual_texts;
 --> statement-breakpoint
@@ -1458,6 +1623,7 @@ CREATE POLICY multilingual_texts_update ON multilingual_texts FOR UPDATE USING (
     OR (organization_can(tenant_id, 'trail_statuses_update') AND EXISTS (SELECT 1 FROM trail_statuses s WHERE s.tenant_id = multilingual_texts.tenant_id AND s.name_id = multilingual_texts.id))
     OR (organization_can(tenant_id, 'trail_conditions_update') AND EXISTS (SELECT 1 FROM trail_conditions c WHERE c.tenant_id = multilingual_texts.tenant_id AND c.name_id = multilingual_texts.id))
     OR (organization_can(tenant_id, 'displays_update') AND EXISTS (SELECT 1 FROM displays d WHERE d.tenant_id = multilingual_texts.tenant_id AND d.name_id = multilingual_texts.id))
+    OR (organization_can(tenant_id, 'roles_manage') AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = multilingual_texts.tenant_id AND r.name_id = multilingual_texts.id AND r.name IS NULL))
   )
 ) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(tenant_id));
 --> statement-breakpoint
@@ -1466,7 +1632,7 @@ DROP POLICY multilingual_texts_delete ON multilingual_texts;
 CREATE POLICY multilingual_texts_delete ON multilingual_texts FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND (
     organization_actor_role(tenant_id) = 'owner' OR organization_can(tenant_id, 'trail_statuses_delete')
-    OR organization_can(tenant_id, 'trail_conditions_delete') OR organization_can(tenant_id, 'displays_delete')));
+    OR organization_can(tenant_id, 'trail_conditions_delete') OR organization_can(tenant_id, 'displays_delete') OR organization_can(tenant_id, 'roles_manage')));
 --> statement-breakpoint
 CREATE FUNCTION get_public_display(p_public_id text)
 RETURNS jsonb

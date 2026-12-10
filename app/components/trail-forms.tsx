@@ -5,7 +5,7 @@ import { updateTrail } from "../actions/trails";
 import { useLocale } from "./locale-provider";
 import { Select } from "./select";
 import { translations, type Locale } from "@/src/lib/translations";
-import type { Trail, TrailActionState } from "@/src/lib/trails";
+import type { Trail, TrailActionState } from "@/src/services/trails/trails";
 import type { TrailDifficulty } from "@/src/db/schema/trails/trails";
 
 const initialState: TrailActionState = { status: "idle" };

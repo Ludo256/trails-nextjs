@@ -80,8 +80,11 @@ resource access.
 
 Email/password sign-up, sign-in, session lookup, and sign-out are provided by
 Better Auth. After sign-up users go to `/onboarding`, where they can create an
-organization or accept an invitation. Sign-in normally goes to `/dashboard`;
-users carrying an invitation continue to onboarding. The dashboard checks the
+organization or accept an invitation. Organization creation asks for at least
+one supported content language (English and French are selected by default);
+owners can change that choice later in Organization settings. Sign-in normally goes to `/dashboard`;
+after creating an organization, users are taken to its Organization dashboard.
+Users carrying an invitation continue to onboarding. The dashboard checks the
 session on the server, redirects unauthenticated users to `/login`, and sends
 users without organization membership to onboarding. It provides sign-out.
 The dashboard shows the signed-in user's name in the top-right menu, which
@@ -99,14 +102,24 @@ archives descendants. Active public trails have a public page that shows only th
 current condition report; archived and private trails are never exposed. In
 Organization,
 members can select among their organizations and view their members, roles,
-and required languages. Owners can create, edit and delete custom roles, assign
-at most one role to each non-owner member, invite members, and remove non-owner
-members. Members without a role have no write permissions. A role assigned to a
+and required languages. Owners can manage custom roles, members and assignments.
+These capabilities can also be granted separately to custom roles.
+The `roles_assign` permission lets
+members assign custom roles whose permissions they already hold to non-owner
+members, or remove their roles, including their own. The `members_manage`
+permission allows inviting and removing non-owner members; choosing a role for an invitation also requires
+`roles_assign`. The `roles_manage` permission allows creating, editing and
+deleting custom roles. A role's saved permissions must be a subset of the
+editor's permissions; the same restriction applies when assigning a role to a
+member or invitation. Separate restrictions on editing or assigning one's own
+role have not yet been implemented.
+None of these permissions allows changing or removing the owner.
+Members without a role have no write permissions. A role assigned to a
 member or a pending invitation cannot be deleted. Owners cannot be removed or
 have their role changed through this module. Only owners can change
 required languages, which must include at least one of English and French.
-Organization has Members, Report options, and owner-only Roles and Languages
-sub-pages. Owners and members with the corresponding custom-role permissions
+Organization has Members, Report options, Roles (for role managers), and
+owner-only Languages sub-pages. Owners and members with the corresponding custom-role permissions
 can create, edit, and delete organization-specific trail statuses and trail
 conditions; members can view them. Report options are
 searchable, filterable by missing required translations, and paginated in
@@ -131,11 +144,52 @@ characters long.
 Email verification, password reset delivery, and OAuth providers are not
 configured.
 
-Creating an organization atomically provisions its creator as owner, with no
-custom roles. Organization names are required and limited to 120 characters.
-English and French are required initially.
+Creating an organization atomically provisions its creator as owner and adds
+editable, deletable Administrator and Staff custom roles. Administrator starts
+with all current permissions; Staff starts with all trail, report, trail-status,
+trail-condition and display permissions, but no member or role management
+permissions. Only the owner role is assigned to the creator. These defaults
+apply to newly created organizations, not existing ones. Organization names are
+required and limited to 120 characters.
+The creator selects at least one of English and French during onboarding.
 
-An owner enters the invited person's email and optional custom role and privately
+The owner is a protected system role with the same permissions and translated
+names in every organization; membership and role assignment are still scoped
+to the organization. The Roles page shows the owner read-only, including all
+supported names and permissions. Owner permission columns are kept true for
+consistency, while `organization_can` remains the authorization authority and
+rejects unknown permission names.
+
+Existing databases created before this change need the non-destructive
+`scripts/upgrade-owner-permissions.sql` applied once by the schema owner after
+review and backup. Run it against the intended database with its application
+schema on the PostgreSQL search path, for example
+`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/upgrade-owner-permissions.sql`.
+This backfills existing owner rows and installs the trigger without resetting
+accounts or organizations. The development reset already includes the trigger.
+The upgrade also supports the earlier `statuses_*`/`comments_*` permission
+columns, but it does not migrate that older database schema to the current
+`trail_statuses`/`trail_conditions` application schema; that requires a
+separately reviewed schema upgrade.
+
+Existing current-schema databases also require
+`scripts/upgrade-role-assignment-permission.sql`, run by the schema owner after
+review and backup, using the application schema on the PostgreSQL search path.
+It adds the permission disabled for existing custom roles, enables it for
+owners, and updates authorization policies. Run the owner permissions upgrade
+first if needed. Older schemas with `statuses_*` or
+`comments_*` columns must first be migrated to the current schema.
+
+Next apply `scripts/upgrade-member-role-management.sql` as the schema owner.
+It adds `members_manage` and `roles_manage`, disabled for existing custom roles,
+updates owner permissions and policies, and can be rerun. Do not rerun the older
+role-assignment upgrade afterward; it refuses to downgrade the newer schema.
+Review and back up the database before either upgrade.
+The permission-subset rule requires the current baseline and database
+reinitialization; those older upgrade scripts do not install it.
+
+A member manager enters the invited person's email and, if also permitted to
+assign roles, an optional custom role, and privately
 shares the generated link; no email is sent. Links expire after seven days and
 are single-use. The recipient must sign in or register with the matching email
 and explicitly accept; existing members can also accept invitations from the
@@ -146,7 +200,9 @@ the URL fragment, temporarily stored in the browser tab's session storage while
 signing in or registering, and cleared on successful acceptance or organization
 creation. Only its hash is stored in the database. A link cannot be recovered
 after leaving the invitation form; generate another if needed. Outstanding links
-cannot yet be revoked individually.
+cannot yet be revoked individually. An invitation refers to a live role, so its
+permissions at acceptance may differ from those when the invitation was created.
+Role edits are subject to the editor's current permissions.
 
 Organization management checks the current session, tenant membership and role
 on each operation; the database policies provide additional isolation when

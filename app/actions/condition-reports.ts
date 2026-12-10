@@ -6,7 +6,7 @@ import {
   createConditionReport as saveConditionReport,
   type ConditionOperation,
   type ConditionReportActionState,
-} from "@/src/lib/condition-reports";
+} from "@/src/services/trail-reports/condition-reports";
 
 export async function createConditionReport(
   _previous: ConditionReportActionState,

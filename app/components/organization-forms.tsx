@@ -5,7 +5,8 @@ import { updateOrganization } from "../actions/organizations";
 import { useLocale } from "./locale-provider";
 import { Select } from "./select";
 import { translations, type Locale } from "@/src/lib/translations";
-import type { CustomRole, OrganizationActionState } from "@/src/lib/organizations";
+import type { CustomRole, OrganizationActionState } from "@/src/services/organizations";
+import { canGrantPermissions, type Permissions } from "@/src/lib/role-permissions";
 
 const initialState: OrganizationActionState = { status: "idle" };
 const inputClass = "rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700";
@@ -25,7 +26,7 @@ function Feedback({ state }: { state: OrganizationActionState }) {
   return <p role={state.status === "success" ? "status" : "alert"} className={`mt-2 text-sm ${state.status === "success" ? "text-emerald-800" : "text-red-800"}`}>{messages[state.status]}</p>;
 }
 
-export function InviteMemberForm({ tenantId, roles }: { tenantId: string; roles: CustomRole[] }) {
+export function InviteMemberForm({ tenantId, roles, canAssignRoles, permissions }: { tenantId: string; roles: CustomRole[]; canAssignRoles: boolean; permissions: Permissions }) {
   const locale = useLocale();
   const text = translations[locale];
   const [state, action, pending] = useActionState(updateOrganization, initialState);
@@ -39,12 +40,12 @@ export function InviteMemberForm({ tenantId, roles }: { tenantId: string; roles:
         <label className="flex flex-col gap-1 text-sm font-medium">{text.email}
           <input className={inputClass} name="email" type="email" maxLength={254} required />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">{text.role}
+        {canAssignRoles ? <label className="flex flex-col gap-1 text-sm font-medium">{text.role}
           <Select name="roleId" defaultValue="" options={[
             { value: "", label: text.noRole },
-            ...roles.map((role) => ({ value: role.id, label: role[locale] || role[locale === "en" ? "fr" : "en"] || "—" })),
+            ...roles.filter((role) => canGrantPermissions(permissions, role)).map((role) => ({ value: role.id, label: role[locale] || role[locale === "en" ? "fr" : "en"] || "—" })),
           ]} />
-        </label>
+        </label> : <input type="hidden" name="roleId" value="" />}
         <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.inviteMember}</button>
       </div>
       <Feedback state={state} />
@@ -79,12 +80,16 @@ export function EditMemberRoleForm({
   name,
   roleId,
   roles,
+  permissions,
+  ownerRoleId,
 }: {
   tenantId: string;
   userId: string;
   name: string;
   roleId: string | null;
   roles: CustomRole[];
+  permissions: Permissions;
+  ownerRoleId?: string;
 }) {
   const locale = useLocale();
   const text = translations[locale];
@@ -97,7 +102,8 @@ export function EditMemberRoleForm({
       <label className="flex flex-col gap-1 text-sm font-medium">{text.role}
         <Select aria-label={`${text.role}: ${name}`} name="roleId" defaultValue={roleId ?? ""} options={[
           { value: "", label: text.noRole },
-          ...roles.map((role) => ({ value: role.id, label: role[locale] || role[locale === "en" ? "fr" : "en"] || "—" })),
+          ...(ownerRoleId ? [{ value: ownerRoleId, label: text.owner }] : []),
+          ...roles.filter((role) => role.id === roleId || canGrantPermissions(permissions, role)).map((role) => ({ value: role.id, label: role[locale] || role[locale === "en" ? "fr" : "en"] || "—" })),
         ]} />
       </label>
       <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.saveRole}</button>

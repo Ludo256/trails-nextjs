@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getPublicDisplay } from "@/src/lib/displays";
+import { getPublicDisplay } from "@/src/services/displays/displays";
 import { isLocale, translations, type Locale } from "@/src/lib/translations";
 import { LocalTimestamp } from "../../components/local-timestamp";
 

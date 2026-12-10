@@ -9,17 +9,17 @@ import {
   getOrganizationView,
   hasOrganization,
   type ReportOptionSelection,
-} from "@/src/lib/organizations";
+} from "@/src/services/organizations";
 import { UserPreferencesMenu } from "../components/user-preferences-menu";
 import { EditMemberRoleForm, InviteMemberForm, LanguagesForm, RemoveMemberForm } from "../components/organization-forms";
 import { PendingInvitationAcceptance } from "../components/onboarding-forms";
-import { getTrails } from "@/src/lib/trails";
+import { getTrails } from "@/src/services/trails/trails";
 import { TrailModule } from "../components/trail-forms";
 import { ReportOptions } from "../components/report-options";
 import { CustomRoles } from "../components/custom-roles";
 import { ConditionReports } from "../components/condition-reports";
-import { getConditionReportData } from "@/src/lib/condition-reports";
-import { getDisplays } from "@/src/lib/displays";
+import { getConditionReportData } from "@/src/services/trail-reports/condition-reports";
+import { getDisplays } from "@/src/services/displays/displays";
 import { DisplayModule } from "../components/display-forms";
 
 export const metadata: Metadata = { title: "Dashboard | Trails" };
@@ -230,8 +230,9 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     ? await getOrganizationView(session.user.id, typeof organizationId === "string" ? organizationId : undefined, reportOptionSelection)
     : null;
   if (organizationView?.invalidSelection) notFound();
-  if (selectedModule.id === "organization" && (organizationSection === "languages" || organizationSection === "roles") &&
-      !organizationView?.selected?.isOwner) {
+  if (selectedModule.id === "organization" &&
+      ((organizationSection === "languages" && !organizationView?.selected?.isOwner) ||
+       (organizationSection === "roles" && !organizationView?.selected?.permissions.roles_manage))) {
     notFound();
   }
   const trails = (selectedModule.id === "trails" || selectedModule.id === "displays") && organizationView?.selected
@@ -332,10 +333,12 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                   <nav aria-label={text.organizationSections} className="mt-5 flex flex-wrap gap-2 border-b border-stone-200 pb-3">
                     <OrganizationSectionLink tenantId={organizationView.selected.id} section="members" current={organizationSection} label={text.members} />
                     <OrganizationSectionLink tenantId={organizationView.selected.id} section="report-options" current={organizationSection} label={text.reportOptions} />
-                    {organizationView.selected.isOwner && <>
+                    {organizationView.selected.permissions.roles_manage &&
                       <OrganizationSectionLink tenantId={organizationView.selected.id} section="roles" current={organizationSection} label={text.roles} />
+                    }
+                    {organizationView.selected.isOwner &&
                       <OrganizationSectionLink tenantId={organizationView.selected.id} section="languages" current={organizationSection} label={text.requiredLanguages} />
-                    </>}
+                    }
                   </nav>
                   {organizationSection === "members" && <div className="mt-4 max-w-3xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
                     <h4 className="text-lg font-semibold">{text.members}</h4>
@@ -347,26 +350,30 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                             <p className="text-sm text-stone-600">{member.email} · {member.isOwner ? text.owner : (locale === "fr" ? member.roleFr || member.roleEn : member.roleEn || member.roleFr) || text.noRole}</p>
                           </div>
                           <div className="flex flex-wrap items-end gap-3">
-                            {organizationView.selected?.isOwner && !member.isOwner && (
-                              <EditMemberRoleForm key={member.roleId ?? "unassigned"} tenantId={organizationView.selected.id} userId={member.id} name={member.name} roleId={member.roleId} roles={organizationView.selected.roles} />
+                            {organizationView.selected.permissions.roles_assign &&
+                              (!member.isOwner || (organizationView.selected.isOwner && organizationView.selected.ownerCount > 1)) && (
+                              <EditMemberRoleForm key={member.roleId ?? "unassigned"} tenantId={organizationView.selected.id} userId={member.id} name={member.name} roleId={member.roleId} roles={organizationView.selected.roles} permissions={organizationView.selected.permissions}
+                                ownerRoleId={organizationView.selected.isOwner && (member.id !== session.user.id || member.isOwner) ? organizationView.selected.ownerRoleId : undefined} />
                             )}
-                            {organizationView.selected?.isOwner && !member.isOwner && (
+                            {organizationView.selected.permissions.members_manage &&
+                              (!member.isOwner || (organizationView.selected.isOwner && organizationView.selected.ownerCount > 1)) && (
                               <RemoveMemberForm tenantId={organizationView.selected.id} userId={member.id} name={member.name} />
                             )}
                           </div>
                         </li>
                       ))}
                     </ul>
-                    {organizationView.selected.isOwner && (
+                    {organizationView.selected.permissions.members_manage && (
                       <details className="mt-5 border-t border-stone-200 pt-5">
                         <summary className="cursor-pointer font-semibold text-emerald-900">{text.inviteMember}</summary>
-                        <InviteMemberForm key={organizationView.selected.id} tenantId={organizationView.selected.id} roles={organizationView.selected.roles} />
+                        <InviteMemberForm key={organizationView.selected.id} tenantId={organizationView.selected.id} roles={organizationView.selected.roles} canAssignRoles={organizationView.selected.permissions.roles_assign} permissions={organizationView.selected.permissions} />
                       </details>
                     )}
                     <PendingInvitationAcceptance />
                   </div>}
                   {organizationSection === "roles" && <CustomRoles key={organizationView.selected.id}
-                    tenantId={organizationView.selected.id} languages={organizationView.selected.languages} roles={organizationView.selected.roles} />}
+                    tenantId={organizationView.selected.id} languages={organizationView.selected.languages} roles={organizationView.selected.roles}
+                    ownRoleId={organizationView.selected.members.find((member) => member.id === session.user.id)?.roleId ?? null} />}
                   {organizationSection === "languages" && <div className="mt-4 max-w-3xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
                     <h4 className="text-lg font-semibold">{text.requiredLanguages}</h4>
                     <p className="mt-1 text-sm text-stone-600">{text.requiredLanguagesDescription}</p>

@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { getMocks } from "./helpers/option-action-mocks";
 import { setupOptionUnit } from "./helpers/trail-options.unit";
 import { updateReportOption } from "@/app/actions/organizations";
-import { changeReportOption } from "@/src/lib/organizations";
+import { changeReportOption } from "@/src/services/trail-reports/report-options";
 
 const tenantId = "9eb1a2b1-65a0-45da-a2f1-72a586d07016";
 const optionId = "2429c621-3973-4f20-bc49-d09d6135682a";

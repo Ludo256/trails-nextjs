@@ -75,8 +75,9 @@ export const organizationMemberships = pgTable.withRLS(
     pgPolicy("memberships_delete", {
       for: "delete",
       using: sql`${table.tenantId} = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role(${table.tenantId}) = 'owner'
-        AND organization_user_role(${table.tenantId}, ${table.userId}) IS DISTINCT FROM 'owner'`,
+        AND organization_can(${table.tenantId}, 'members_manage')
+        AND (organization_user_role(${table.tenantId}, ${table.userId}) IS DISTINCT FROM 'owner'
+          OR organization_actor_role(${table.tenantId}) = 'owner')`,
     }),
   ],
 );

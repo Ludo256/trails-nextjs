@@ -11,7 +11,7 @@ import type {
   ConditionReportActionState,
   ConditionReportData,
   ReportLabel,
-} from "@/src/lib/condition-reports";
+} from "@/src/services/trail-reports/condition-reports";
 import { translations, type Locale } from "@/src/lib/translations";
 import { useLocale } from "./locale-provider";
 

@@ -10,13 +10,31 @@ communicate trail conditions to the public. Each organization is a tenant with
 its own trails, staff, trail statuses, and trail conditions. Only staff may update trail
 conditions; anyone may access information exposed publicly.
 
+## Service layer
+
+Database-backed domain operations live in `src/services/`, grouped to mirror
+`src/db/schema.ts`: organizations, roles, and preferences at the root, with
+trails, trail reports, and displays in corresponding subdirectories. The entry
+points are re-exported from `src/services/index.ts`.
+
+Server Actions, Route Handlers, and future MCP tools are transport adapters.
+They handle session or caller identity, parse transport-specific input, and
+perform surface-specific work such as cache revalidation or HTTP responses.
+They call services directly rather than calling one another. Services accept
+domain inputs and own domain validation, authorization, transactions, and
+persistence; they must not depend on Next.js request or response APIs. Any
+future API or MCP adapter must pass an explicit actor identity and rely on the
+same service authorization checks rather than duplicating business rules.
+Shared framework, authentication, and presentation helpers remain in
+`src/lib/`.
+
 ## Multilingual text
 
 Use a reusable multilingual text value with an ID and a column for each
 supported language. French and English are supported initially. Adding another
 language requires a schema change.
 
-Organizations choose their target languages, and their fields are intended to
+Organizations choose their target languages during onboarding, and their fields are intended to
 have translations in those languages. When an organization adds a target
 language, existing values may temporarily lack that translation and must be
 flagged for completion.
@@ -90,11 +108,35 @@ relevant permissions can manage organization-specific trail statuses and trail c
 organization members can view them. Names require translations for the
 organization's target languages, and edits update historical report labels.
 Organization members can view their organization and membership list. Owners
-manage members, required languages and multilingual custom roles, and assign
-at most one role to each non-owner member. Custom roles store separate create,
+manage required languages and can grant custom roles separate `members_manage`,
+`roles_manage` and `roles_assign` permissions. Member managers can invite and
+remove non-owners; selecting a role for an invitation also requires `roles_assign`.
+Role managers can create, edit and delete custom roles. Any saved role must
+contain only permissions the acting user already has. Owners and members with
+`roles_assign` can assign a custom role to a non-owner member only if all its
+permissions are held by the actor, or remove that member's role. They may also
+change their own role; each member has at most one role. This permission
+does not grant authority over the owner, invitations, membership removal, or
+custom role definitions. Custom roles store separate create,
 update and delete permissions for trails, Conditions Reports, trail statuses,
-trail conditions and displays. The protected owner has full access; new organizations have no
-custom roles. Trail-status permissions are `trail_statuses_create`,
+trail conditions and displays, plus the distinct member management, role management
+and role assignment permissions. The protected owner has full access. New
+organizations also have editable, deletable Administrator and Staff custom
+roles: Administrator starts with all current permissions; Staff starts with
+all trail, report, trail-status, trail-condition and display permissions, but
+not member or role management. These roles are not assigned automatically.
+Owner assignments remain tenant-local, but their system-defined
+name and permissions are the same in every organization. Owner names are
+provided for every supported application language, not stored as editable
+tenant translations. The Roles page displays the owner and its permissions
+read-only. A database trigger keeps owner permission columns enabled; actual
+authorization also explicitly grants owners all recognized permissions.
+Role creation, role edits, assignments and role-bearing invitations are checked
+against the actor's current permissions in both the application and database
+policies. Editing or assigning one's own role is not otherwise prohibited yet;
+the separate self-modification restrictions are deferred. When adding a
+permission, update the owner trigger, authorization function, permission list,
+upgrade path, and their tests together. Trail-status permissions are `trail_statuses_create`,
 `trail_statuses_update`, and `trail_statuses_delete`, enforced by both the
 application and database row-level policies. Trail-condition permissions are
 `trail_conditions_create`, `trail_conditions_update`, and

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/src/lib/auth-guard";
-import { changeDisplay, displayFields, type DisplayActionState } from "@/src/lib/displays";
+import { changeDisplay, displayFields, type DisplayActionState } from "@/src/services/displays/displays";
 
 export async function updateDisplay(_previous: DisplayActionState, formData: FormData): Promise<DisplayActionState> {
   const session = await requireSession();

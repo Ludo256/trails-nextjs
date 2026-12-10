@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/src/db";
-import { isLocale, type Locale } from "./translations";
+import { isLocale, type Locale } from "@/src/lib/translations";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const maxTrailsPerDisplay = 500;
