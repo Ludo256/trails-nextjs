@@ -6,7 +6,7 @@ import { useLocale } from "./locale-provider";
 import { Select } from "./select";
 import { translations, type Locale } from "@/src/lib/translations";
 import type { Trail, TrailActionState } from "@/src/lib/trails";
-import type { TrailDifficulty } from "@/src/db/schema/trails";
+import type { TrailDifficulty } from "@/src/db/schema/trails/trails";
 
 const initialState: TrailActionState = { status: "idle" };
 const inputClass = "rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700";

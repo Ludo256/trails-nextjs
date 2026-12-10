@@ -48,8 +48,8 @@ actor in the same transaction; invitation acceptance is attributed to the
 recipient. Changes made directly by an operator without actor context have an
 unknown actor.
 
-Trail, multilingual-text, status, and comment-label changes use `entity_type`
-values `trails`, `multilingual_texts`, `statuses`, and `conditions`, with the
+Trail, multilingual-text, trail-status, and trail-condition changes use `entity_type`
+values `trails`, `multilingual_texts`, `trail_statuses`, and `trail_conditions`, with the
 row UUID as `entity_id`. Their per-field changes are recorded transactionally,
 including archiving each descendant. Trail and report-option mutations set
 verified actor and tenant context in the same transaction.
@@ -98,9 +98,6 @@ determined by the app. No external geolocation service is contacted.
 
 ## Verification
 
-After `pnpm build`, run the integration test with
-`TEST_DATABASE_URL=<connection string> node --test tests/*.integration.mjs`.
-It creates and drops a uniquely named temporary PostgreSQL schema, so the
-database role needs schema creation privileges. When the test role can create
-roles, the organization test also creates and drops a temporary restricted role
-to exercise row-level security. Use a disposable test database.
+The legacy audit integration test is retained in
+`tests/legacy/audit.integration.mjs` for replacement. It cannot run as-is
+because it depends on the removed `scripts/database-schema.mjs` helper.

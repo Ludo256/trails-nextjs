@@ -2,10 +2,10 @@ import { sql } from "drizzle-orm";
 import {
   boolean, check, foreignKey, index, jsonb, pgPolicy, pgTable, text, timestamp, unique, uuid,
 } from "drizzle-orm/pg-core";
-import { createdAt, updatedAt } from "./common.js";
-import { multilingualTexts } from "./multilingual-text.js";
-import { organizations } from "./organizations.js";
-import { tenantMembershipPolicy } from "./tenant-access.js";
+import { createdAt, updatedAt } from "../common.js";
+import { multilingualTexts } from "../multilingual-text.js";
+import { organizations } from "../organizations.js";
+import { tenantMembershipPolicy } from "../tenant-access.js";
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };

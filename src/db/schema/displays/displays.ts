@@ -12,11 +12,11 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { createdAt, updatedAt } from "./common.js";
-import { organizations } from "./organizations.js";
-import { tenantMembershipPolicy } from "./tenant-access.js";
-import { multilingualTexts } from "./multilingual-text.js";
-import { trails } from "./trails.js";
+import { createdAt, updatedAt } from "../common.js";
+import { organizations } from "../organizations.js";
+import { tenantMembershipPolicy } from "../tenant-access.js";
+import { multilingualTexts } from "../multilingual-text.js";
+import { trails } from "../trails/trails.js";
 
 export const displays = pgTable.withRLS(
   "displays",

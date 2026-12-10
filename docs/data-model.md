@@ -7,7 +7,7 @@ are not yet implemented. Verify the implementation against the schema and tests.
 
 The application helps organizations that maintain and operate trail networks
 communicate trail conditions to the public. Each organization is a tenant with
-its own trails, staff, statuses, and comment labels. Only staff may update trail
+its own trails, staff, trail statuses, and trail conditions. Only staff may update trail
 conditions; anyone may access information exposed publicly.
 
 ## Multilingual text
@@ -21,7 +21,7 @@ have translations in those languages. When an organization adds a target
 language, existing values may temporarily lack that translation and must be
 flagged for completion.
 
-Statuses and comment labels reference multilingual values. Updating a value
+Trail statuses and trail conditions reference multilingual values. Updating a value
 changes the label everywhere that value is referenced, including in past
 reports. Each option has its own multilingual value. Owners and members with
 the relevant permissions can create, edit, and delete options; deleting an option referenced by a report or
@@ -43,8 +43,8 @@ scheduled update is prevented by its foreign-key constraint.
   condition updates. Reports do not have their own public visibility setting.
   Reports are accessible to the public only when their trail is public.
 - A report describes a trail's conditions and contains exactly one main status
-  and zero or more predefined comment labels, such as muddy, dry, or
-  snowbound. Each organization defines its own statuses and comment labels.
+  and zero or more predefined trail conditions, such as muddy, dry, or
+  snowbound. Each organization defines its own trail statuses and trail conditions.
 - A newly created trail has no report. Its first effective update must set a
   status before a report can exist.
 
@@ -72,11 +72,12 @@ updates win. An update that both adds and removes the same comment is rejected.
 
 The schema stores target languages on organizations, defaulting to English and
 French; each organization can select a nonempty subset of those languages.
-Multilingual values belong to a tenant, and status and comment-label references
+Multilingual values belong to a tenant, and status and trail-condition references
 are constrained to that same tenant. The database permits missing translations
 so adding a language does not invalidate existing values.
 
-The current schema calls comment labels `conditions`. A `scheduled_actions` row
+The schema stores trail statuses in `trail_statuses` and trail conditions in
+`trail_conditions`. A `scheduled_actions` row
 can include a status change and a reset, and its
 `scheduled_action_conditions` rows contain the additions and removals. A
 comment can occur only once per update. Reports require a status and are linked
@@ -84,16 +85,20 @@ to an action for the same tenant and trail. Trail visibility is mandatory and
 has no database default.
 
 The organization, membership, role, multilingual text, trail, status, and
-comment-label tables are deployed by the development schema baseline. Owners and members with the
-relevant permissions can manage organization-specific statuses and comment labels in Organization; all
+trail-condition tables are deployed by the development schema baseline. Owners and members with the
+relevant permissions can manage organization-specific trail statuses and trail conditions in Organization; all
 organization members can view them. Names require translations for the
 organization's target languages, and edits update historical report labels.
 Organization members can view their organization and membership list. Owners
 manage members, required languages and multilingual custom roles, and assign
 at most one role to each non-owner member. Custom roles store separate create,
-update and delete permissions for trails, Conditions Reports, statuses,
-comment labels and displays. The protected owner has full access; new organizations have no
-custom roles. Role deletion is blocked while assigned to a member or pending
+update and delete permissions for trails, Conditions Reports, trail statuses,
+trail conditions and displays. The protected owner has full access; new organizations have no
+custom roles. Trail-status permissions are `trail_statuses_create`,
+`trail_statuses_update`, and `trail_statuses_delete`, enforced by both the
+application and database row-level policies. Trail-condition permissions are
+`trail_conditions_create`, `trail_conditions_update`, and
+`trail_conditions_delete`, enforced in the same way. Role deletion is blocked while assigned to a member or pending
 invitation. Report creation permissions are enforced by the report write path;
 update and delete permissions are reserved for future scheduled updates.
 The remaining domain schema provides data structures, not complete application
@@ -124,7 +129,7 @@ behavior:
   updates. 3D path validation is not implemented.
 - Creation sequence is stored for ordering. Immediate reports are applied
   synchronously; no worker currently applies future updates.
-- Audit capture covers trails, trail names, report statuses, comment labels,
+- Audit capture covers trails, trail names, trail statuses, trail conditions,
   reports, and scheduled actions, in addition to user and organization
   records. See [auditing](./auditing.md).
 

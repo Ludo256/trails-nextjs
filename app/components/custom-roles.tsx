@@ -25,7 +25,7 @@ function Feedback({ state }: { state: RoleActionState }) {
 function RoleForm({ tenantId, languages, role, onCancel }: { tenantId: string; languages: Locale[]; role?: CustomRole; onCancel: () => void }) {
   const text = translations[useLocale()];
   const [state, action, pending] = useActionState(updateCustomRole, initialState);
-  const groups = { trails: text.trails, reports: text.conditionsReports, statuses: text.reportStatuses, comments: text.commentLabels, displays: text.displays };
+  const groups = { trails: text.trails, reports: text.conditionsReports, trail_statuses: text.reportStatuses, trail_conditions: text.commentLabels, displays: text.displays };
   const actions = { create: text.permissionCreate, update: text.permissionUpdate, delete: text.permissionDelete };
   return <div className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
     <form action={action} className="space-y-4">

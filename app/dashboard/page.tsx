@@ -377,9 +377,9 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                     languages={organizationView.selected.languages}
                     options={organizationView.selected.reportOptions}
                     pageSize={organizationView.selected.reportOptionPageSize}
-                    canCreate={organizationView.selected.permissions[optionType === "status" ? "statuses_create" : "comments_create"]}
-                    canUpdate={organizationView.selected.permissions[optionType === "status" ? "statuses_update" : "comments_update"]}
-                    canDelete={organizationView.selected.permissions[optionType === "status" ? "statuses_delete" : "comments_delete"]}
+                    canCreate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_create" : "trail_conditions_create"]}
+                    canUpdate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_update" : "trail_conditions_update"]}
+                    canDelete={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_delete" : "trail_conditions_delete"]}
                     selectedType={optionType}
                     query={typeof optionQueryParam === "string" ? optionQueryParam : ""}
                     missingTranslations={missingParam === "1"}

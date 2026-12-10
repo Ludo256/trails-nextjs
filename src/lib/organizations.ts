@@ -138,10 +138,10 @@ export async function getOrganizationView(
     const [permissions] = await tx.execute<Permissions>(sql`select ${permissionColumns}`);
     if (!permissions) throw new Error("Organization permissions could not be loaded.");
     const [statusCounts] = await tx.execute<{ count: number }>(
-      sql`select count(*)::int as count from statuses where tenant_id = ${organization.id}`,
+      sql`select count(*)::int as count from trail_statuses where tenant_id = ${organization.id}`,
     );
     const [conditionCounts] = await tx.execute<{ count: number }>(
-      sql`select count(*)::int as count from conditions where tenant_id = ${organization.id}`,
+      sql`select count(*)::int as count from trail_conditions where tenant_id = ${organization.id}`,
     );
     let reportOptions: ReportOption[] = [];
     const reportOptionPageSize = 25;
@@ -149,7 +149,7 @@ export async function getOrganizationView(
     let reportOptionPageCount = 1;
     if (reportOptionSelection) {
       const { type, query, missingTranslations, page } = reportOptionSelection;
-      const table = type === "status" ? "statuses" : "conditions";
+      const table = type === "status" ? "trail_statuses" : "trail_conditions";
       const missingLanguageConditions = details.target_languages.map((language) =>
         sql`(n.${sql.identifier(language)} IS NULL OR btrim(n.${sql.identifier(language)}) = '')`,
       );
@@ -243,7 +243,7 @@ export async function changeReportOption(
     return await getDb().transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${actorId}, true), set_config('app.tenant_id', ${change.tenantId}, true)`);
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${change.tenantId}, 0))`);
-      const permission = `${change.type === "status" ? "statuses" : "comments"}_${change.operation === "delete" ? "delete" : change.id ? "update" : "create"}`;
+      const permission = `${change.type === "status" ? "trail_statuses" : "trail_conditions"}_${change.operation === "delete" ? "delete" : change.id ? "update" : "create"}`;
       const [actor] = await tx.execute<{ allowed: boolean; target_languages: string[] }>(sql`
         select organization_can(o.id, ${permission}) as allowed, o.target_languages from organizations o
         join organization_memberships m on m.tenant_id = o.id and m.user_id = ${actorId}
@@ -251,7 +251,7 @@ export async function changeReportOption(
       if (!actor?.allowed) return { status: "forbidden" };
       if (!actor.target_languages.every(isLocale)) throw new Error("Organization languages are invalid.");
 
-      const table = change.type === "status" ? "statuses" : "conditions";
+      const table = change.type === "status" ? "trail_statuses" : "trail_conditions";
       if (change.operation === "delete") {
         const [option] = await tx.execute<{ name_id: string }>(
           sql`delete from ${sql.identifier(table)}

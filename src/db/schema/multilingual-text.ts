@@ -18,14 +18,14 @@ export const multilingualTexts = pgTable.withRLS(
     pgPolicy("multilingual_texts_select", { for: "select", using: tenantMembershipPolicy(table.tenantId) }),
     pgPolicy("multilingual_texts_insert", { for: "insert", withCheck: sql`${tenantMembershipPolicy(table.tenantId)}
       AND (organization_actor_role(${table.tenantId}) = 'owner' OR organization_can(${table.tenantId}, 'trails_create')
-        OR organization_can(${table.tenantId}, 'statuses_create') OR organization_can(${table.tenantId}, 'comments_create'))` }),
+        OR organization_can(${table.tenantId}, 'trail_statuses_create') OR organization_can(${table.tenantId}, 'trail_conditions_create'))` }),
     pgPolicy("multilingual_texts_update", { for: "update", using: sql`${tenantMembershipPolicy(table.tenantId)} AND
       (organization_actor_role(${table.tenantId}) = 'owner'
         OR (organization_can(${table.tenantId}, 'trails_update') AND EXISTS (SELECT 1 FROM trails t WHERE t.tenant_id = ${table.tenantId} AND t.name_id = ${table.id}))
-        OR (organization_can(${table.tenantId}, 'statuses_update') AND EXISTS (SELECT 1 FROM statuses s WHERE s.tenant_id = ${table.tenantId} AND s.name_id = ${table.id}))
-        OR (organization_can(${table.tenantId}, 'comments_update') AND EXISTS (SELECT 1 FROM conditions c WHERE c.tenant_id = ${table.tenantId} AND c.name_id = ${table.id})))`,
+        OR (organization_can(${table.tenantId}, 'trail_statuses_update') AND EXISTS (SELECT 1 FROM trail_statuses s WHERE s.tenant_id = ${table.tenantId} AND s.name_id = ${table.id}))
+        OR (organization_can(${table.tenantId}, 'trail_conditions_update') AND EXISTS (SELECT 1 FROM trail_conditions c WHERE c.tenant_id = ${table.tenantId} AND c.name_id = ${table.id})))`,
       withCheck: tenantMembershipPolicy(table.tenantId) }),
     pgPolicy("multilingual_texts_delete", { for: "delete", using: sql`${tenantMembershipPolicy(table.tenantId)} AND
-      (organization_actor_role(${table.tenantId}) = 'owner' OR organization_can(${table.tenantId}, 'statuses_delete') OR organization_can(${table.tenantId}, 'comments_delete'))` }),
+      (organization_actor_role(${table.tenantId}) = 'owner' OR organization_can(${table.tenantId}, 'trail_statuses_delete') OR organization_can(${table.tenantId}, 'trail_conditions_delete'))` }),
   ],
 );

@@ -1,4 +1,5 @@
-import { pgTable, text } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, pgTable, text } from "drizzle-orm/pg-core";
 import { createdAt, updatedAt } from "./common";
 import { user } from "./auth";
 
@@ -11,4 +12,6 @@ export const userPreferences = pgTable("user_preferences", {
     .default("en"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-});
+}, (table) => [
+  check("user_preferences_display_language_check", sql`${table.displayLanguage} IN ('en', 'fr')`),
+]);

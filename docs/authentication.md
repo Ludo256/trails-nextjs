@@ -15,71 +15,50 @@ Copy `.env.example` to `.env.local` and set:
   characters. Generate one with `openssl rand -base64 32`.
 
 The Better Auth tables are defined in `src/db/schema/auth.ts`. During disposable
-development, the complete PostgreSQL schema is built from
-`src/db/baseline.sql`, which also contains functions, triggers and policies.
-PostgreSQL 14 or newer is required. Keep the baseline and the Drizzle schema in
-sync when changing database behavior. The baseline was consolidated from the
-existing migrations and contains their ordered SQL; it is not automatically
-generated from the Drizzle schema.
+development, the reset command applies `src/db/baseline.sql` for database
+functions, triggers and other SQL behavior, then uses Drizzle Kit to apply the
+current Drizzle schema. PostgreSQL 14 or newer is required. Keep the baseline
+and Drizzle schema in sync when changing database behavior. The baseline was
+consolidated from earlier migrations; it is not generated from the Drizzle schema.
 
 `pnpm db:generate --name=initial --explain` previews SQL generated from the
-Drizzle schema without writing a migration. The existing SQL-only migrations
-have no Drizzle snapshots, so generation treats the schema as new and produces
-table-creation statements rather than an upgrade from the existing database.
-Do not apply that initial migration to a database already built from the
-baseline. Generated SQL also does not replace the baseline's functions,
-triggers and policies; review and reconcile it before adopting migrations.
+Drizzle schema without writing a migration. Generated SQL does not replace the
+baseline's functions and triggers; review it before adopting migrations.
 
 ### Resetting a disposable database
 
-For development or testing, `pnpm db:reset --confirm=<database name>` rebuilds
-the database from the SQL baseline without seeding application data.
-It drops **all non-system schemas and their contents**, including unrelated
-objects and the Drizzle migration history, then creates `public` and applies
-the baseline in a single transaction.
-PostgreSQL roles, large objects and other database-level objects are not reset,
-and schema permissions and ownership are not preserved. This is a schema
-reset, not a complete replacement of the PostgreSQL database itself. Use a
-dedicated, disposable database, never a shared or production database.
-If the baseline inserts application rows, the reset fails and rolls back instead
-of leaving seeded data.
-
-The command loads `NODE_ENV` and `DATABASE_URL` using the same Next.js
-environment loading as `pnpm db:migrate`. Set `NODE_ENV=development` or
-`NODE_ENV=test` and point `DATABASE_URL` to a disposable database in `.env`
-or the process environment. Process environment values take precedence over
-`.env` files; other Next.js `.env` files may also take precedence over `.env`.
-The `--confirm` value must match the connected database's actual name. For
-example, with those values configured in `.env`:
+`pnpm db:reset --confirm=<database name>` is for disposable development databases
+only. Set `NODE_ENV=development` and `DATABASE_URL` in `.env` or the process
+environment. Next.js environment loading applies: process environment values
+take precedence, and other Next.js `.env` files may take precedence over `.env`.
+The confirmation must match the connected database's actual name:
 
 ```sh
 pnpm db:reset --confirm=trails_dev
 ```
 
-**After the database transaction commits, the command also deletes every file
-and subdirectory inside `drizzle/`, including untracked files.** Back up anything
-you want to keep. This filesystem deletion cannot be rolled back with the
-database transaction; if it fails, the command reports that the database was
-reset but some files may remain. A failed database reset leaves the files alone.
-The baseline lives outside `drizzle/` and is not deleted. Before resetting,
-each `drizzle/<directory>/migration.sql` must already be included in the
-baseline; the command refuses to reset if it finds an unincorporated migration.
-Other files in `drizzle/` are still deleted, so review them before running it.
+The command drops **all non-system schemas and their contents**, including
+unrelated data and migration history. It recreates `public` and applies the
+baseline in a transaction, then runs `drizzle-kit push --force` to synchronize
+the current schema. The push can remove baseline objects not represented in the
+Drizzle schema; keep both definitions aligned and review schema changes.
+The push runs after the transaction commits: if it fails, the database remains
+reset to the baseline and the command reports an error. Migration files in
+`drizzle/` are not modified.
 
-These safeguards do not prove that the target is safe: a production database
-can still be reached with development environment variables. Verify the
-connection before running the command. The connecting role must be able to
-drop the non-system schemas and create schemas and all migration objects. Stop
-other application connections first. Changing the Drizzle schema alone does not
-update the baseline or a rebuilt database. The legacy `pnpm db:migrate` command
-does not apply the baseline and fails when the migrations folder is empty.
-Before production or retaining real data, adopt reviewed, versioned migrations
-and test upgrades; do not use this destructive reset for production.
+PostgreSQL roles, large objects and other database-level objects are not reset,
+and schema permissions and ownership are not preserved. This is a schema reset,
+not a complete replacement of the database. The environment check does not prove
+the target is safe: verify the connection and use a dedicated disposable database,
+never a shared or production database. The connecting role must be able to drop
+and create schemas and create all schema objects. Stop other application
+connections first. Before retaining real data, adopt reviewed, versioned
+migrations and test upgrades rather than using this reset.
 
-To test the reset itself, run
-`TEST_DATABASE_URL=<disposable PostgreSQL URL> node --test tests/reset-database.integration.mjs`.
-The test role needs `CREATEDB` privileges; the test creates and drops two
-uniquely named temporary databases.
+To test the reset, run
+`TEST_DATABASE_URL=<PostgreSQL URL> node --test tests/legacy/drizzle-reset.integration.mjs`.
+The test role needs `CREATEDB` privileges; the test creates and drops a uniquely
+named temporary database.
 
 Authentication security events and user-record changes are audited; see
 [auditing](./auditing.md) for scope, privacy, trusted proxy configuration, and
@@ -128,8 +107,8 @@ have their role changed through this module. Only owners can change
 required languages, which must include at least one of English and French.
 Organization has Members, Report options, and owner-only Roles and Languages
 sub-pages. Owners and members with the corresponding custom-role permissions
-can create, edit, and delete organization-specific report statuses and comment
-labels; members can view them. Report options are
+can create, edit, and delete organization-specific trail statuses and trail
+conditions; members can view them. Report options are
 searchable, filterable by missing required translations, and paginated in
 groups of 25. Add and edit forms are shown on demand. Names require
 translations for all required organization languages, and edits affect past

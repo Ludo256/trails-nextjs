@@ -10,13 +10,14 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { user } from "./auth.js";
-import { createdAt, updatedAt } from "./common.js";
-import { conditions, statuses } from "./conditions.js";
-import { organizations } from "./organizations.js";
+import { user } from "../auth.js";
+import { createdAt, updatedAt } from "../common.js";
+import { trailConditions } from "./trail-conditions.js";
+import { trailStatuses } from "./trail-statuses.js";
+import { organizations } from "../organizations.js";
 import { scheduledActions } from "./scheduled-actions.js";
-import { tenantMembershipPolicy } from "./tenant-access.js";
-import { trails } from "./trails.js";
+import { tenantMembershipPolicy } from "../tenant-access.js";
+import { trails } from "../trails/trails.js";
 
 export const reports = pgTable.withRLS(
   "reports",
@@ -54,7 +55,7 @@ export const reports = pgTable.withRLS(
     }).onDelete("cascade"),
     foreignKey({
       columns: [table.tenantId, table.statusId],
-      foreignColumns: [statuses.tenantId, statuses.id],
+      foreignColumns: [trailStatuses.tenantId, trailStatuses.id],
       name: "reports_status_fkey",
     }).onDelete("restrict"),
     index("reports_trail_effective_at_idx").on(
@@ -115,7 +116,7 @@ export const reportConditions = pgTable.withRLS(
     }).onDelete("cascade"),
     foreignKey({
       columns: [table.tenantId, table.conditionId],
-      foreignColumns: [conditions.tenantId, conditions.id],
+      foreignColumns: [trailConditions.tenantId, trailConditions.id],
       name: "report_conditions_condition_fkey",
     }).onDelete("restrict"),
     index("report_conditions_condition_id_idx").on(

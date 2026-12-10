@@ -69,12 +69,12 @@ export async function getConditionReportData(
     }
 
     const statuses = await tx.execute<ReportLabel>(sql`
-      select s.id, n.en, n.fr from statuses s
+      select s.id, n.en, n.fr from trail_statuses s
       join multilingual_texts n on n.tenant_id = s.tenant_id and n.id = s.name_id
       where s.tenant_id = ${tenantId}
       order by lower(coalesce(n.en, n.fr)), s.id`);
     const conditionOptions = await tx.execute<ReportLabel>(sql`
-      select c.id, n.en, n.fr from conditions c
+      select c.id, n.en, n.fr from trail_conditions c
       join multilingual_texts n on n.tenant_id = c.tenant_id and n.id = c.name_id
       where c.tenant_id = ${tenantId}
       order by lower(coalesce(n.en, n.fr)), c.id`);
@@ -91,13 +91,13 @@ export async function getConditionReportData(
               select json_agg(json_build_object('id', c.id, 'en', cn.en, 'fr', cn.fr)
                 order by lower(coalesce(cn.en, cn.fr)), c.id)
               from report_conditions rc
-              join conditions c on c.tenant_id = rc.tenant_id and c.id = rc.condition_id
+              join trail_conditions c on c.tenant_id = rc.tenant_id and c.id = rc.condition_id
               join multilingual_texts cn on cn.tenant_id = c.tenant_id and cn.id = c.name_id
               where rc.tenant_id = r.tenant_id and rc.report_id = r.id
             ), '[]'::json) as conditions
           from reports r
           join scheduled_actions a on a.tenant_id = r.tenant_id and a.id = r.action_id
-          join statuses s on s.tenant_id = r.tenant_id and s.id = r.status_id
+          join trail_statuses s on s.tenant_id = r.tenant_id and s.id = r.status_id
           join multilingual_texts sn on sn.tenant_id = s.tenant_id and sn.id = s.name_id
           where r.tenant_id = ${tenantId} and r.trail_id = ${selectedTrail.id}
             and r.effective_at <= now() and a.applied_at is not null
@@ -169,14 +169,14 @@ export async function createConditionReport(
 
     if (statusId) {
       const [status] = await tx.execute<{ id: string }>(sql`
-        select id from statuses where tenant_id = ${tenantId} and id = ${statusId}`);
+        select id from trail_statuses where tenant_id = ${tenantId} and id = ${statusId}`);
       if (!status) return { status: "invalid" };
     }
 
     if (conditionIds.length) {
       const conditionIdList = sql.join(conditionIds.map((id) => sql`${id}::uuid`), sql`, `);
       const foundConditions = await tx.execute<{ id: string }>(sql`
-        select id from conditions where tenant_id = ${tenantId} and id in (${conditionIdList})`);
+        select id from trail_conditions where tenant_id = ${tenantId} and id in (${conditionIdList})`);
       if (foundConditions.length !== conditionIds.length) return { status: "invalid" };
     }
 

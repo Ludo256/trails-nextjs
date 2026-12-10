@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { promisify } from "node:util";
 import postgres from "postgres";
-import { applyDatabaseSchema, readDatabaseSchema } from "../scripts/database-schema.mjs";
+import { applyDatabaseSchema, readDatabaseSchema } from "../../scripts/database-schema.mjs";
 
 const run = promisify(execFile);
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const reset = path.join(root, "scripts/reset-database.mjs");
 const databaseUrl = process.env.TEST_DATABASE_URL;
 

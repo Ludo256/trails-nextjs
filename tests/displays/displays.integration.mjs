@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import postgres from "postgres";
-import { applyDatabaseSchema, readDatabaseSchema } from "../scripts/database-schema.mjs";
+import { applyDatabaseSchema, readDatabaseSchema } from "../../scripts/database-schema.mjs";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 

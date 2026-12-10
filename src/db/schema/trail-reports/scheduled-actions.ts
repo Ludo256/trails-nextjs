@@ -13,12 +13,13 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { user } from "./auth.js";
-import { createdAt } from "./common.js";
-import { conditions, statuses } from "./conditions.js";
-import { organizations } from "./organizations.js";
-import { tenantMembershipPolicy } from "./tenant-access.js";
-import { trails } from "./trails.js";
+import { user } from "../auth.js";
+import { createdAt } from "../common.js";
+import { trailConditions } from "./trail-conditions.js";
+import { trailStatuses } from "./trail-statuses.js";
+import { organizations } from "../organizations.js";
+import { tenantMembershipPolicy } from "../tenant-access.js";
+import { trails } from "../trails/trails.js";
 
 export const scheduledActions = pgTable.withRLS(
   "scheduled_actions",
@@ -56,7 +57,7 @@ export const scheduledActions = pgTable.withRLS(
     }).onDelete("cascade"),
     foreignKey({
       columns: [table.tenantId, table.statusId],
-      foreignColumns: [statuses.tenantId, statuses.id],
+      foreignColumns: [trailStatuses.tenantId, trailStatuses.id],
       name: "scheduled_actions_status_fkey",
     }).onDelete("restrict"),
     index("scheduled_actions_due_idx").on(
@@ -123,7 +124,7 @@ export const scheduledActionConditions = pgTable.withRLS(
     }).onDelete("cascade"),
     foreignKey({
       columns: [table.tenantId, table.conditionId],
-      foreignColumns: [conditions.tenantId, conditions.id],
+      foreignColumns: [trailConditions.tenantId, trailConditions.id],
       name: "scheduled_action_conditions_condition_fkey",
     }).onDelete("restrict"),
     index("scheduled_action_conditions_condition_id_idx").on(

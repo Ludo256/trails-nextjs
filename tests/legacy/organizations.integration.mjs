@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import test from "node:test";
 import postgres from "postgres";
-import { applyDatabaseSchema, readDatabaseSchema } from "../scripts/database-schema.mjs";
+import { applyDatabaseSchema, readDatabaseSchema } from "../../scripts/database-schema.mjs";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
