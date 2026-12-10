@@ -45,3 +45,27 @@ the removed `scripts/database-schema.mjs` helper. See
 [authentication.md](./authentication.md) for the reset test. Next.js recommends
 end-to-end testing for async Server Components, which Vitest does not currently
 support.
+
+## Toast notifications
+
+Client components can call `useToast` from `app/components/toast` to show
+transient feedback. The root layout supplies the provider; messages must be
+localized by the caller.
+
+```tsx
+import { useToast } from "@/app/components/toast";
+
+// Inside a Client Component:
+const showToast = useToast();
+showToast({ type: "success", message: "Item saved" });
+showToast({ type: "warning", message: "Monthly limit reached" });
+showToast({ type: "error", message: "Couldn't download" });
+```
+
+Success messages disappear after five seconds, with the timer paused while
+hovered or focused. Warnings and errors remain until dismissed. Toasts are
+client-side feedback, not durable notifications; they do not survive a full
+page reload. Member role assignment uses toasts for save results; other form
+feedback remains in place unless a workflow explicitly uses this API. Native
+modal dialogs appear above the toast viewport; keep feedback for an open dialog
+within that dialog.

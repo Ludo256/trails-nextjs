@@ -108,7 +108,8 @@ The `roles_assign` permission lets
 members assign custom roles whose permissions they already hold to non-owner
 members, or remove their roles, including their own. The `members_manage`
 permission allows inviting and removing non-owner members; choosing a role for an invitation also requires
-`roles_assign`. The `roles_manage` permission allows creating, editing and
+`roles_assign`. Removing a member requires confirmation in a modal and removes
+their organization membership, not their user account. The `roles_manage` permission allows creating, editing and
 deleting custom roles. A role's saved permissions must be a subset of the
 editor's permissions; the same restriction applies when assigning a role to a
 member or invitation. Members cannot grant themselves additional permissions
@@ -215,7 +216,8 @@ expiry or revocation). Create a new invitation if the link is unavailable.
 Closing and reopening the modal preserves the link while the form remains mounted. Member managers
 can see pending and expired invitations separately from members and revoke
 either; each invitation shows its recipient and status, and can be expanded to
-view dates, sharing information, and available actions. Revoked links cannot be accepted. Invitation dates for records created
+view dates, sharing information, and available actions. Revocation requires
+confirmation in a modal. Revoked links cannot be accepted. Invitation dates for records created
 before the invitation-management upgrade are unknown. No invitation email is
 sent, so the last-sent date is always shown as never; resend is unavailable.
 An invitation refers to a live role, so its

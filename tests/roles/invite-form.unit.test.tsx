@@ -156,23 +156,74 @@ describe("invitation modal", () => {
     expect(input).toHaveValue("one@example.test, invalid");
   });
 
-  test("shows pending and expired invitations separately and confirms revocation", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  test.each(locales)("shows pending and expired invitations and confirms revocation in %s", async (locale) => {
+    const text = translations[locale];
     mocks.updateOrganization.mockResolvedValue({ status: "success" });
-    render(<PendingInvitations tenantId="tenant" invitations={[
+    render(<LocaleProvider locale={locale}><PendingInvitations tenantId="tenant" invitations={[
       { id: "one", email: "a@example.test", createdAt: new Date("2026-01-01T00:00:00Z"), expiresAt: new Date("2026-01-08T00:00:00Z"), expired: false, copyable: true },
       { id: "two", email: "b@example.test", createdAt: null, expiresAt: new Date("2026-01-08T00:00:00Z"), expired: true, copyable: false },
-    ]} />);
-    expect(screen.getByText(/a@example.test · Pending/)).toBeInTheDocument();
-    expect(screen.getByText(/b@example.test · Expired/)).toBeInTheDocument();
-    fireEvent.click(screen.getByText(/b@example.test · Expired/));
-    const button = screen.getByRole("button", { name: `${translations.en.revokeInvitation}: b@example.test` });
-    fireEvent.submit(button.closest("form")!);
+    ]} /></LocaleProvider>);
+    expect(screen.getByText(`a@example.test · ${text.invitationPending}`)).toBeInTheDocument();
+    fireEvent.click(screen.getByText(`b@example.test · ${text.invitationExpired}`));
+    const button = screen.getByRole("button", { name: `${text.revokeInvitation}: b@example.test` });
+    fireEvent.click(button);
+    const dialog = screen.getByRole("dialog", { name: text.revokeInvitation });
+    expect(dialog).toHaveAccessibleDescription(text.confirmRevokeInvitation);
+    expect(within(dialog).getByText("b@example.test")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: text.cancel }));
+    expect(dialog).not.toHaveAttribute("open");
     expect(mocks.updateOrganization).not.toHaveBeenCalled();
-    fireEvent.submit(button.closest("form")!);
-    expect(await screen.findByRole("status")).toHaveTextContent(translations.en.invitationRevoked);
-    expect(mocks.updateOrganization.mock.calls[0][1].get("invitationId")).toBe("two");
-    confirm.mockRestore();
+    fireEvent.click(button);
+    fireEvent.click(within(dialog).getByRole("button", { name: text.revokeInvitation }));
+    expect(await screen.findByRole("status")).toHaveTextContent(`${text.invitationRevoked} b@example.test`);
+    await waitFor(() => expect(dialog).not.toHaveAttribute("open"));
+    const data = mocks.updateOrganization.mock.calls[0][1] as FormData;
+    expect([data.get("kind"), data.get("tenantId"), data.get("invitationId")]).toEqual(["revokeInvitation", "tenant", "two"]);
+    expect(button).toBeDisabled();
+  });
+
+  test("prevents dismissal during revocation and allows retry after failure", async () => {
+    let finish!: (value: { status: "error" }) => void;
+    mocks.updateOrganization.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; })).mockResolvedValueOnce({ status: "success" });
+    const text = translations.en;
+    render(<PendingInvitations tenantId="tenant" invitations={[
+      { id: "one", email: "a@example.test", createdAt: null, expiresAt: new Date("2026-01-08T00:00:00Z"), expired: false, copyable: false },
+    ]} />);
+    fireEvent.click(screen.getByText(`a@example.test · ${text.invitationPending}`));
+    fireEvent.click(screen.getByRole("button", { name: `${text.revokeInvitation}: a@example.test` }));
+    const dialog = screen.getByRole("dialog", { name: text.revokeInvitation });
+    fireEvent.click(within(dialog).getByRole("button", { name: text.revokeInvitation }));
+    expect(within(dialog).getByRole("button", { name: text.saving })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: text.cancel })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: text.close })).toBeDisabled();
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    fireEvent.click(dialog);
+    expect(dialog).toHaveAttribute("open");
+    finish({ status: "error" });
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(text.organizationError);
+    fireEvent.click(within(dialog).getByRole("button", { name: text.revokeInvitation }));
+    await waitFor(() => expect(dialog).not.toHaveAttribute("open"));
+    expect(mocks.updateOrganization).toHaveBeenCalledTimes(2);
+  });
+
+  test("dismisses revocation with close, Escape, or backdrop without submitting", () => {
+    const text = translations.en;
+    render(<PendingInvitations tenantId="tenant" invitations={[
+      { id: "one", email: "a@example.test", createdAt: null, expiresAt: new Date("2026-01-08T00:00:00Z"), expired: false, copyable: false },
+    ]} />);
+    fireEvent.click(screen.getByText(`a@example.test · ${text.invitationPending}`));
+    const button = screen.getByRole("button", { name: `${text.revokeInvitation}: a@example.test` });
+    fireEvent.click(button);
+    const dialog = screen.getByRole("dialog", { name: text.revokeInvitation });
+    fireEvent.click(within(dialog).getByRole("button", { name: text.close }));
+    expect(dialog).not.toHaveAttribute("open");
+    fireEvent.click(button);
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(dialog).not.toHaveAttribute("open");
+    fireEvent.click(button);
+    fireEvent.click(dialog);
+    expect(dialog).not.toHaveAttribute("open");
+    expect(mocks.updateOrganization).not.toHaveBeenCalled();
   });
 
   test("copies a pending invitation link after retrieving it", async () => {
@@ -229,4 +280,5 @@ describe("invitation modal", () => {
     expect(firstDetails).toHaveAttribute("inert");
     expect(second).toHaveAttribute("aria-expanded", "true");
   });
+
 });

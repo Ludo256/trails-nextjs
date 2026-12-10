@@ -5,6 +5,7 @@ import { updateOrganization } from "../actions/organizations";
 import { useLocale } from "./locale-provider";
 import { Modal } from "./modal";
 import { Select } from "./select";
+import { useToast } from "./toast";
 import { translations, type Locale } from "@/src/lib/translations";
 import type { CustomRole, OrganizationActionState, PendingInvitation } from "@/src/services/organizations";
 import { canGrantPermissions, type Permissions } from "@/src/lib/role-permissions";
@@ -14,9 +15,8 @@ const initialState: OrganizationActionState = { status: "idle" };
 const inputClass = "rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700";
 const buttonClass = "rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60";
 
-function Feedback({ state }: { state: OrganizationActionState }) {
-  const text = translations[useLocale()];
-  const messages = {
+function feedbackMessages(text: (typeof translations)[Locale]) {
+  return {
     idle: "",
     success: text.organizationSaved,
     invalid: text.organizationInvalid,
@@ -25,8 +25,12 @@ function Feedback({ state }: { state: OrganizationActionState }) {
     invalidInvitation: text.invitationInvalid,
     error: text.organizationError,
   };
+}
+
+function Feedback({ state }: { state: OrganizationActionState }) {
+  const text = translations[useLocale()];
   if (state.status === "idle") return null;
-  return <p role={state.status === "success" ? "status" : "alert"} className={`mt-2 text-sm ${state.status === "success" ? "text-emerald-800" : "text-red-800"}`}>{messages[state.status]}</p>;
+  return <p role={state.status === "success" ? "status" : "alert"} className={`mt-2 text-sm ${state.status === "success" ? "text-emerald-800" : "text-red-800"}`}>{feedbackMessages(text)[state.status]}</p>;
 }
 
 export function InviteMemberForm({ tenantId, roles, canAssignRoles, permissions }: { tenantId: string; roles: CustomRole[]; canAssignRoles: boolean; permissions: Permissions }) {
@@ -174,31 +178,59 @@ function CopyInvitationForm({ tenantId, invitationId, email }: { tenantId: strin
 
 function RevokeInvitationForm({ tenantId, invitationId, email, onRevoked }: { tenantId: string; invitationId: string; email: string; onRevoked: (email: string) => void }) {
   const text = translations[useLocale()];
+  const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(async (previous: OrganizationActionState, data: FormData) => {
     const result = await updateOrganization(previous, data);
-    if (result.status === "success") onRevoked(email);
+    if (result.status === "success") {
+      setOpen(false);
+      onRevoked(email);
+    }
     return result;
   }, initialState);
-  return <form action={action} onSubmit={(event) => { if (!window.confirm(text.confirmRevokeInvitation)) event.preventDefault(); }}>
-    <input type="hidden" name="kind" value="revokeInvitation" />
-    <input type="hidden" name="tenantId" value={tenantId} />
-    <input type="hidden" name="invitationId" value={invitationId} />
-    <button aria-label={`${text.revokeInvitation}: ${email}`} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 disabled:opacity-60" disabled={pending || state.status === "success"}>{pending ? text.saving : text.revokeInvitation}</button>
-    {state.status !== "success" && <Feedback state={state} />}
-  </form>;
+  return <div>
+    <button type="button" aria-label={`${text.revokeInvitation}: ${email}`} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" onClick={() => setOpen(true)} disabled={pending || state.status === "success"}>{text.revokeInvitation}</button>
+    <Modal open={open} onClose={() => setOpen(false)} title={text.revokeInvitation} description={text.confirmRevokeInvitation} closeLabel={text.close} closeDisabled={pending}>
+      <p className="break-words font-medium">{email}</p>
+      <form action={action} className="mt-4">
+        <input type="hidden" name="kind" value="revokeInvitation" />
+        <input type="hidden" name="tenantId" value={tenantId} />
+        <input type="hidden" name="invitationId" value={invitationId} />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium disabled:opacity-60" onClick={() => setOpen(false)} disabled={pending}>{text.cancel}</button>
+          <button type="submit" className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.revokeInvitation}</button>
+        </div>
+        {state.status !== "success" && <Feedback state={state} />}
+      </form>
+    </Modal>
+  </div>;
 }
 
 export function RemoveMemberForm({ tenantId, userId, name }: { tenantId: string; userId: string; name: string }) {
   const text = translations[useLocale()];
-  const [state, action, pending] = useActionState(updateOrganization, initialState);
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(async (previous: OrganizationActionState, data: FormData) => {
+    const result = await updateOrganization(previous, data);
+    if (result.status === "success") setOpen(false);
+    return result;
+  }, initialState);
   return (
-    <form action={action} onSubmit={(event) => { if (!window.confirm(text.confirmRemoveMember)) event.preventDefault(); }}>
-      <input type="hidden" name="kind" value="remove" />
-      <input type="hidden" name="tenantId" value={tenantId} />
-      <input type="hidden" name="userId" value={userId} />
-      <button aria-label={`${text.removeMember}: ${name}`} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.removeMember}</button>
-      <Feedback state={state} />
-    </form>
+    <div>
+      <button type="button" aria-label={`${text.removeMember}: ${name}`} className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" onClick={() => setOpen(true)} disabled={pending}>{text.removeMember}</button>
+      {state.status === "success" && <Feedback state={state} />}
+      <Modal open={open} onClose={() => setOpen(false)} title={text.removeMember} description={text.confirmRemoveMember} closeLabel={text.close} closeDisabled={pending}>
+        <p className="font-medium">{name}</p>
+        <form action={action} className="mt-4">
+          <input type="hidden" name="kind" value="remove" />
+          <input type="hidden" name="tenantId" value={tenantId} />
+          <input type="hidden" name="userId" value={userId} />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium disabled:opacity-60" onClick={() => setOpen(false)} disabled={pending}>{text.cancel}</button>
+            <button type="submit" className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.removeMember}</button>
+          </div>
+          {state.status !== "success" && <Feedback state={state} />}
+        </form>
+      </Modal>
+    </div>
   );
 }
 
@@ -221,7 +253,17 @@ export function EditMemberRoleForm({
 }) {
   const locale = useLocale();
   const text = translations[locale];
-  const [state, action, pending] = useActionState(updateOrganization, initialState);
+  const showToast = useToast();
+  const [, action, pending] = useActionState(async (previous: OrganizationActionState, data: FormData) => {
+    const result = await updateOrganization(previous, data);
+    if (result.status !== "idle") {
+      showToast({
+        type: result.status === "success" ? "success" : "error",
+        message: feedbackMessages(text)[result.status],
+      });
+    }
+    return result;
+  }, initialState);
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="kind" value="role" />
@@ -235,7 +277,6 @@ export function EditMemberRoleForm({
         ]} />
       </label>
       <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.saveRole}</button>
-      <Feedback state={state} />
     </form>
   );
 }
