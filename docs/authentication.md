@@ -162,10 +162,10 @@ consistency, while `organization_can` remains the authorization authority and
 rejects unknown permission names.
 
 Existing databases created before this change need the non-destructive
-`scripts/upgrade-owner-permissions.sql` applied once by the schema owner after
+`tests/sql/upgrade-owner-permissions.sql` applied once by the schema owner after
 review and backup. Run it against the intended database with its application
 schema on the PostgreSQL search path, for example
-`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/upgrade-owner-permissions.sql`.
+`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/upgrade-owner-permissions.sql`.
 This backfills existing owner rows and installs the trigger without resetting
 accounts or organizations. The development reset already includes the trigger.
 The upgrade also supports the earlier `statuses_*`/`comments_*` permission
@@ -174,14 +174,14 @@ columns, but it does not migrate that older database schema to the current
 separately reviewed schema upgrade.
 
 Existing current-schema databases also require
-`scripts/upgrade-role-assignment-permission.sql`, run by the schema owner after
+`tests/sql/upgrade-role-assignment-permission.sql`, run by the schema owner after
 review and backup, using the application schema on the PostgreSQL search path.
 It adds the permission disabled for existing custom roles, enables it for
 owners, and updates authorization policies. Run the owner permissions upgrade
 first if needed. Older schemas with `statuses_*` or
 `comments_*` columns must first be migrated to the current schema.
 
-Next apply `scripts/upgrade-member-role-management.sql` as the schema owner.
+Next apply `tests/sql/upgrade-member-role-management.sql` as the schema owner.
 It adds `members_manage` and `roles_manage`, disabled for existing custom roles,
 updates owner permissions and policies, and can be rerun. Do not rerun the older
 role-assignment upgrade afterward; it refuses to downgrade the newer schema.
@@ -222,10 +222,10 @@ An invitation refers to a live role, so its
 permissions at acceptance may differ from those when the invitation was created.
 Role edits are subject to the editor's current permissions.
 
-Existing databases need `scripts/upgrade-invitation-management.sql` applied by
+Existing databases need `tests/sql/upgrade-invitation-management.sql` applied by
 the schema owner after review and backup, with the application schema on the
 PostgreSQL search path. For example, run
-`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/upgrade-invitation-management.sql`.
+`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/upgrade-invitation-management.sql`.
 The development reset baseline already includes this change.
 
 Organization management checks the current session, tenant membership and role

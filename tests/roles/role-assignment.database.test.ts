@@ -34,7 +34,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("role assignm
       LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
       BEGIN ATOMIC SELECT false; END;`);
     await db`alter table roles drop column roles_assign, drop column roles_manage, drop column members_manage`;
-    const upgrade = await readFile("scripts/upgrade-role-assignment-permission.sql", "utf8");
+    const upgrade = await readFile("tests/sql/upgrade-role-assignment-permission.sql", "utf8");
     await db.unsafe(upgrade).simple();
     await db.unsafe(upgrade).simple();
     const [owner] = await db`select roles_assign from roles where tenant_id = ${tenant} and name = 'owner'`;

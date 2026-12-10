@@ -44,8 +44,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("member and r
     await db.unsafe(`CREATE OR REPLACE FUNCTION organization_can(p_tenant uuid, p_permission text) RETURNS boolean
       LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog BEGIN ATOMIC SELECT false; END;`);
     await db`alter table roles drop column roles_manage, drop column members_manage`;
-    await db.unsafe(await readFile("scripts/upgrade-role-assignment-permission.sql", "utf8")).simple();
-    const upgrade = await readFile("scripts/upgrade-member-role-management.sql", "utf8");
+    await db.unsafe(await readFile("tests/sql/upgrade-role-assignment-permission.sql", "utf8")).simple();
+    const upgrade = await readFile("tests/sql/upgrade-member-role-management.sql", "utf8");
     await db.unsafe(upgrade).simple();
     await db.unsafe(upgrade).simple();
     const [owner] = await db`select roles_manage, members_manage from roles where tenant_id = ${tenant} and name = 'owner'`;
@@ -54,7 +54,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("member and r
     expect(custom).toMatchObject({ roles_manage: false, members_manage: false });
     const [allowed] = await fixture.asActor("owner", (tx) => tx`select organization_can(${tenant}, 'roles_manage') as roles, organization_can(${tenant}, 'members_manage') as members`);
     expect(allowed).toMatchObject({ roles: true, members: true });
-    await expect(db.unsafe(await readFile("scripts/upgrade-role-assignment-permission.sql", "utf8")).simple()).rejects.toThrow();
+    await expect(db.unsafe(await readFile("tests/sql/upgrade-role-assignment-permission.sql", "utf8")).simple()).rejects.toThrow();
     await db`rollback`;
     const [stillAllowed] = await fixture.asActor("owner", (tx) => tx`select organization_can(${tenant}, 'roles_manage') as allowed`);
     expect(stillAllowed.allowed).toBe(true);

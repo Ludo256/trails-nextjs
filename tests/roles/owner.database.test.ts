@@ -49,8 +49,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("owner system
     await db`drop trigger roles_normalize_owner_permissions on roles`;
     await db`update roles set trails_create = false, displays_delete = false where tenant_id = ${tenant} and name = 'owner'`;
     await db`update roles set trails_create = true where id = ${customRole}`;
-    await db.unsafe(await readFile("scripts/upgrade-owner-permissions.sql", "utf8")).simple();
-    await db.unsafe(await readFile("scripts/upgrade-owner-permissions.sql", "utf8")).simple();
+    await db.unsafe(await readFile("tests/sql/upgrade-owner-permissions.sql", "utf8")).simple();
+    await db.unsafe(await readFile("tests/sql/upgrade-owner-permissions.sql", "utf8")).simple();
     const [owner] = await db`select * from roles where tenant_id = ${tenant} and name = 'owner'`;
     for (const key of permissionKeys) expect(owner[key], key).toBe(true);
     const [custom] = await db`select trails_create, displays_delete from roles where id = ${customRole}`;
@@ -65,7 +65,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("owner system
       await db`alter table roles rename column ${db(`trail_conditions_${action}`)} to ${db(`comments_${action}`)}`;
     }
     await db`update roles set statuses_create = false, comments_delete = false where tenant_id = ${tenant} and name = 'owner'`;
-    await db.unsafe(await readFile("scripts/upgrade-owner-permissions.sql", "utf8")).simple();
+    await db.unsafe(await readFile("tests/sql/upgrade-owner-permissions.sql", "utf8")).simple();
     const [owner] = await db`select to_jsonb(r) as fields from roles r where tenant_id = ${tenant} and name = 'owner'`;
     for (const key of permissionKeys) {
       const legacyKey = key.replace("trail_statuses_", "statuses_").replace("trail_conditions_", "comments_");

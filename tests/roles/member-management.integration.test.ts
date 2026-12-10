@@ -88,7 +88,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("member and r
   });
 
   test("the invitation management upgrade can be reapplied", async () => {
-    const upgrade = await readFile("scripts/upgrade-invitation-management.sql", "utf8");
+    const upgrade = await readFile("tests/sql/upgrade-invitation-management.sql", "utf8");
     await fixture.db.unsafe(upgrade).simple();
     await fixture.db.unsafe(upgrade).simple();
   });

@@ -390,7 +390,8 @@ export async function changeOrganization(actorId: string, change: Mutation): Pro
         const [role] = await tx.execute<{ allowed: boolean; name: string | null }>(sql`select r.name, organization_can_grant_permissions(r.tenant_id, to_jsonb(r)) as allowed
           from roles r where r.tenant_id = ${change.tenantId} and r.id = ${change.roleId}`);
         if (!role) return { status: "invalid" };
-        if (role.name === "owner" && (actor.role !== "owner" || change.userId === actorId)) return { status: "forbidden" };
+        if (role.name === "owner" && actor.role !== "owner") return { status: "invalid" };
+        if (role.name === "owner" && change.userId === actorId) return { status: "forbidden" };
         if (!role.allowed) return { status: "forbidden" };
       }
       let changed;
