@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { updateCustomRole } from "../actions/organizations";
 import { useLocale } from "./locale-provider";
-import { permissionActions, permissionGroups, type Permission, type PermissionAction, type PermissionGroup } from "@/src/lib/role-permissions";
+import { permissionActions, permissionGroups, permissionKeys, type Permission, type PermissionAction, type PermissionGroup } from "@/src/lib/role-permissions";
 import { locales, translations, type Locale } from "@/src/lib/translations";
 import type { RoleActionState } from "@/src/services/roles";
 import type { CustomRole } from "@/src/services/organizations";
@@ -32,7 +32,7 @@ function OwnerRole() {
   const text = translations[useLocale()];
   const { groups, actions } = permissionLabels(text);
   const languageNames: Record<Locale, string> = { en: text.english, fr: text.french };
-  return <section aria-labelledby="owner-role-heading" className="mt-4 rounded-xl border border-stone-200 p-4">
+  return <section aria-labelledby="owner-role-heading">
     <h3 id="owner-role-heading" className="font-semibold">{text.owner}</h3>
     <p className="mt-1 text-sm text-stone-600">{text.ownerRoleDescription}</p>
     <dl className="mt-3 text-sm">
@@ -54,19 +54,36 @@ function OwnerRole() {
   </section>;
 }
 
-function RoleForm({ tenantId, languages, role, ownRole, onCancel }: { tenantId: string; languages: Locale[]; role?: CustomRole; ownRole?: boolean; onCancel: () => void }) {
-  const text = translations[useLocale()];
-  const [state, action, pending] = useActionState(updateCustomRole, initialState);
+function RoleForm({ tenantId, languages, role, ownRole, onCancel, onCreated }: { tenantId: string; languages: Locale[]; role?: CustomRole; ownRole?: boolean; onCancel: () => void; onCreated: () => void }) {
+  const locale = useLocale();
+  const text = translations[locale];
+  const [names, setNames] = useState({ en: role?.en ?? "", fr: role?.fr ?? "" });
+  const [permissions, setPermissions] = useState(() => new Set(permissionKeys.filter((permission) => role?.[permission])));
+  const [state, action, pending] = useActionState(async (previous: RoleActionState, formData: FormData) => {
+    const result = await updateCustomRole(previous, formData);
+    if (!role && result.status === "success") onCreated();
+    return result;
+  }, initialState);
   const { groups, actions } = permissionLabels(text);
-  return <div className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
-    <form action={action} className="space-y-4">
+  const setPermission = (permission: Permission, checked: boolean) => {
+    setPermissions((current) => {
+      const next = new Set(current);
+      if (checked) next.add(permission);
+      else next.delete(permission);
+      return next;
+    });
+  };
+  return <div>
+    <h3 className="mb-4 text-lg font-semibold">{role ? role[locale] || role.en || role.fr || "—" : text.roleAdd}</h3>
+    {/* React resets action forms even when the action returns a validation error. */}
+    <form action={action} onReset={(event) => event.preventDefault()} className="space-y-4">
       <input type="hidden" name="kind" value="roleSave" />
       <input type="hidden" name="tenantId" value={tenantId} />
       {role && <input type="hidden" name="id" value={role.id} />}
       <div className="grid gap-3 sm:grid-cols-2">
         {(["en", "fr"] as const).map((language) => <label key={language} className="flex flex-col gap-1 text-sm font-medium">
           {text.name} ({language === "en" ? text.english : text.french}) {languages.includes(language) && `— ${text.trailRequired}`}
-          <input name={language} className={inputClass} defaultValue={role?.[language] ?? ""} maxLength={120} required={languages.includes(language)} />
+          <input name={language} className={inputClass} value={names[language]} onChange={(event) => setNames({ ...names, [language]: event.target.value })} maxLength={120} required={languages.includes(language)} />
         </label>)}
       </div>
       <fieldset>
@@ -81,8 +98,8 @@ function RoleForm({ tenantId, languages, role, ownRole, onCancel }: { tenantId: 
               {permissionActions.map((actionName) => {
                 const permission: Permission = `${group}_${actionName}`;
                 return <label key={permission} className="flex items-center gap-2 text-sm">
-                  {ownRole && role?.[permission] && <input type="hidden" name="permissions" value={permission} />}
-                  <input type="checkbox" name="permissions" value={permission} defaultChecked={role?.[permission] ?? false} disabled={ownRole} />
+                  {ownRole && permissions.has(permission) && <input type="hidden" name="permissions" value={permission} />}
+                  <input type="checkbox" name="permissions" value={permission} checked={permissions.has(permission)} onChange={(event) => setPermission(permission, event.target.checked)} disabled={ownRole} />
                   {actions[actionName]}
                 </label>;
               })}
@@ -91,14 +108,14 @@ function RoleForm({ tenantId, languages, role, ownRole, onCancel }: { tenantId: 
           <fieldset className="rounded-lg border border-stone-200 p-3">
             <legend className="px-1 text-sm font-medium">{text.roles}</legend>
             <label className="flex items-center gap-2 text-sm">
-              {ownRole && role?.roles_assign && <input type="hidden" name="permissions" value="roles_assign" />}
-              <input type="checkbox" name="permissions" value="roles_assign" defaultChecked={role?.roles_assign ?? false} disabled={ownRole} />
+              {ownRole && permissions.has("roles_assign") && <input type="hidden" name="permissions" value="roles_assign" />}
+              <input type="checkbox" name="permissions" value="roles_assign" checked={permissions.has("roles_assign")} onChange={(event) => setPermission("roles_assign", event.target.checked)} disabled={ownRole} />
               {text.permissionAssignRoles}
             </label>
             <p className="mt-2 text-sm text-stone-600">{text.permissionAssignRolesHint}</p>
             <label className="mt-3 flex items-center gap-2 text-sm">
-              {ownRole && role?.roles_manage && <input type="hidden" name="permissions" value="roles_manage" />}
-              <input type="checkbox" name="permissions" value="roles_manage" defaultChecked={role?.roles_manage ?? false} disabled={ownRole} />
+              {ownRole && permissions.has("roles_manage") && <input type="hidden" name="permissions" value="roles_manage" />}
+              <input type="checkbox" name="permissions" value="roles_manage" checked={permissions.has("roles_manage")} onChange={(event) => setPermission("roles_manage", event.target.checked)} disabled={ownRole} />
               {text.permissionManageRoles}
             </label>
             <p className="mt-2 text-sm text-stone-600">{text.permissionManageRolesHint}</p>
@@ -106,8 +123,8 @@ function RoleForm({ tenantId, languages, role, ownRole, onCancel }: { tenantId: 
           <fieldset className="rounded-lg border border-stone-200 p-3">
             <legend className="px-1 text-sm font-medium">{text.members}</legend>
             <label className="flex items-center gap-2 text-sm">
-              {ownRole && role?.members_manage && <input type="hidden" name="permissions" value="members_manage" />}
-              <input type="checkbox" name="permissions" value="members_manage" defaultChecked={role?.members_manage ?? false} disabled={ownRole} />
+              {ownRole && permissions.has("members_manage") && <input type="hidden" name="permissions" value="members_manage" />}
+              <input type="checkbox" name="permissions" value="members_manage" checked={permissions.has("members_manage")} onChange={(event) => setPermission("members_manage", event.target.checked)} disabled={ownRole} />
               {text.permissionManageMembers}
             </label>
             <p className="mt-2 text-sm text-stone-600">{text.permissionManageMembersHint}</p>
@@ -116,48 +133,73 @@ function RoleForm({ tenantId, languages, role, ownRole, onCancel }: { tenantId: 
       </fieldset>
       <div className="flex flex-wrap gap-2">
         <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.roleSave}</button>
-        <button type="button" className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium" onClick={onCancel}>{text.cancel}</button>
+        {!role && <button type="button" className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium" onClick={onCancel}>{text.cancel}</button>}
       </div>
     </form>
     <Feedback state={state} />
   </div>;
 }
 
-function RoleRow({ tenantId, languages, role, ownRole }: { tenantId: string; languages: Locale[]; role: CustomRole; ownRole: boolean }) {
-  const locale = useLocale();
-  const text = translations[locale];
-  const [editing, setEditing] = useState(false);
-  const [state, action, pending] = useActionState(updateCustomRole, initialState);
-  return <li className="rounded-xl border border-stone-200 p-4">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <p className="font-medium">{role[locale] || role[locale === "en" ? "fr" : "en"] || "—"}</p>
-        {languages.some((language) => !role[language]?.trim()) && <p className="text-sm text-amber-800">{text.trailMissingTranslation}</p>}
-      </div>
-      <div className="flex gap-2">
-        <button type="button" className="rounded-lg border border-stone-300 px-3 py-2 text-sm" onClick={() => setEditing(!editing)}>{editing ? text.cancel : text.reportOptionEdit}</button>
-        <form action={action} onSubmit={(event) => { if (!window.confirm(text.roleDeleteConfirm)) event.preventDefault(); }}>
-          <input type="hidden" name="kind" value="roleDelete" />
-          <input type="hidden" name="tenantId" value={tenantId} />
-          <input type="hidden" name="id" value={role.id} />
-          <button className="rounded-lg border border-red-300 px-3 py-2 text-sm text-red-800 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.roleDelete}</button>
-        </form>
-      </div>
-    </div>
-    {editing && <RoleForm tenantId={tenantId} languages={languages} role={role} ownRole={ownRole} onCancel={() => setEditing(false)} />}
+function DeleteRole({ tenantId, role, onDeleted }: { tenantId: string; role: CustomRole; onDeleted: () => void }) {
+  const text = translations[useLocale()];
+  const [state, action, pending] = useActionState(async (previous: RoleActionState, formData: FormData) => {
+    const result = await updateCustomRole(previous, formData);
+    if (result.status === "success") onDeleted();
+    return result;
+  }, initialState);
+  return <div className="mt-4 border-t border-stone-200 pt-4">
+    <form action={action} onSubmit={(event) => { if (!window.confirm(text.roleDeleteConfirm)) event.preventDefault(); }}>
+      <input type="hidden" name="kind" value="roleDelete" />
+      <input type="hidden" name="tenantId" value={tenantId} />
+      <input type="hidden" name="id" value={role.id} />
+      <button className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.roleDelete}</button>
+    </form>
     <Feedback state={state} />
-  </li>;
+  </div>;
 }
 
 export function CustomRoles({ tenantId, languages, roles, ownRoleId = null }: { tenantId: string; languages: Locale[]; roles: CustomRole[]; ownRoleId?: string | null }) {
-  const text = translations[useLocale()];
-  const [adding, setAdding] = useState(false);
-  return <div className="mt-4 max-w-3xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+  const locale = useLocale();
+  const text = translations[locale];
+  const [selection, setSelection] = useState("owner");
+  const [notice, setNotice] = useState("");
+  const selectedRole = roles.find((role) => role.id === selection);
+  const ownerSelected = selection !== "new" && !selectedRole;
+  const select = (value: string) => {
+    setNotice("");
+    setSelection(value);
+  };
+  const listButtonClass = "w-full rounded-lg px-3 py-2.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700";
+  return <div className="mt-4 max-w-5xl rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
     <p className="text-sm text-stone-600">{text.rolesDescription}</p>
-    <OwnerRole />
-    <button type="button" className={`${buttonClass} mt-4`} onClick={() => setAdding(!adding)}>{adding ? text.cancel : text.roleAdd}</button>
-    {adding && <RoleForm tenantId={tenantId} languages={languages} onCancel={() => setAdding(false)} />}
-    {roles.length ? <ul className="mt-4 space-y-2">{roles.map((role) => <RoleRow key={role.id} tenantId={tenantId} languages={languages} role={role} ownRole={role.id === ownRoleId} />)}</ul>
-      : <p className="mt-4 text-sm text-stone-600">{text.rolesEmpty}</p>}
+    {notice && <p role="status" className="mt-3 text-sm text-emerald-800">{notice}</p>}
+    <div className="mt-4 grid gap-5 md:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)]">
+      <nav aria-label={text.roles} className="rounded-xl border border-stone-200 bg-stone-50 p-3">
+        <h3 className="px-3 pb-2 text-sm font-semibold text-stone-600">{text.roles}</h3>
+        <ul className="space-y-1">
+          <li><button type="button" aria-current={ownerSelected ? "true" : undefined} className={`${listButtonClass} ${ownerSelected ? "bg-emerald-100 font-semibold text-emerald-900" : "hover:bg-white"}`} onClick={() => select("owner")}>{text.owner}</button></li>
+          {roles.map((role) => <li key={role.id}>
+            <button type="button" aria-current={selection === role.id ? "true" : undefined} className={`${listButtonClass} ${selection === role.id ? "bg-emerald-100 font-semibold text-emerald-900" : "hover:bg-white"}`} onClick={() => select(role.id)}>
+              <span className="block break-words">{role[locale] || role[locale === "en" ? "fr" : "en"] || "—"}</span>
+              {languages.some((language) => !role[language]?.trim()) && <span className="mt-1 block text-xs text-amber-800">{text.trailMissingTranslation}</span>}
+            </button>
+          </li>)}
+        </ul>
+        {!roles.length && <p className="px-3 py-2 text-sm text-stone-600">{text.rolesEmpty}</p>}
+        <button type="button" className={`${buttonClass} mt-3 w-full`} onClick={() => select("new")}>{text.roleAdd}</button>
+      </nav>
+      <div className="min-w-0 rounded-xl border border-stone-200 p-4 sm:p-5">
+        {selection === "new" ? <RoleForm key="new" tenantId={tenantId} languages={languages} onCancel={() => select("owner")} onCreated={() => {
+          setSelection((current) => current === "new" ? "owner" : current);
+          setNotice(text.roleSaved);
+        }} /> : selectedRole ? <div key={selectedRole.id}>
+          <RoleForm tenantId={tenantId} languages={languages} role={selectedRole} ownRole={selectedRole.id === ownRoleId} onCancel={() => select("owner")} onCreated={() => {}} />
+          <DeleteRole tenantId={tenantId} role={selectedRole} onDeleted={() => {
+            setSelection((current) => current === selectedRole.id ? "owner" : current);
+            setNotice(text.roleDeleted);
+          }} />
+        </div> : <OwnerRole />}
+      </div>
+    </div>
   </div>;
 }

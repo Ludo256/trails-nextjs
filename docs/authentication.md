@@ -157,7 +157,8 @@ The creator selects at least one of English and French during onboarding.
 
 The owner is a protected system role with the same permissions and translated
 names in every organization; membership and role assignment are still scoped
-to the organization. The Roles page shows the owner read-only, including all
+to the organization. The Roles page lists roles beside the selected role's
+editor, with an add button below the list. The owner is read-only, including all
 supported names and permissions. Owner permission columns are kept true for
 consistency, while `organization_can` remains the authorization authority and
 rejects unknown permission names.
@@ -190,14 +191,13 @@ Review and back up the database before either upgrade.
 The permission-subset rule requires the current baseline and database
 reinitialization; those older upgrade scripts do not install it.
 
-A member manager opens the invitation modal using Add member, enters one or more
-email addresses separated by commas, semicolons or new lines and, if also
-permitted to assign roles, an optional custom role applied to all recipients.
-Addresses are validated together and duplicates within the batch are ignored
-case-insensitively. Addresses already belonging to the organization are rejected;
-if any address is already a member, no invitation in the batch is created. The
-batch is created atomically, and the manager privately
-shares each generated link with its matching recipient; no email is sent. Links expire after seven days and
+A member manager opens the invitation modal using Add member, enters one email
+address and, if also permitted to assign roles, an optional custom role.
+Addresses already belonging to the organization are rejected. The underlying
+invitation service also supports atomic batches, validating all addresses and
+ignoring duplicates case-insensitively; a batch containing an existing member
+is rejected. The manager privately shares the generated link with its recipient;
+no email is sent. Links expire after seven days and
 are single-use. The recipient must sign in or register with the matching email
 and explicitly accept or decline; the invitation page identifies the organization
 and distinguishes expired, revoked or declined, and already accepted links.

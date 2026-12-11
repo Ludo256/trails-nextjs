@@ -71,13 +71,14 @@ describe("invitation modal", () => {
     mocks.updateOrganization.mockResolvedValue({ status: "success", invitationLinks: [{ email: "member@example.test", url }] });
     render(<InviteMemberForm tenantId="tenant" roles={[]} canAssignRoles={false} permissions={permissions} />);
     fireEvent.click(screen.getByRole("button", { name: translations.en.addMember }));
-    fireEvent.change(screen.getByLabelText(translations.en.invitationEmails, { exact: false }), { target: { value: "member@example.test" } });
+    fireEvent.change(screen.getByLabelText(translations.en.email), { target: { value: "member@example.test" } });
     fireEvent.submit(screen.getByRole("button", { name: translations.en.inviteMember }).closest("form")!);
     const link = await screen.findByLabelText("member@example.test");
     expect(link).toHaveValue(url);
     const data = mocks.updateOrganization.mock.calls[0][1] as FormData;
     expect([data.get("kind"), data.get("tenantId"), data.get("email"), data.get("roleId")])
       .toEqual(["invite", "tenant", "member@example.test", ""]);
+    expect(screen.getByLabelText(translations.en.email)).toHaveValue("");
     fireEvent.click(screen.getByRole("button", { name: translations.en.close }));
     fireEvent.click(screen.getByRole("button", { name: translations.en.addMember }));
     expect(screen.getByLabelText("member@example.test")).toHaveValue(url);
@@ -88,7 +89,7 @@ describe("invitation modal", () => {
     mocks.updateOrganization.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     render(<InviteMemberForm tenantId="tenant" roles={[]} canAssignRoles={false} permissions={permissions} />);
     fireEvent.click(screen.getByRole("button", { name: translations.en.addMember }));
-    fireEvent.change(screen.getByLabelText(translations.en.invitationEmails, { exact: false }), { target: { value: "member@example.test" } });
+    fireEvent.change(screen.getByLabelText(translations.en.email), { target: { value: "member@example.test" } });
     fireEvent.submit(screen.getByRole("button", { name: translations.en.inviteMember }).closest("form")!);
     await screen.findByRole("button", { name: translations.en.saving });
     expect(screen.getByRole("button", { name: translations.en.close })).toBeDisabled();
@@ -104,7 +105,7 @@ describe("invitation modal", () => {
     mocks.updateOrganization.mockResolvedValue({ status: "alreadyMember" });
     render(<InviteMemberForm tenantId="tenant" roles={[]} canAssignRoles={false} permissions={permissions} />);
     fireEvent.click(screen.getByRole("button", { name: translations.en.addMember }));
-    fireEvent.change(screen.getByLabelText(translations.en.invitationEmails, { exact: false }), { target: { value: "member@example.test" } });
+    fireEvent.change(screen.getByLabelText(translations.en.email), { target: { value: "member@example.test" } });
     fireEvent.submit(screen.getByRole("button", { name: translations.en.inviteMember }).closest("form")!);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(translations.en.invitationAlreadyMember);
@@ -116,7 +117,7 @@ describe("invitation modal", () => {
     mocks.updateOrganization.mockResolvedValue({ status: "success", invitationLinks: [{ email: "member@example.test", url: "https://example.test/invite#invite=token" }] });
     render(<InviteMemberForm tenantId="tenant" roles={[]} canAssignRoles={false} permissions={permissions} />);
     fireEvent.click(screen.getByRole("button", { name: translations.en.addMember }));
-    fireEvent.change(screen.getByLabelText(translations.en.invitationEmails, { exact: false }), { target: { value: "member@example.test" } });
+    fireEvent.change(screen.getByLabelText(translations.en.email), { target: { value: "member@example.test" } });
     fireEvent.submit(screen.getByRole("button", { name: translations.en.inviteMember }).closest("form")!);
     fireEvent.click(await screen.findByRole("button", { name: `${translations.en.copyInvitation}: member@example.test` }));
     await screen.findByText(translations.en.invitationCopied);
@@ -124,36 +125,33 @@ describe("invitation modal", () => {
     expect(screen.getByText(translations.en.invitationNotSent)).toBeInTheDocument();
   });
 
-  test("shows each generated link with its recipient and copies the selected link", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    mocks.updateOrganization.mockResolvedValue({ status: "success", invitationLinks: [
-      { email: "one@example.test", url: "https://example.test/invite#one" },
-      { email: "two@example.test", url: "https://example.test/invite#two" },
-    ] });
-    render(<InviteMemberForm tenantId="tenant" roles={[]} canAssignRoles={false} permissions={permissions} />);
-    fireEvent.click(screen.getByRole("button", { name: translations.en.addMember }));
-    const input = screen.getByLabelText(translations.en.invitationEmails, { exact: false });
-    fireEvent.change(input, { target: { value: "one@example.test,\ntwo@example.test" } });
-    fireEvent.submit(screen.getByRole("button", { name: translations.en.inviteMember }).closest("form")!);
-    expect(await screen.findByLabelText("one@example.test")).toHaveValue("https://example.test/invite#one");
-    expect(screen.getByLabelText("two@example.test")).toHaveValue("https://example.test/invite#two");
-    expect(input).toHaveValue("");
-    fireEvent.click(screen.getByRole("button", { name: `${translations.en.copyInvitation}: two@example.test` }));
-    await screen.findByText(translations.en.invitationCopied);
-    expect(writeText).toHaveBeenCalledWith("https://example.test/invite#two");
-    expect(mocks.updateOrganization.mock.calls[0][1].get("email")).toBe("one@example.test,\ntwo@example.test");
+  test.each(locales)("only accepts a single email address in %s", (locale) => {
+    const text = translations[locale];
+    render(<LocaleProvider locale={locale}><InviteMemberForm tenantId="tenant" roles={[]} canAssignRoles={false} permissions={permissions} /></LocaleProvider>);
+    fireEvent.click(screen.getByRole("button", { name: text.addMember }));
+    const input = screen.getByLabelText(text.email);
+    expect(input).toHaveAttribute("type", "email");
+    expect(input).not.toHaveAttribute("multiple");
+    expect(input).toBeRequired();
+    for (const value of ["one@example.test,two@example.test", "one@example.test;two@example.test"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(input).toBeInvalid();
+      fireEvent.click(screen.getByRole("button", { name: text.inviteMember }));
+      expect(mocks.updateOrganization).not.toHaveBeenCalled();
+    }
+    fireEvent.change(input, { target: { value: "one@example.test" } });
+    expect(input).toBeValid();
   });
 
-  test("preserves the entered addresses and displays email validation errors", async () => {
+  test("preserves the entered address and displays email validation errors", async () => {
     mocks.updateOrganization.mockResolvedValue({ status: "invalid", emailError: true });
     render(<InviteMemberForm tenantId="tenant" roles={[]} canAssignRoles={false} permissions={permissions} />);
     fireEvent.click(screen.getByRole("button", { name: translations.en.addMember }));
-    const input = screen.getByLabelText(translations.en.invitationEmails, { exact: false });
-    fireEvent.change(input, { target: { value: "one@example.test, invalid" } });
+    const input = screen.getByLabelText(translations.en.email);
+    fireEvent.change(input, { target: { value: "one@example.test" } });
     fireEvent.submit(screen.getByRole("button", { name: translations.en.inviteMember }).closest("form")!);
-    expect(await screen.findByRole("alert")).toHaveTextContent(translations.en.invitationEmailsInvalid);
-    expect(input).toHaveValue("one@example.test, invalid");
+    expect(await screen.findByRole("alert")).toHaveTextContent(translations.en.invitationEmailInvalid);
+    expect(input).toHaveValue("one@example.test");
   });
 
   test.each(locales)("shows pending and expired invitations and confirms revocation in %s", async (locale) => {

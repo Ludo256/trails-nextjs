@@ -37,10 +37,10 @@ export function InviteMemberForm({ tenantId, roles, canAssignRoles, permissions 
   const locale = useLocale();
   const text = translations[locale];
   const [open, setOpen] = useState(false);
-  const [emails, setEmails] = useState("");
+  const [email, setEmail] = useState("");
   const [state, action, pending] = useActionState(async (previous: OrganizationActionState, data: FormData) => {
     const result = await updateOrganization(previous, data);
-    if (result.status === "success") setEmails("");
+    if (result.status === "success") setEmail("");
     return result;
   }, initialState);
   return (
@@ -51,10 +51,9 @@ export function InviteMemberForm({ tenantId, roles, canAssignRoles, permissions 
           <input type="hidden" name="kind" value="invite" />
           <input type="hidden" name="tenantId" value={tenantId} />
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex w-full flex-col gap-1 text-sm font-medium">{text.invitationEmails}
-              <span className="font-normal text-stone-600">{text.invitationEmailsHint}</span>
-              <textarea className={inputClass} name="email" rows={3} value={emails}
-                onChange={(event) => setEmails(event.target.value)} required />
+            <label className="flex w-full flex-col gap-1 text-sm font-medium">{text.email}
+              <input className={inputClass} type="email" name="email" value={email}
+                onChange={(event) => setEmail(event.target.value)} required />
             </label>
             {canAssignRoles ? <label className="flex flex-col gap-1 text-sm font-medium">{text.role}
               <Select name="roleId" defaultValue="" options={[
@@ -64,11 +63,11 @@ export function InviteMemberForm({ tenantId, roles, canAssignRoles, permissions 
             </label> : <input type="hidden" name="roleId" value="" />}
             <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.inviteMember}</button>
           </div>
-          {state.emailError ? <p role="alert" className="mt-2 text-sm text-red-800">{text.invitationEmailsInvalid}</p> : <Feedback state={state} />}
+          {state.emailError ? <p role="alert" className="mt-2 text-sm text-red-800">{text.invitationEmailInvalid}</p> : <Feedback state={state} />}
           {state.invitationLinks && (
             <div className="mt-3">
               <p role="status" className="mb-2 text-sm text-emerald-800">{text.invitationNotSent}</p>
-              <p className="text-sm">{text.invitationBatchCreated}</p>
+              <p className="text-sm">{text.invitationCreated}</p>
               <ul className="mt-3 space-y-3">
                 {state.invitationLinks.map((link) => <li key={link.url}><CreatedInvitationLink email={link.email} url={link.url} /></li>)}
               </ul>

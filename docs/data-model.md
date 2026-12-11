@@ -137,8 +137,9 @@ not member or role management. These roles are not assigned automatically.
 Owner assignments remain tenant-local, but their system-defined
 name and permissions are the same in every organization. Owner names are
 provided for every supported application language, not stored as editable
-tenant translations. The Roles page displays the owner and its permissions
-read-only. A database trigger keeps owner permission columns enabled; actual
+tenant translations. The Roles page lists the owner and custom roles alongside
+an editor for the selected role; the owner and its permissions are read-only.
+New roles can be added from the list. A database trigger keeps owner permission columns enabled; actual
 authorization also explicitly grants owners all recognized permissions.
 Role creation, role edits, assignments and role-bearing invitations are checked
 against the actor's current permissions in both the application and database
