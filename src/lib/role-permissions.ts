@@ -1,4 +1,4 @@
-export const permissionGroups = ["trails", "reports", "trail_statuses", "trail_conditions", "displays"] as const;
+export const permissionGroups = ["trails", "trail_condition_updates", "trail_statuses", "trail_condition_tags", "displays"] as const;
 export const permissionActions = ["create", "update", "delete"] as const;
 export type PermissionGroup = (typeof permissionGroups)[number];
 export type PermissionAction = (typeof permissionActions)[number];

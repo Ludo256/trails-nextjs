@@ -587,16 +587,16 @@ CREATE TABLE trail_statuses (
 --> statement-breakpoint
 CREATE INDEX trail_statuses_name_id_idx ON trail_statuses(tenant_id, name_id);
 --> statement-breakpoint
-CREATE TABLE trail_conditions (
+CREATE TABLE trail_condition_tags (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   name_id uuid NOT NULL UNIQUE,
-  CONSTRAINT trail_conditions_tenant_id_id_key UNIQUE (tenant_id, id),
-  CONSTRAINT trail_conditions_name_fkey FOREIGN KEY (tenant_id, name_id)
+  CONSTRAINT trail_condition_tags_tenant_id_id_key UNIQUE (tenant_id, id),
+  CONSTRAINT trail_condition_tags_name_fkey FOREIGN KEY (tenant_id, name_id)
     REFERENCES multilingual_texts(tenant_id, id) ON DELETE RESTRICT
 );
 --> statement-breakpoint
-CREATE INDEX trail_conditions_name_id_idx ON trail_conditions(tenant_id, name_id);
+CREATE INDEX trail_condition_tags_name_id_idx ON trail_condition_tags(tenant_id, name_id);
 --> statement-breakpoint
 CREATE POLICY multilingual_texts_delete ON multilingual_texts FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
@@ -605,7 +605,7 @@ CREATE POLICY multilingual_texts_delete ON multilingual_texts FOR DELETE USING (
 --> statement-breakpoint
 ALTER TABLE trail_statuses ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
-ALTER TABLE trail_conditions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE trail_condition_tags ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY trail_statuses_select ON trail_statuses FOR SELECT USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
@@ -630,17 +630,17 @@ CREATE POLICY trail_statuses_delete ON trail_statuses FOR DELETE USING (
   AND organization_actor_role(tenant_id) IN ('owner', 'admin')
 );
 --> statement-breakpoint
-CREATE POLICY trail_conditions_select ON trail_conditions FOR SELECT USING (
+CREATE POLICY trail_condition_tags_select ON trail_condition_tags FOR SELECT USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND organization_member(tenant_id)
 );
 --> statement-breakpoint
-CREATE POLICY trail_conditions_insert ON trail_conditions FOR INSERT WITH CHECK (
+CREATE POLICY trail_condition_tags_insert ON trail_condition_tags FOR INSERT WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND organization_actor_role(tenant_id) IN ('owner', 'admin')
 );
 --> statement-breakpoint
-CREATE POLICY trail_conditions_update ON trail_conditions FOR UPDATE USING (
+CREATE POLICY trail_condition_tags_update ON trail_condition_tags FOR UPDATE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND organization_actor_role(tenant_id) IN ('owner', 'admin')
 ) WITH CHECK (
@@ -648,7 +648,7 @@ CREATE POLICY trail_conditions_update ON trail_conditions FOR UPDATE USING (
   AND organization_actor_role(tenant_id) IN ('owner', 'admin')
 );
 --> statement-breakpoint
-CREATE POLICY trail_conditions_delete ON trail_conditions FOR DELETE USING (
+CREATE POLICY trail_condition_tags_delete ON trail_condition_tags FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND organization_actor_role(tenant_id) IN ('owner', 'admin')
 );
@@ -656,7 +656,7 @@ CREATE POLICY trail_conditions_delete ON trail_conditions FOR DELETE USING (
 CREATE TRIGGER trail_statuses_audit_changes AFTER INSERT OR UPDATE OR DELETE ON trail_statuses
 FOR EACH ROW EXECUTE FUNCTION audit_trail_change();
 --> statement-breakpoint
-CREATE TRIGGER trail_conditions_audit_changes AFTER INSERT OR UPDATE OR DELETE ON trail_conditions
+CREATE TRIGGER trail_condition_tags_audit_changes AFTER INSERT OR UPDATE OR DELETE ON trail_condition_tags
 FOR EACH ROW EXECUTE FUNCTION audit_trail_change();
 
 --> statement-breakpoint
@@ -685,15 +685,15 @@ ALTER TABLE roles
   ADD COLUMN trails_create boolean NOT NULL DEFAULT false,
   ADD COLUMN trails_update boolean NOT NULL DEFAULT false,
   ADD COLUMN trails_delete boolean NOT NULL DEFAULT false,
-  ADD COLUMN reports_create boolean NOT NULL DEFAULT false,
-  ADD COLUMN reports_update boolean NOT NULL DEFAULT false,
-  ADD COLUMN reports_delete boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_condition_updates_create boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_condition_updates_update boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_condition_updates_delete boolean NOT NULL DEFAULT false,
   ADD COLUMN trail_statuses_create boolean NOT NULL DEFAULT false,
   ADD COLUMN trail_statuses_update boolean NOT NULL DEFAULT false,
   ADD COLUMN trail_statuses_delete boolean NOT NULL DEFAULT false,
-  ADD COLUMN trail_conditions_create boolean NOT NULL DEFAULT false,
-  ADD COLUMN trail_conditions_update boolean NOT NULL DEFAULT false,
-  ADD COLUMN trail_conditions_delete boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_condition_tags_create boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_condition_tags_update boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_condition_tags_delete boolean NOT NULL DEFAULT false,
   ADD CONSTRAINT roles_owner_or_custom_check CHECK (
     (name IS NOT DISTINCT FROM 'owner' AND name_id IS NULL) OR (name IS NULL AND name_id IS NOT NULL)
   ),
@@ -753,17 +753,17 @@ BEGIN ATOMIC
   SELECT coalesce((
     SELECT CASE WHEN r.name = 'owner' THEN p_permission IN (
       'trails_create', 'trails_update', 'trails_delete',
-      'reports_create', 'reports_update', 'reports_delete',
+      'trail_condition_updates_create', 'trail_condition_updates_update', 'trail_condition_updates_delete',
       'trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
-      'trail_conditions_create', 'trail_conditions_update', 'trail_conditions_delete'
+      'trail_condition_tags_create', 'trail_condition_tags_update', 'trail_condition_tags_delete'
     ) ELSE
       CASE p_permission
         WHEN 'trails_create' THEN r.trails_create WHEN 'trails_update' THEN r.trails_update
-        WHEN 'trails_delete' THEN r.trails_delete WHEN 'reports_create' THEN r.reports_create
-        WHEN 'reports_update' THEN r.reports_update WHEN 'reports_delete' THEN r.reports_delete
+        WHEN 'trails_delete' THEN r.trails_delete WHEN 'trail_condition_updates_create' THEN r.trail_condition_updates_create
+        WHEN 'trail_condition_updates_update' THEN r.trail_condition_updates_update WHEN 'trail_condition_updates_delete' THEN r.trail_condition_updates_delete
         WHEN 'trail_statuses_create' THEN r.trail_statuses_create WHEN 'trail_statuses_update' THEN r.trail_statuses_update
-        WHEN 'trail_statuses_delete' THEN r.trail_statuses_delete WHEN 'trail_conditions_create' THEN r.trail_conditions_create
-        WHEN 'trail_conditions_update' THEN r.trail_conditions_update WHEN 'trail_conditions_delete' THEN r.trail_conditions_delete
+        WHEN 'trail_statuses_delete' THEN r.trail_statuses_delete WHEN 'trail_condition_tags_create' THEN r.trail_condition_tags_create
+        WHEN 'trail_condition_tags_update' THEN r.trail_condition_tags_update WHEN 'trail_condition_tags_delete' THEN r.trail_condition_tags_delete
         ELSE false END END
     FROM organization_memberships m JOIN user_roles ur USING (tenant_id, user_id)
     JOIN roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
@@ -886,25 +886,25 @@ DROP POLICY trail_statuses_delete ON trail_statuses;
 --> statement-breakpoint
 CREATE POLICY trail_statuses_delete ON trail_statuses FOR DELETE USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'trail_statuses_delete'));
 --> statement-breakpoint
-DROP POLICY trail_conditions_insert ON trail_conditions;
+DROP POLICY trail_condition_tags_insert ON trail_condition_tags;
 --> statement-breakpoint
-CREATE POLICY trail_conditions_insert ON trail_conditions FOR INSERT WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'trail_conditions_create'));
+CREATE POLICY trail_condition_tags_insert ON trail_condition_tags FOR INSERT WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'trail_condition_tags_create'));
 --> statement-breakpoint
-DROP POLICY trail_conditions_update ON trail_conditions;
+DROP POLICY trail_condition_tags_update ON trail_condition_tags;
 --> statement-breakpoint
-CREATE POLICY trail_conditions_update ON trail_conditions FOR UPDATE USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'trail_conditions_update'))
-WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'trail_conditions_update'));
+CREATE POLICY trail_condition_tags_update ON trail_condition_tags FOR UPDATE USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'trail_condition_tags_update'))
+WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'trail_condition_tags_update'));
 --> statement-breakpoint
-DROP POLICY trail_conditions_delete ON trail_conditions;
+DROP POLICY trail_condition_tags_delete ON trail_condition_tags;
 --> statement-breakpoint
-CREATE POLICY trail_conditions_delete ON trail_conditions FOR DELETE USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'trail_conditions_delete'));
+CREATE POLICY trail_condition_tags_delete ON trail_condition_tags FOR DELETE USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'trail_condition_tags_delete'));
 --> statement-breakpoint
 DROP POLICY multilingual_texts_insert ON multilingual_texts;
 --> statement-breakpoint
 CREATE POLICY multilingual_texts_insert ON multilingual_texts FOR INSERT WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND (organization_actor_role(tenant_id) = 'owner' OR organization_can(tenant_id, 'trails_create')
-    OR organization_can(tenant_id, 'trail_statuses_create') OR organization_can(tenant_id, 'trail_conditions_create')));
+    OR organization_can(tenant_id, 'trail_statuses_create') OR organization_can(tenant_id, 'trail_condition_tags_create')));
 --> statement-breakpoint
 DROP POLICY multilingual_texts_update ON multilingual_texts;
 --> statement-breakpoint
@@ -913,7 +913,7 @@ CREATE POLICY multilingual_texts_update ON multilingual_texts FOR UPDATE USING (
     organization_actor_role(tenant_id) = 'owner'
     OR (organization_can(tenant_id, 'trails_update') AND EXISTS (SELECT 1 FROM trails t WHERE t.tenant_id = multilingual_texts.tenant_id AND t.name_id = multilingual_texts.id))
     OR (organization_can(tenant_id, 'trail_statuses_update') AND EXISTS (SELECT 1 FROM trail_statuses s WHERE s.tenant_id = multilingual_texts.tenant_id AND s.name_id = multilingual_texts.id))
-    OR (organization_can(tenant_id, 'trail_conditions_update') AND EXISTS (SELECT 1 FROM trail_conditions c WHERE c.tenant_id = multilingual_texts.tenant_id AND c.name_id = multilingual_texts.id))
+    OR (organization_can(tenant_id, 'trail_condition_tags_update') AND EXISTS (SELECT 1 FROM trail_condition_tags c WHERE c.tenant_id = multilingual_texts.tenant_id AND c.name_id = multilingual_texts.id))
   )
 ) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(tenant_id));
 --> statement-breakpoint
@@ -921,7 +921,7 @@ DROP POLICY IF EXISTS multilingual_texts_delete ON multilingual_texts;
 --> statement-breakpoint
 CREATE POLICY multilingual_texts_delete ON multilingual_texts FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND (
-    organization_actor_role(tenant_id) = 'owner' OR organization_can(tenant_id, 'trail_statuses_delete') OR organization_can(tenant_id, 'trail_conditions_delete')));
+    organization_actor_role(tenant_id) = 'owner' OR organization_can(tenant_id, 'trail_statuses_delete') OR organization_can(tenant_id, 'trail_condition_tags_delete')));
 
 --> statement-breakpoint
 
@@ -932,7 +932,7 @@ CREATE TABLE scheduled_actions (
   tenant_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   trail_id uuid NOT NULL,
   status_id uuid,
-  reset_conditions boolean NOT NULL DEFAULT false,
+  reset_condition_tags boolean NOT NULL DEFAULT false,
   author_id text REFERENCES "user"(id) ON DELETE SET NULL,
   description text,
   effective_at timestamp with time zone NOT NULL,
@@ -954,21 +954,21 @@ CREATE INDEX scheduled_actions_status_id_idx ON scheduled_actions(tenant_id, sta
 --> statement-breakpoint
 CREATE INDEX scheduled_actions_author_id_idx ON scheduled_actions(tenant_id, author_id);
 --> statement-breakpoint
-CREATE TABLE scheduled_action_conditions (
+CREATE TABLE scheduled_action_tags (
   tenant_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   action_id uuid NOT NULL,
-  condition_id uuid NOT NULL,
+  condition_tag_id uuid NOT NULL,
   operation text NOT NULL CHECK (operation IN ('add', 'remove')),
-  PRIMARY KEY (tenant_id, action_id, condition_id),
-  CONSTRAINT scheduled_action_conditions_action_fkey FOREIGN KEY (tenant_id, action_id)
+  PRIMARY KEY (tenant_id, action_id, condition_tag_id),
+  CONSTRAINT scheduled_action_tags_action_fkey FOREIGN KEY (tenant_id, action_id)
     REFERENCES scheduled_actions(tenant_id, id) ON DELETE CASCADE,
-  CONSTRAINT scheduled_action_conditions_condition_fkey FOREIGN KEY (tenant_id, condition_id)
-    REFERENCES trail_conditions(tenant_id, id) ON DELETE RESTRICT
+  CONSTRAINT scheduled_action_tags_tag_fkey FOREIGN KEY (tenant_id, condition_tag_id)
+    REFERENCES trail_condition_tags(tenant_id, id) ON DELETE RESTRICT
 );
 --> statement-breakpoint
-CREATE INDEX scheduled_action_conditions_condition_id_idx ON scheduled_action_conditions(tenant_id, condition_id);
+CREATE INDEX scheduled_action_tags_tag_id_idx ON scheduled_action_tags(tenant_id, condition_tag_id);
 --> statement-breakpoint
-CREATE TABLE reports (
+CREATE TABLE trail_condition_updates (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   trail_id uuid NOT NULL,
@@ -979,41 +979,41 @@ CREATE TABLE reports (
   description text,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  CONSTRAINT reports_tenant_id_id_key UNIQUE (tenant_id, id),
-  CONSTRAINT reports_trail_fkey FOREIGN KEY (tenant_id, trail_id)
+  CONSTRAINT trail_condition_updates_tenant_id_id_key UNIQUE (tenant_id, id),
+  CONSTRAINT trail_condition_updates_trail_fkey FOREIGN KEY (tenant_id, trail_id)
     REFERENCES trails(tenant_id, id) ON DELETE CASCADE,
-  CONSTRAINT reports_action_fkey FOREIGN KEY (tenant_id, action_id, trail_id)
+  CONSTRAINT trail_condition_updates_action_fkey FOREIGN KEY (tenant_id, action_id, trail_id)
     REFERENCES scheduled_actions(tenant_id, id, trail_id) ON DELETE CASCADE,
-  CONSTRAINT reports_status_fkey FOREIGN KEY (tenant_id, status_id)
+  CONSTRAINT trail_condition_updates_status_fkey FOREIGN KEY (tenant_id, status_id)
     REFERENCES trail_statuses(tenant_id, id) ON DELETE RESTRICT
 );
 --> statement-breakpoint
-CREATE INDEX reports_trail_effective_at_idx ON reports(tenant_id, trail_id, effective_at);
+CREATE INDEX trail_condition_updates_trail_effective_at_idx ON trail_condition_updates(tenant_id, trail_id, effective_at);
 --> statement-breakpoint
-CREATE INDEX reports_status_id_idx ON reports(tenant_id, status_id);
+CREATE INDEX trail_condition_updates_status_id_idx ON trail_condition_updates(tenant_id, status_id);
 --> statement-breakpoint
-CREATE INDEX reports_author_id_idx ON reports(tenant_id, author_id);
+CREATE INDEX trail_condition_updates_author_id_idx ON trail_condition_updates(tenant_id, author_id);
 --> statement-breakpoint
-CREATE TABLE report_conditions (
+CREATE TABLE trail_condition_update_tags (
   tenant_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-  report_id uuid NOT NULL,
-  condition_id uuid NOT NULL,
-  PRIMARY KEY (tenant_id, report_id, condition_id),
-  CONSTRAINT report_conditions_report_fkey FOREIGN KEY (tenant_id, report_id)
-    REFERENCES reports(tenant_id, id) ON DELETE CASCADE,
-  CONSTRAINT report_conditions_condition_fkey FOREIGN KEY (tenant_id, condition_id)
-    REFERENCES trail_conditions(tenant_id, id) ON DELETE RESTRICT
+  condition_update_id uuid NOT NULL,
+  condition_tag_id uuid NOT NULL,
+  PRIMARY KEY (tenant_id, condition_update_id, condition_tag_id),
+  CONSTRAINT trail_condition_update_tags_update_fkey FOREIGN KEY (tenant_id, condition_update_id)
+    REFERENCES trail_condition_updates(tenant_id, id) ON DELETE CASCADE,
+  CONSTRAINT trail_condition_update_tags_tag_fkey FOREIGN KEY (tenant_id, condition_tag_id)
+    REFERENCES trail_condition_tags(tenant_id, id) ON DELETE RESTRICT
 );
 --> statement-breakpoint
-CREATE INDEX report_conditions_condition_id_idx ON report_conditions(tenant_id, condition_id);
+CREATE INDEX trail_condition_update_tags_tag_id_idx ON trail_condition_update_tags(tenant_id, condition_tag_id);
 --> statement-breakpoint
 ALTER TABLE scheduled_actions ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
-ALTER TABLE scheduled_action_conditions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scheduled_action_tags ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
-ALTER TABLE reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE trail_condition_updates ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
-ALTER TABLE report_conditions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE trail_condition_update_tags ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY scheduled_actions_select ON scheduled_actions FOR SELECT USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(tenant_id)
@@ -1021,7 +1021,7 @@ CREATE POLICY scheduled_actions_select ON scheduled_actions FOR SELECT USING (
 --> statement-breakpoint
 CREATE POLICY scheduled_actions_insert ON scheduled_actions FOR INSERT WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'reports_create')
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_create')
   AND author_id = nullif(current_setting('app.user_id', true), '')
   AND applied_at IS NOT NULL AND effective_at <= applied_at AND applied_at <= clock_timestamp()
   AND status_id IS NOT NULL
@@ -1029,110 +1029,110 @@ CREATE POLICY scheduled_actions_insert ON scheduled_actions FOR INSERT WITH CHEC
 --> statement-breakpoint
 CREATE POLICY scheduled_actions_update ON scheduled_actions FOR UPDATE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'reports_update')
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_update')
   AND applied_at IS NULL AND effective_at > now()
 ) WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'reports_update')
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_update')
   AND applied_at IS NULL AND effective_at > now()
 );
 --> statement-breakpoint
 CREATE POLICY scheduled_actions_delete ON scheduled_actions FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'reports_delete')
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_delete')
   AND applied_at IS NULL AND effective_at > now()
 );
 --> statement-breakpoint
-CREATE POLICY scheduled_action_conditions_select ON scheduled_action_conditions FOR SELECT USING (
+CREATE POLICY scheduled_action_tags_select ON scheduled_action_tags FOR SELECT USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(tenant_id)
 );
 --> statement-breakpoint
-CREATE POLICY scheduled_action_conditions_insert ON scheduled_action_conditions FOR INSERT WITH CHECK (
+CREATE POLICY scheduled_action_tags_insert ON scheduled_action_tags FOR INSERT WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND organization_member(tenant_id)
   AND (
-    (organization_can(tenant_id, 'reports_create') AND
-      EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = scheduled_action_conditions.tenant_id
-        AND a.id = scheduled_action_conditions.action_id
+    (organization_can(tenant_id, 'trail_condition_updates_create') AND
+      EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = scheduled_action_tags.tenant_id
+        AND a.id = scheduled_action_tags.action_id
         AND a.author_id = nullif(current_setting('app.user_id', true), '')
         AND a.created_at = transaction_timestamp()))
-    OR (organization_can(tenant_id, 'reports_update') AND
-      EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = scheduled_action_conditions.tenant_id
-        AND a.id = scheduled_action_conditions.action_id AND a.applied_at IS NULL AND a.effective_at > now()))
+    OR (organization_can(tenant_id, 'trail_condition_updates_update') AND
+      EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = scheduled_action_tags.tenant_id
+        AND a.id = scheduled_action_tags.action_id AND a.applied_at IS NULL AND a.effective_at > now()))
   )
 );
 --> statement-breakpoint
-CREATE POLICY scheduled_action_conditions_delete ON scheduled_action_conditions FOR DELETE USING (
+CREATE POLICY scheduled_action_tags_delete ON scheduled_action_tags FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'reports_update')
-  AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = scheduled_action_conditions.tenant_id
-    AND a.id = scheduled_action_conditions.action_id AND a.applied_at IS NULL AND a.effective_at > now())
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_update')
+  AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = scheduled_action_tags.tenant_id
+    AND a.id = scheduled_action_tags.action_id AND a.applied_at IS NULL AND a.effective_at > now())
 );
 --> statement-breakpoint
-CREATE POLICY reports_select ON reports FOR SELECT USING (
+CREATE POLICY trail_condition_updates_select ON trail_condition_updates FOR SELECT USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(tenant_id)
 );
 --> statement-breakpoint
-CREATE POLICY reports_insert ON reports FOR INSERT WITH CHECK (
+CREATE POLICY trail_condition_updates_insert ON trail_condition_updates FOR INSERT WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'reports_create')
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_create')
   AND author_id = nullif(current_setting('app.user_id', true), '')
   AND effective_at <= clock_timestamp()
-  AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = reports.tenant_id
-    AND a.id = reports.action_id AND a.applied_at IS NOT NULL AND a.effective_at = reports.effective_at)
+  AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = trail_condition_updates.tenant_id
+    AND a.id = trail_condition_updates.action_id AND a.applied_at IS NOT NULL AND a.effective_at = trail_condition_updates.effective_at)
 );
 --> statement-breakpoint
-CREATE POLICY reports_update ON reports FOR UPDATE USING (
+CREATE POLICY trail_condition_updates_update ON trail_condition_updates FOR UPDATE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'reports_update')
-  AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = reports.tenant_id
-    AND a.id = reports.action_id AND a.applied_at IS NULL AND a.effective_at > now())
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_update')
+  AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = trail_condition_updates.tenant_id
+    AND a.id = trail_condition_updates.action_id AND a.applied_at IS NULL AND a.effective_at > now())
 ) WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'reports_update')
-  AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = reports.tenant_id
-    AND a.id = reports.action_id AND a.applied_at IS NULL AND a.effective_at > now())
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_update')
+  AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = trail_condition_updates.tenant_id
+    AND a.id = trail_condition_updates.action_id AND a.applied_at IS NULL AND a.effective_at > now())
 );
 --> statement-breakpoint
-CREATE POLICY reports_delete ON reports FOR DELETE USING (
+CREATE POLICY trail_condition_updates_delete ON trail_condition_updates FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'reports_delete')
-  AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = reports.tenant_id
-    AND a.id = reports.action_id AND a.applied_at IS NULL AND a.effective_at > now())
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_delete')
+  AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = trail_condition_updates.tenant_id
+    AND a.id = trail_condition_updates.action_id AND a.applied_at IS NULL AND a.effective_at > now())
 );
 --> statement-breakpoint
-CREATE POLICY report_conditions_select ON report_conditions FOR SELECT USING (
+CREATE POLICY trail_condition_update_tags_select ON trail_condition_update_tags FOR SELECT USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(tenant_id)
 );
 --> statement-breakpoint
-CREATE POLICY report_conditions_insert ON report_conditions FOR INSERT WITH CHECK (
+CREATE POLICY trail_condition_update_tags_insert ON trail_condition_update_tags FOR INSERT WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND organization_member(tenant_id)
   AND (
-    (organization_can(tenant_id, 'reports_create') AND
+    (organization_can(tenant_id, 'trail_condition_updates_create') AND
       EXISTS (
-        SELECT 1 FROM reports r JOIN scheduled_actions a
+        SELECT 1 FROM trail_condition_updates r JOIN scheduled_actions a
           ON a.tenant_id = r.tenant_id AND a.id = r.action_id
-        WHERE r.tenant_id = report_conditions.tenant_id AND r.id = report_conditions.report_id
+        WHERE r.tenant_id = trail_condition_update_tags.tenant_id AND r.id = trail_condition_update_tags.condition_update_id
           AND r.author_id = nullif(current_setting('app.user_id', true), '')
           AND r.created_at = transaction_timestamp() AND a.created_at = transaction_timestamp()
       ))
-    OR (organization_can(tenant_id, 'reports_update') AND
+    OR (organization_can(tenant_id, 'trail_condition_updates_update') AND
       EXISTS (
-        SELECT 1 FROM reports r JOIN scheduled_actions a
+        SELECT 1 FROM trail_condition_updates r JOIN scheduled_actions a
           ON a.tenant_id = r.tenant_id AND a.id = r.action_id
-        WHERE r.tenant_id = report_conditions.tenant_id AND r.id = report_conditions.report_id
+        WHERE r.tenant_id = trail_condition_update_tags.tenant_id AND r.id = trail_condition_update_tags.condition_update_id
           AND a.applied_at IS NULL AND a.effective_at > now()
       ))
   )
 );
 --> statement-breakpoint
-CREATE POLICY report_conditions_delete ON report_conditions FOR DELETE USING (
+CREATE POLICY trail_condition_update_tags_delete ON trail_condition_update_tags FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'reports_update')
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_update')
   AND EXISTS (
-    SELECT 1 FROM reports r JOIN scheduled_actions a ON a.tenant_id = r.tenant_id AND a.id = r.action_id
-    WHERE r.tenant_id = report_conditions.tenant_id AND r.id = report_conditions.report_id
+    SELECT 1 FROM trail_condition_updates r JOIN scheduled_actions a ON a.tenant_id = r.tenant_id AND a.id = r.action_id
+    WHERE r.tenant_id = trail_condition_update_tags.tenant_id AND r.id = trail_condition_update_tags.condition_update_id
       AND a.applied_at IS NULL AND a.effective_at > now()
   )
 );
@@ -1140,10 +1140,10 @@ CREATE POLICY report_conditions_delete ON report_conditions FOR DELETE USING (
 CREATE TRIGGER scheduled_actions_audit_changes AFTER INSERT OR UPDATE OR DELETE ON scheduled_actions
 FOR EACH ROW EXECUTE FUNCTION audit_trail_change();
 --> statement-breakpoint
-CREATE TRIGGER reports_audit_changes AFTER INSERT OR UPDATE OR DELETE ON reports
+CREATE TRIGGER trail_condition_updates_audit_changes AFTER INSERT OR UPDATE OR DELETE ON trail_condition_updates
 FOR EACH ROW EXECUTE FUNCTION audit_trail_change();
 --> statement-breakpoint
-CREATE FUNCTION audit_report_condition_change() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION audit_condition_tag_change() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   old_data jsonb := '{}'::jsonb;
   new_data jsonb := '{}'::jsonb;
@@ -1162,9 +1162,9 @@ BEGIN
   IF diff <> '{}'::jsonb THEN
     subject_id := concat_ws(':',
       coalesce(new_data ->> 'tenant_id', old_data ->> 'tenant_id'),
-      coalesce(new_data ->> 'report_id', new_data ->> 'action_id',
-        old_data ->> 'report_id', old_data ->> 'action_id'),
-      coalesce(new_data ->> 'condition_id', old_data ->> 'condition_id'));
+      coalesce(new_data ->> 'condition_update_id', new_data ->> 'action_id',
+        old_data ->> 'condition_update_id', old_data ->> 'action_id'),
+      coalesce(new_data ->> 'condition_tag_id', old_data ->> 'condition_tag_id'));
     INSERT INTO data_audit_events(actor_id, entity_type, entity_id, operation, changes)
     VALUES (nullif(current_setting('app.user_id', true), ''), TG_TABLE_NAME, subject_id,
       CASE TG_OP WHEN 'INSERT' THEN 'create' WHEN 'UPDATE' THEN 'update' ELSE 'delete' END, diff);
@@ -1173,13 +1173,13 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
-CREATE TRIGGER report_conditions_audit_changes AFTER INSERT OR UPDATE OR DELETE ON report_conditions
-FOR EACH ROW EXECUTE FUNCTION audit_report_condition_change();
+CREATE TRIGGER trail_condition_update_tags_audit_changes AFTER INSERT OR UPDATE OR DELETE ON trail_condition_update_tags
+FOR EACH ROW EXECUTE FUNCTION audit_condition_tag_change();
 --> statement-breakpoint
-CREATE TRIGGER scheduled_action_conditions_audit_changes AFTER INSERT OR UPDATE OR DELETE ON scheduled_action_conditions
-FOR EACH ROW EXECUTE FUNCTION audit_report_condition_change();
+CREATE TRIGGER scheduled_action_tags_audit_changes AFTER INSERT OR UPDATE OR DELETE ON scheduled_action_tags
+FOR EACH ROW EXECUTE FUNCTION audit_condition_tag_change();
 --> statement-breakpoint
-CREATE FUNCTION get_public_trail_report(p_trail_id uuid)
+CREATE FUNCTION get_public_trail_condition_update(p_trail_id uuid)
 RETURNS TABLE (
   "trailId" uuid,
   "trailEn" text,
@@ -1187,7 +1187,7 @@ RETURNS TABLE (
   "effectiveAt" timestamp with time zone,
   "statusEn" text,
   "statusFr" text,
-  conditions jsonb
+  "conditionTags" jsonb
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
 BEGIN ATOMIC
@@ -1195,15 +1195,15 @@ BEGIN ATOMIC
     coalesce((
       SELECT jsonb_agg(jsonb_build_object('en', cn.en, 'fr', cn.fr)
         ORDER BY lower(coalesce(cn.en, cn.fr)), c.id)
-      FROM report_conditions rc
-      JOIN trail_conditions c ON c.tenant_id = rc.tenant_id AND c.id = rc.condition_id
+      FROM trail_condition_update_tags rc
+      JOIN trail_condition_tags c ON c.tenant_id = rc.tenant_id AND c.id = rc.condition_tag_id
       JOIN multilingual_texts cn ON cn.tenant_id = c.tenant_id AND cn.id = c.name_id
-      WHERE rc.tenant_id = r.tenant_id AND rc.report_id = r.id
+      WHERE rc.tenant_id = r.tenant_id AND rc.condition_update_id = r.id
     ), '[]'::jsonb)
   FROM trails t
   JOIN multilingual_texts tn ON tn.tenant_id = t.tenant_id AND tn.id = t.name_id
   LEFT JOIN LATERAL (
-    SELECT latest.* FROM reports latest
+    SELECT latest.* FROM trail_condition_updates latest
     JOIN scheduled_actions action ON action.tenant_id = latest.tenant_id AND action.id = latest.action_id
     WHERE latest.tenant_id = t.tenant_id AND latest.trail_id = t.id
       AND latest.effective_at <= now() AND action.applied_at IS NOT NULL
@@ -1215,7 +1215,7 @@ BEGIN ATOMIC
   WHERE t.id = p_trail_id AND t.is_public AND t.archived_at IS NULL;
 END;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION get_public_trail_report(uuid) TO PUBLIC;
+GRANT EXECUTE ON FUNCTION get_public_trail_condition_update(uuid) TO PUBLIC;
 
 --> statement-breakpoint
 
@@ -1234,11 +1234,11 @@ AS $$
 BEGIN
   IF NEW.name = 'owner' THEN
     NEW.trails_create := true; NEW.trails_update := true; NEW.trails_delete := true;
-    NEW.reports_create := true; NEW.reports_update := true; NEW.reports_delete := true;
+    NEW.trail_condition_updates_create := true; NEW.trail_condition_updates_update := true; NEW.trail_condition_updates_delete := true;
     IF to_jsonb(NEW) ?& ARRAY['trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
-      'trail_conditions_create', 'trail_conditions_update', 'trail_conditions_delete'] THEN
+      'trail_condition_tags_create', 'trail_condition_tags_update', 'trail_condition_tags_delete'] THEN
       NEW.trail_statuses_create := true; NEW.trail_statuses_update := true; NEW.trail_statuses_delete := true;
-      NEW.trail_conditions_create := true; NEW.trail_conditions_update := true; NEW.trail_conditions_delete := true;
+      NEW.trail_condition_tags_create := true; NEW.trail_condition_tags_update := true; NEW.trail_condition_tags_delete := true;
     ELSIF to_jsonb(NEW) ?& ARRAY['statuses_create', 'statuses_update', 'statuses_delete',
       'comments_create', 'comments_update', 'comments_delete'] THEN
       NEW.statuses_create := true; NEW.statuses_update := true; NEW.statuses_delete := true;
@@ -1263,18 +1263,18 @@ BEGIN ATOMIC
   SELECT coalesce((
     SELECT CASE WHEN r.name = 'owner' THEN p_permission IN (
       'trails_create', 'trails_update', 'trails_delete',
-      'reports_create', 'reports_update', 'reports_delete',
+      'trail_condition_updates_create', 'trail_condition_updates_update', 'trail_condition_updates_delete',
       'trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
-      'trail_conditions_create', 'trail_conditions_update', 'trail_conditions_delete',
+      'trail_condition_tags_create', 'trail_condition_tags_update', 'trail_condition_tags_delete',
       'displays_create', 'displays_update', 'displays_delete', 'roles_assign', 'roles_manage', 'members_manage'
     ) ELSE
       CASE p_permission
         WHEN 'trails_create' THEN r.trails_create WHEN 'trails_update' THEN r.trails_update
-        WHEN 'trails_delete' THEN r.trails_delete WHEN 'reports_create' THEN r.reports_create
-        WHEN 'reports_update' THEN r.reports_update WHEN 'reports_delete' THEN r.reports_delete
+        WHEN 'trails_delete' THEN r.trails_delete WHEN 'trail_condition_updates_create' THEN r.trail_condition_updates_create
+        WHEN 'trail_condition_updates_update' THEN r.trail_condition_updates_update WHEN 'trail_condition_updates_delete' THEN r.trail_condition_updates_delete
         WHEN 'trail_statuses_create' THEN r.trail_statuses_create WHEN 'trail_statuses_update' THEN r.trail_statuses_update
-        WHEN 'trail_statuses_delete' THEN r.trail_statuses_delete WHEN 'trail_conditions_create' THEN r.trail_conditions_create
-        WHEN 'trail_conditions_update' THEN r.trail_conditions_update WHEN 'trail_conditions_delete' THEN r.trail_conditions_delete
+        WHEN 'trail_statuses_delete' THEN r.trail_statuses_delete WHEN 'trail_condition_tags_create' THEN r.trail_condition_tags_create
+        WHEN 'trail_condition_tags_update' THEN r.trail_condition_tags_update WHEN 'trail_condition_tags_delete' THEN r.trail_condition_tags_delete
         WHEN 'displays_create' THEN r.displays_create WHEN 'displays_update' THEN r.displays_update
         WHEN 'displays_delete' THEN r.displays_delete WHEN 'roles_assign' THEN r.roles_assign
         WHEN 'roles_manage' THEN r.roles_manage WHEN 'members_manage' THEN r.members_manage
@@ -1587,17 +1587,17 @@ BEGIN ATOMIC
         'conditions', coalesce((
           SELECT jsonb_agg(jsonb_build_object('en', cn.en, 'fr', cn.fr)
             ORDER BY lower(coalesce(cn.en, cn.fr)), c.id)
-          FROM report_conditions rc
-          JOIN trail_conditions c ON c.tenant_id = rc.tenant_id AND c.id = rc.condition_id
+          FROM trail_condition_update_tags rc
+          JOIN trail_condition_tags c ON c.tenant_id = rc.tenant_id AND c.id = rc.condition_tag_id
           JOIN multilingual_texts cn ON cn.tenant_id = c.tenant_id AND cn.id = c.name_id
-          WHERE rc.tenant_id = r.tenant_id AND rc.report_id = r.id
+          WHERE rc.tenant_id = r.tenant_id AND rc.condition_update_id = r.id
         ), '[]'::jsonb)
       ) ORDER BY dt.position)
       FROM display_trails dt
       JOIN trails t ON t.tenant_id = dt.tenant_id AND t.id = dt.trail_id
       JOIN multilingual_texts tn ON tn.tenant_id = t.tenant_id AND tn.id = t.name_id
       LEFT JOIN LATERAL (
-        SELECT latest.* FROM reports latest
+        SELECT latest.* FROM trail_condition_updates latest
         JOIN scheduled_actions action ON action.tenant_id = latest.tenant_id AND action.id = latest.action_id
         WHERE latest.tenant_id = t.tenant_id AND latest.trail_id = t.id
           AND latest.effective_at <= now() AND action.applied_at IS NOT NULL
@@ -1653,7 +1653,7 @@ DROP POLICY multilingual_texts_insert ON multilingual_texts;
 CREATE POLICY multilingual_texts_insert ON multilingual_texts FOR INSERT WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND (organization_actor_role(tenant_id) = 'owner' OR organization_can(tenant_id, 'trails_create')
-    OR organization_can(tenant_id, 'trail_statuses_create') OR organization_can(tenant_id, 'trail_conditions_create')
+    OR organization_can(tenant_id, 'trail_statuses_create') OR organization_can(tenant_id, 'trail_condition_tags_create')
     OR organization_can(tenant_id, 'displays_create') OR organization_can(tenant_id, 'roles_manage')));
 --> statement-breakpoint
 DROP POLICY multilingual_texts_update ON multilingual_texts;
@@ -1663,7 +1663,7 @@ CREATE POLICY multilingual_texts_update ON multilingual_texts FOR UPDATE USING (
     organization_actor_role(tenant_id) = 'owner'
     OR (organization_can(tenant_id, 'trails_update') AND EXISTS (SELECT 1 FROM trails t WHERE t.tenant_id = multilingual_texts.tenant_id AND t.name_id = multilingual_texts.id))
     OR (organization_can(tenant_id, 'trail_statuses_update') AND EXISTS (SELECT 1 FROM trail_statuses s WHERE s.tenant_id = multilingual_texts.tenant_id AND s.name_id = multilingual_texts.id))
-    OR (organization_can(tenant_id, 'trail_conditions_update') AND EXISTS (SELECT 1 FROM trail_conditions c WHERE c.tenant_id = multilingual_texts.tenant_id AND c.name_id = multilingual_texts.id))
+    OR (organization_can(tenant_id, 'trail_condition_tags_update') AND EXISTS (SELECT 1 FROM trail_condition_tags c WHERE c.tenant_id = multilingual_texts.tenant_id AND c.name_id = multilingual_texts.id))
     OR (organization_can(tenant_id, 'displays_update') AND EXISTS (SELECT 1 FROM displays d WHERE d.tenant_id = multilingual_texts.tenant_id AND d.name_id = multilingual_texts.id))
     OR (organization_can(tenant_id, 'roles_manage') AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = multilingual_texts.tenant_id AND r.name_id = multilingual_texts.id AND r.name IS NULL))
   )
@@ -1674,7 +1674,7 @@ DROP POLICY multilingual_texts_delete ON multilingual_texts;
 CREATE POLICY multilingual_texts_delete ON multilingual_texts FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND (
     organization_actor_role(tenant_id) = 'owner' OR organization_can(tenant_id, 'trail_statuses_delete')
-    OR organization_can(tenant_id, 'trail_conditions_delete') OR organization_can(tenant_id, 'displays_delete') OR organization_can(tenant_id, 'roles_manage')));
+    OR organization_can(tenant_id, 'trail_condition_tags_delete') OR organization_can(tenant_id, 'displays_delete') OR organization_can(tenant_id, 'roles_manage')));
 --> statement-breakpoint
 CREATE FUNCTION get_public_display(p_public_id text)
 RETURNS jsonb
@@ -1704,17 +1704,17 @@ BEGIN ATOMIC
         'conditions', coalesce((
           SELECT jsonb_agg(jsonb_build_object('en', cn.en, 'fr', cn.fr)
             ORDER BY lower(coalesce(cn.en, cn.fr)), c.id)
-          FROM report_conditions rc
-          JOIN trail_conditions c ON c.tenant_id = rc.tenant_id AND c.id = rc.condition_id
+          FROM trail_condition_update_tags rc
+          JOIN trail_condition_tags c ON c.tenant_id = rc.tenant_id AND c.id = rc.condition_tag_id
           JOIN multilingual_texts cn ON cn.tenant_id = c.tenant_id AND cn.id = c.name_id
-          WHERE rc.tenant_id = r.tenant_id AND rc.report_id = r.id
+          WHERE rc.tenant_id = r.tenant_id AND rc.condition_update_id = r.id
         ), '[]'::jsonb)
       ) ORDER BY dt.position)
       FROM display_trails dt
       JOIN trails t ON t.tenant_id = dt.tenant_id AND t.id = dt.trail_id
       JOIN multilingual_texts tn ON tn.tenant_id = t.tenant_id AND tn.id = t.name_id
       LEFT JOIN LATERAL (
-        SELECT latest.* FROM reports latest
+        SELECT latest.* FROM trail_condition_updates latest
         JOIN scheduled_actions action ON action.tenant_id = latest.tenant_id AND action.id = latest.action_id
         WHERE latest.tenant_id = t.tenant_id AND latest.trail_id = t.id
           AND latest.effective_at <= now() AND action.applied_at IS NOT NULL

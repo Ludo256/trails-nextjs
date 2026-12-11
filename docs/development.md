@@ -18,9 +18,9 @@ colocated with source files or placed under `tests/`; TypeScript path aliases
 such as `@/` are supported. Import test functions from `vitest`.
 
 Domain schema files and tests are organized into `trails`, `displays`,
-`trail-reports`, and `access-points` module folders under `src/db/schema/`
-and `tests/`. Trail metadata lives with trails; conditions, statuses, and
-scheduled actions live with trail reports. The access-points folders are
+and `access-points` module folders under `src/db/schema/` and `tests/`.
+Trail metadata, conditions, statuses, and scheduled actions live together in
+the trails module. The access-points folders are
 placeholders for future work. Shared schema remains at the schema root, and
 `src/db/schema.ts` exports the complete schema for application and Drizzle use.
 

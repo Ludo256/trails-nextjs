@@ -4,17 +4,12 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/src/db";
 import { isLocale, type Locale } from "@/src/lib/translations";
 import { permissionKeys, type Permissions } from "@/src/lib/role-permissions";
+import { getTrailOptionSummary, type TrailOption, type TrailOptionSelection } from "./trails/trail-options";
 
 type OrganizationSummary = { id: string; name: string };
 export type CustomRole = Permissions & { id: string; en: string | null; fr: string | null };
 type Member = { id: string; name: string; email: string; roleId: string | null; isOwner: boolean; roleEn: string | null; roleFr: string | null };
 export type PendingInvitation = { id: string; email: string; createdAt: Date | null; expiresAt: Date; expired: boolean; copyable: boolean };
-export type ReportOption = {
-  id: string;
-  type: "status" | "condition";
-  en: string | null;
-  fr: string | null;
-};
 export type OrganizationView = {
   organizations: OrganizationSummary[];
   selected: (OrganizationSummary & {
@@ -26,19 +21,13 @@ export type OrganizationView = {
     roles: CustomRole[];
     members: Member[];
     invitations: PendingInvitation[];
-    reportOptions: ReportOption[];
-    reportOptionPageSize: number;
-    reportOptionCounts: { status: number; condition: number };
-    reportOptionTotal: number;
-    reportOptionPageCount: number;
+    trailOptions: TrailOption[];
+    trailOptionPageSize: number;
+    trailOptionCounts: { status: number; condition: number };
+    trailOptionTotal: number;
+    trailOptionPageCount: number;
   }) | null;
   invalidSelection: boolean;
-};
-export type ReportOptionSelection = {
-  type: "status" | "condition";
-  query: string;
-  missingTranslations: boolean;
-  page: number;
 };
 
 export type OrganizationActionState = {
@@ -157,7 +146,7 @@ export async function acceptInvitation(userId: string, value: string): Promise<O
 export async function getOrganizationView(
   userId: string,
   selectedId?: string,
-  reportOptionSelection?: ReportOptionSelection,
+  trailOptionSelection?: TrailOptionSelection,
 ): Promise<OrganizationView> {
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
@@ -230,44 +219,7 @@ export async function getOrganizationView(
       ...invitation,
       copyable: createHash("sha256").update(invitationToken(invitation.id)).digest("hex") === tokenHash,
     }));
-    const [statusCounts] = await tx.execute<{ count: number }>(
-      sql`select count(*)::int as count from trail_statuses where tenant_id = ${organization.id}`,
-    );
-    const [conditionCounts] = await tx.execute<{ count: number }>(
-      sql`select count(*)::int as count from trail_conditions where tenant_id = ${organization.id}`,
-    );
-    let reportOptions: ReportOption[] = [];
-    const reportOptionPageSize = 25;
-    let reportOptionTotal = 0;
-    let reportOptionPageCount = 1;
-    if (reportOptionSelection) {
-      const { type, query, missingTranslations, page } = reportOptionSelection;
-      const table = type === "status" ? "trail_statuses" : "trail_conditions";
-      const missingLanguageConditions = details.target_languages.map((language) =>
-        sql`(n.${sql.identifier(language)} IS NULL OR btrim(n.${sql.identifier(language)}) = '')`,
-      );
-      const missingCondition = sql.join(missingLanguageConditions, sql` OR `);
-      const missingFilter = missingTranslations ? sql`(${missingCondition})` : sql`true`;
-      const normalizedQuery = query.trim();
-      const queryFilter = normalizedQuery
-        ? sql`(position(lower(${normalizedQuery}) in lower(coalesce(n.en, ''))) > 0
-          OR position(lower(${normalizedQuery}) in lower(coalesce(n.fr, ''))) > 0)`
-        : sql`true`;
-      const [total] = await tx.execute<{ count: number }>(sql`
-        select count(*)::int as count from ${sql.identifier(table)} o
-        join multilingual_texts n on n.tenant_id = o.tenant_id and n.id = o.name_id
-        where o.tenant_id = ${organization.id} and ${queryFilter} and ${missingFilter}`);
-      reportOptionTotal = total?.count ?? 0;
-      reportOptionPageCount = Math.max(1, Math.ceil(reportOptionTotal / reportOptionPageSize));
-      const safePage = Math.min(page, reportOptionPageCount);
-      const options = await tx.execute<Omit<ReportOption, "type">>(sql`
-        select o.id, n.en, n.fr from ${sql.identifier(table)} o
-        join multilingual_texts n on n.tenant_id = o.tenant_id and n.id = o.name_id
-        where o.tenant_id = ${organization.id} and ${queryFilter} and ${missingFilter}
-        order by lower(coalesce(n.en, n.fr)), o.id
-        limit ${reportOptionPageSize} offset ${(safePage - 1) * reportOptionPageSize}`);
-      reportOptions = options.map((option) => ({ ...option, type }));
-    }
+    const trailOptions = await getTrailOptionSummary(tx, organization.id, details.target_languages, trailOptionSelection);
     return {
       organizations,
       selected: {
@@ -280,14 +232,7 @@ export async function getOrganizationView(
         roles: [...roles],
         members: [...members],
         invitations: [...invitations],
-        reportOptions,
-        reportOptionPageSize,
-        reportOptionCounts: {
-          status: statusCounts?.count ?? 0,
-          condition: conditionCounts?.count ?? 0,
-        },
-        reportOptionTotal,
-        reportOptionPageCount,
+        ...trailOptions,
       },
       invalidSelection: false,
     };

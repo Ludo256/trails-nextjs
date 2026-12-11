@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { updateReportOption } from "../actions/organizations";
-import type { ReportOption } from "@/src/services/organizations";
-import type { ReportOptionActionState } from "@/src/services/trail-reports/report-options";
+import { updateTrailOption } from "../actions/trails/options";
+import type { TrailOption } from "@/src/services/trails/trail-options";
+import type { TrailOptionActionState } from "@/src/services/trails/trail-options";
 import { translations, type Locale } from "@/src/lib/translations";
 import { useLocale } from "./locale-provider";
 
-const initialState: ReportOptionActionState = { status: "idle" };
+const initialState: TrailOptionActionState = { status: "idle" };
 const inputClass = "rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700";
 const buttonClass = "rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60";
 
-function Feedback({ state }: { state: ReportOptionActionState }) {
+function Feedback({ state }: { state: TrailOptionActionState }) {
   const text = translations[useLocale()];
   if (state.status === "idle") return null;
   const messages = {
@@ -37,7 +37,7 @@ function OptionFields({
   option,
 }: {
   languages: Locale[];
-  option?: ReportOption;
+  option?: TrailOption;
 }) {
   const text = translations[useLocale()];
   return (
@@ -69,13 +69,13 @@ function OptionForm({
   onCancel,
 }: {
   tenantId: string;
-  type: ReportOption["type"];
+  type: TrailOption["type"];
   languages: Locale[];
-  option?: ReportOption;
+  option?: TrailOption;
   onCancel: () => void;
 }) {
   const text = translations[useLocale()];
-  const [state, action, pending] = useActionState(updateReportOption, initialState);
+  const [state, action, pending] = useActionState(updateTrailOption, initialState);
   return (
     <div className="mt-3 rounded-xl border border-stone-200 bg-stone-50 p-4">
       <form action={action} className="flex flex-col gap-3">
@@ -107,16 +107,16 @@ function OptionRow({
   canDelete,
 }: {
   tenantId: string;
-  type: ReportOption["type"];
+  type: TrailOption["type"];
   languages: Locale[];
-  option: ReportOption;
+  option: TrailOption;
   canUpdate: boolean;
   canDelete: boolean;
 }) {
   const locale = useLocale();
   const text = translations[locale];
   const [editing, setEditing] = useState(false);
-  const [state, action, pending] = useActionState(updateReportOption, initialState);
+  const [state, action, pending] = useActionState(updateTrailOption, initialState);
   const label = option[locale] || option[locale === "en" ? "fr" : "en"] || "—";
   const missingTranslation = languages.some((language) => !option[language]?.trim());
 
@@ -161,7 +161,7 @@ function OptionRow({
 
 function optionsHref(
   tenantId: string,
-  type: ReportOption["type"],
+  type: TrailOption["type"],
   query: string,
   missingTranslations: boolean,
   page: number,
@@ -196,11 +196,11 @@ export function ReportOptions({
 }: {
   tenantId: string;
   languages: Locale[];
-  options: ReportOption[];
+  options: TrailOption[];
   canCreate: boolean;
   canUpdate: boolean;
   canDelete: boolean;
-  selectedType: ReportOption["type"];
+  selectedType: TrailOption["type"];
   query: string;
   missingTranslations: boolean;
   page: number;

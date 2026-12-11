@@ -48,20 +48,20 @@ actor in the same transaction; invitation acceptance is attributed to the
 recipient. Changes made directly by an operator without actor context have an
 unknown actor.
 
-Trail, multilingual-text, trail-status, and trail-condition changes use `entity_type`
-values `trails`, `multilingual_texts`, `trail_statuses`, and `trail_conditions`, with the
+Trail, multilingual-text, trail-status, and condition-tag changes use `entity_type`
+values `trails`, `multilingual_texts`, `trail_statuses`, and `trail_condition_tags`, with the
 row UUID as `entity_id`. Their per-field changes are recorded transactionally,
-including archiving each descendant. Trail and report-option mutations set
+including archiving each descendant. Trail and trail-option mutations set
 verified actor and tenant context in the same transaction.
 
-Report and scheduling mutations use `entity_type` values `reports`,
-`scheduled_actions`, `report_conditions`, and `scheduled_action_conditions`.
+Condition update and scheduling mutations use `entity_type` values `trail_condition_updates`,
+`scheduled_actions`, `trail_condition_update_tags`, and `scheduled_action_tags`.
 Rows with a single UUID use that UUID as `entity_id`; condition join rows use
-`tenant_id:report_id:condition_id` or `tenant_id:action_id:condition_id`.
+`tenant_id:condition_update_id:condition_tag_id` or `tenant_id:action_id:condition_tag_id`.
 Creation, update, and deletion are captured transactionally using
-reconstructable per-field changes. Report writes set verified actor and tenant
-context in the same transaction. A bulk report update creates separate audit
-events for each trail's report, action, and condition rows; all commit or roll
+reconstructable per-field changes. Condition update writes set verified actor and tenant
+context in the same transaction. A bulk condition update creates separate audit
+events for each trail's update, action, and tag rows; all commit or roll
 back together. Confirming unchanged conditions is recorded in the same way as
 an update, including the actor and time; the stored snapshot does not separately
 identify the submitted operation as a confirmation. Access control and tenant isolation for future

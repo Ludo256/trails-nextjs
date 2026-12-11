@@ -3,27 +3,27 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
-import { createTrailConditionReport } from "../actions/trail-condition-reports";
+import { createTrailConditionUpdate } from "../actions/trails/condition-updates";
 import { LocalTimestamp } from "./local-timestamp";
 import type {
-  ConditionOperation,
-  TrailConditionReport,
-  TrailConditionReportActionState,
-  TrailConditionReportData,
-  ReportLabel,
-} from "@/src/services/trail-reports/trail-condition-reports";
+  ConditionTagOperation,
+  TrailConditionUpdate,
+  TrailConditionUpdateActionState,
+  TrailConditionUpdateData,
+} from "@/src/services/trails/trail-condition-updates";
+import type { TrailOptionLabel } from "@/src/services/trails/trail-options";
 import { translations, type Locale } from "@/src/lib/translations";
 import { useLocale } from "./locale-provider";
 
-const initialState: TrailConditionReportActionState = { status: "idle" };
+const initialState: TrailConditionUpdateActionState = { status: "idle" };
 const inputClass = "rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700";
 const buttonClass = "rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60";
 
-function labelFor(value: Pick<ReportLabel, "en" | "fr">, locale: Locale) {
+function labelFor(value: Pick<TrailOptionLabel, "en" | "fr">, locale: Locale) {
   return value[locale] || value[locale === "en" ? "fr" : "en"] || "—";
 }
 
-type ReportTrail = TrailConditionReportData["trails"][number];
+type ReportTrail = TrailConditionUpdateData["trails"][number];
 
 function TrailTree({
   trails, selected, onlySelected, search, onToggle, disabled,
@@ -111,7 +111,7 @@ function TrailTree({
   return renderBranch(null);
 }
 
-function ReportEntry({ report, current }: { report: TrailConditionReport; current: boolean }) {
+function ReportEntry({ report, current }: { report: TrailConditionUpdate; current: boolean }) {
   const locale = useLocale();
   const text = translations[locale];
   return (
@@ -121,9 +121,9 @@ function ReportEntry({ report, current }: { report: TrailConditionReport; curren
         <span className="text-sm text-stone-600"><LocalTimestamp value={report.effectiveAt} /></span>
       </div>
       <p className="mt-2 font-medium">{labelFor({ en: report.statusEn, fr: report.statusFr }, locale)}</p>
-      {report.conditions.length > 0 ? (
+      {report.conditionTags.length > 0 ? (
         <ul className="mt-2 flex flex-wrap gap-2">
-          {report.conditions.map((condition) => (
+          {report.conditionTags.map((condition) => (
             <li key={condition.id} className="rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-900">
               {labelFor(condition, locale)}
             </li>
@@ -134,16 +134,16 @@ function ReportEntry({ report, current }: { report: TrailConditionReport; curren
   );
 }
 
-export function TrailConditionReports({ tenantId, data }: { tenantId: string; data: TrailConditionReportData }) {
+export function TrailConditionUpdates({ tenantId, data }: { tenantId: string; data: TrailConditionUpdateData }) {
   const router = useRouter();
   const locale = useLocale();
   const text = translations[locale];
-  const [state, action, pending] = useActionState(createTrailConditionReport, initialState);
+  const [state, action, pending] = useActionState(createTrailConditionUpdate, initialState);
   const [selected, setSelected] = useState<Set<string>>(() =>
     new Set(data.selectedTrail ? [data.selectedTrail.id] : []));
   const [search, setSearch] = useState("");
   const [statusId, setStatusId] = useState("");
-  const [conditionOperation, setConditionOperation] = useState<ConditionOperation>("keep");
+  const [conditionOperation, setConditionTagOperation] = useState<ConditionTagOperation>("keep");
   const [checkedConditions, setCheckedConditions] = useState<Set<string>>(() => new Set());
   const [showFeedback, setShowFeedback] = useState(true);
 
@@ -210,7 +210,7 @@ export function TrailConditionReports({ tenantId, data }: { tenantId: string; da
             <form action={action} onSubmit={() => setShowFeedback(true)}>
               <input type="hidden" name="tenantId" value={tenantId} />
               {[...selected].map((id) => <input key={id} type="hidden" name="trailIds" value={id} />)}
-              <h2 className="text-lg font-semibold">{text.addTrailConditionReport}</h2>
+              <h2 className="text-lg font-semibold">{text.addTrailConditionUpdate}</h2>
               <p className="mt-1 text-sm font-semibold text-emerald-900" aria-live="polite">{countText}</p>
               <p className="mt-2 text-sm text-stone-600">{text.bulkReportHint}</p>
               <label className="mt-4 flex max-w-md flex-col gap-1 text-sm font-medium">
@@ -227,7 +227,7 @@ export function TrailConditionReports({ tenantId, data }: { tenantId: string; da
                 <select className={inputClass} name="conditionOperation" value={conditionOperation}
                   onChange={(event) => {
                     const value = event.target.value;
-                    if (value === "keep" || value === "add" || value === "remove" || value === "replace") setConditionOperation(value);
+                    if (value === "keep" || value === "add" || value === "remove" || value === "replace") setConditionTagOperation(value);
                   }}>
                   <option value="keep">{text.keepConditionLabels}</option>
                   <option value="add">{text.addConditionLabels}</option>
@@ -238,9 +238,9 @@ export function TrailConditionReports({ tenantId, data }: { tenantId: string; da
               {conditionOperation !== "keep" && (
                 <fieldset className="mt-4">
                   <legend className="text-sm font-medium">{text.conditionLabels}</legend>
-                  {data.conditionOptions.length ? (
+                  {data.conditionTags.length ? (
                     <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-                      {data.conditionOptions.map((condition) => (
+                      {data.conditionTags.map((condition) => (
                         <li key={condition.id}>
                           <label className="flex items-start gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm">
                             <input className="mt-0.5 accent-emerald-800" type="checkbox" name="conditionIds" value={condition.id}
@@ -260,7 +260,7 @@ export function TrailConditionReports({ tenantId, data }: { tenantId: string; da
               )}
               <button type="submit" className={`${buttonClass} mt-5`} disabled={pending || !selected.size}>
                 {pending ? text.saving : !statusId && conditionOperation === "keep"
-                  ? text.confirmCurrentConditions : text.publishTrailConditionReport}
+                  ? text.confirmCurrentConditions : text.publishTrailConditionUpdate}
               </button>
               {showFeedback && !pending && state.status !== "idle" && (
                 <p className={`mt-3 text-sm ${state.status === "success" ? "text-emerald-800" : "text-red-800"}`}
@@ -289,11 +289,11 @@ export function TrailConditionReports({ tenantId, data }: { tenantId: string; da
                 <h3 className="font-semibold">{labelFor(selectedTrail, locale)}</h3>
                 {selectedTrail.isPublic && <Link href={`/trails/${selectedTrail.id}`} className="text-sm font-medium text-emerald-900 underline">{text.openPublicTrail}</Link>}
               </div>
-              {data.reports.length ? (
+              {data.updates.length ? (
                 <ol className="mt-3 space-y-3">
-                  {data.reports.map((report, index) => <ReportEntry key={report.id} report={report} current={index === 0} />)}
+                  {data.updates.map((report, index) => <ReportEntry key={report.id} report={report} current={index === 0} />)}
                 </ol>
-              ) : <p className="mt-3 rounded-xl border border-stone-200 bg-white p-5 text-stone-600">{text.noTrailConditionReports}</p>}
+              ) : <p className="mt-3 rounded-xl border border-stone-200 bg-white p-5 text-stone-600">{text.noTrailConditionUpdates}</p>}
             </>
           )}
         </section>

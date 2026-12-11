@@ -14,7 +14,8 @@ conditions; anyone may access information exposed publicly.
 
 Database-backed domain operations live in `src/services/`, grouped to mirror
 `src/db/schema.ts`: organizations, roles, and preferences at the root, with
-trails, trail reports, and displays in corresponding subdirectories. The entry
+trails and displays in corresponding subdirectories. The trails module includes
+trail metadata, statuses, condition options, and condition updates. The entry
 points are re-exported from `src/services/index.ts`.
 
 Server Actions, Route Handlers, and future MCP tools are transport adapters.
@@ -28,32 +29,33 @@ same service authorization checks rather than duplicating business rules.
 Shared framework, authentication, and presentation helpers remain in
 `src/lib/`.
 
-## Trail condition reports HTTP API
+## Trail condition updates HTTP API
 
-`/api/trail-condition-reports` uses the existing Better Auth session cookie.
+`/api/trails/condition-updates` uses the existing Better Auth session cookie.
 Responses are JSON and use `Cache-Control: no-store`.
 
-- `GET /api/trail-condition-reports?tenantId=<uuid>&trailId=<uuid>` returns
-  `{ "trail": ..., "reports": [...] }` for an active trail in an organization
-  of which the caller is a member. Reports are effective snapshots ordered
-  newest first; timestamps are ISO 8601 strings. An empty history is `[]`.
-- `POST /api/trail-condition-reports` requires `Content-Type: application/json` and
-  the `reports_create` permission. For example:
+- `GET /api/trails/condition-updates?tenantId=<uuid>&trailId=<uuid>` returns
+  `{ "trail": ..., "updates": [...] }` for an active trail in an organization
+  of which the caller is a member. Each update contains `conditionTags` and
+  is an effective snapshot ordered newest first; timestamps are ISO 8601
+  strings. An empty history is `[]`.
+- `POST /api/trails/condition-updates` requires `Content-Type: application/json` and
+  the `trail_condition_updates_create` permission. For example:
 
   ```json
   {
     "tenantId": "9eb1a2b1-65a0-45da-a2f1-72a586d07016",
     "trailIds": ["2429c621-3973-4f20-bc49-d09d6135682a"],
     "statusId": null,
-    "conditionOperation": "keep",
-    "conditionIds": []
+    "conditionTagOperation": "keep",
+    "conditionTagIds": []
   }
   ```
 
-  `statusId: null` retains the current status; an initial report needs a
-  status. `conditionOperation` is `keep`, `add`, `remove`, or `replace`;
-  `keep` requires no condition IDs, while `add` and `remove` require at least
-  one. `replace` accepts an empty list to clear conditions. A successful
+  `statusId: null` retains the current status; an initial update needs a
+  status. `conditionTagOperation` is `keep`, `add`, `remove`, or `replace`;
+  `keep` requires no tag IDs, while `add` and `remove` require at least
+  one. `replace` accepts an empty list to clear tags. A successful
   atomic publication returns HTTP 201 and `{ "status": "success", "count": N }`.
 
 Both operations require authentication (401); non-members or callers lacking
@@ -62,31 +64,31 @@ trail on GET returns 404, and a conflicting publication or missing initial
 status returns 409. POST with a non-JSON content type returns 415. Error bodies
 have a `status` identifying the reason (`invalid`, `unauthenticated`,
 `forbidden`, `notFound`, `conflict`, `missingStatus`, `unsupportedMediaType`,
-or `error` for an unexpected server failure). Effective reports cannot be
-updated or deleted; corrections are published as new reports.
+or `error` for an unexpected server failure). Effective updates cannot be
+edited or deleted; corrections are published as new updates.
 
-## Trail statuses and conditions HTTP API
+## Trail statuses and condition tags HTTP API
 
-`/api/trail-statuses` and `/api/trail-conditions` expose the same operations.
+`/api/trails/statuses` and `/api/trails/condition-tags` expose the same operations.
 They require a Better Auth session and return JSON with `Cache-Control: no-store`.
 
-- `GET /api/trail-statuses?tenantId=<uuid>` lists all status options as
+- `GET /api/trails/statuses?tenantId=<uuid>` lists all status options as
   `{ "options": [{ "id": "...", "en": "...", "fr": "..." }] }`.
-  Translations may be null. `GET /api/trail-statuses/<id>?tenantId=<uuid>`
+  Translations may be null. `GET /api/trails/statuses/<id>?tenantId=<uuid>`
   returns `{ "option": ... }` or 404 when the option is not found.
-- `POST /api/trail-statuses` accepts JSON such as
+- `POST /api/trails/statuses` accepts JSON such as
   `{ "tenantId": "<uuid>", "en": "Open", "fr": "Ouvert" }` and returns
   201 with `{ "status": "success", "id": "<uuid>" }`.
-- `PUT /api/trail-statuses/<id>` accepts the same JSON body and updates both
-  translations. `DELETE /api/trail-statuses/<id>?tenantId=<uuid>` deletes the
+- `PUT /api/trails/statuses/<id>` accepts the same JSON body and updates both
+  translations. `DELETE /api/trails/statuses/<id>?tenantId=<uuid>` deletes the
   option. Success returns 200 with `{ "status": "success" }`.
 
-Replace `trail-statuses` with `trail-conditions` for condition options.
+Replace `statuses` with `condition-tags` for condition tags.
 Members may read; writes require the corresponding type's create, update, or
 delete permission. Names are trimmed, limited to 120 characters per language,
 and must include every language required by the organization. Send an empty
 string for an optional translation. As in the dashboard, edits change labels
-in historical reports and options referenced by reports or scheduled updates
+in historical updates and options referenced by updates or scheduled actions
 cannot be deleted.
 
 Unauthenticated requests return 401, non-members or callers lacking permission
@@ -95,6 +97,62 @@ writes return 409. POST and PUT require JSON and return 415 for other content
 types. Error bodies contain `status` (`unauthenticated`, `forbidden`, `invalid`,
 `notFound`, `conflict`, `unsupportedMediaType`, or `error` for an unexpected
 server failure).
+The former top-level trail-status, trail-condition and trail-condition-report
+URLs are removed; the old condition-update request fields are not accepted.
+
+## Organizations and roles HTTP API
+
+`/api/organizations` requires a Better Auth session and returns JSON with
+`Cache-Control: no-store`.
+
+- `GET /api/organizations` lists the caller's organizations.
+- `POST /api/organizations` creates an organization from
+  `{ "name": "My organization", "languages": ["en", "fr"] }` and returns 201.
+- `GET /api/organizations/<id>` returns organization details and settings.
+- `PUT /api/organizations/<id>` accepts `{ "languages": ["en"] }` and updates
+  required languages for owner-only access.
+- `POST /api/organizations/<id>/invitations` invites one or more email addresses.
+  `{ "email": "a@example.com", "roleId": null }` is accepted; role selection
+  requires the caller's role-assignment permission.
+- `POST /api/organizations/<id>/invitations/<invitationId>` copies a reusable
+  invitation URL. `DELETE` revokes it.
+- `PUT /api/organizations/<id>/members/<userId>` accepts
+  `{ "roleId": "<uuid>" }` or `{ "roleId": null }` to assign or remove a role.
+  `DELETE` removes the member.
+- `POST /api/organizations/<id>/roles` creates a custom role.
+- `PUT /api/organizations/<id>/roles/<roleId>` updates a custom role.
+- `DELETE /api/organizations/<id>/roles/<roleId>` deletes a custom role.
+
+Role writes accept JSON with `{ "en": "Name", "fr": "Nom", "permissions": [...] }`.
+Each permission string is one of the organization permission keys. Mutations use
+the same service authorization checks as the dashboard.
+
+## Trails and displays HTTP API
+
+`/api/trails` requires a Better Auth session. `GET ?tenantId=<uuid>` lists active
+trails, `POST` creates a trail, `GET /api/trails/<id>?tenantId=<uuid>` reads one,
+`PUT /api/trails/<id>` updates it, and `DELETE /api/trails/<id>?tenantId=<uuid>`
+archives it and descendants.
+
+`/api/displays` exposes the same session and JSON conventions. `GET ?tenantId=<uuid>`
+lists displays, `POST` creates a display, `GET /api/displays/<id>?tenantId=<uuid>`
+reads one, `PUT /api/displays/<id>` updates it, and
+`DELETE /api/displays/<id>?tenantId=<uuid>` deletes it.
+
+Create and update bodies include organization and multilingual fields plus booleans
+and, for displays, an array of active trail IDs. These endpoints return
+`invalid`, `forbidden`, `conflict`, `unsupportedMediaType`, or `error` through
+the shared JSON status conventions.
+
+## User preferences and invitations HTTP API
+
+`GET /api/user-preferences` and `PUT /api/user-preferences` require a Better
+Auth session and expose the user's display language.
+
+`GET /api/invitations?token=<token>` inspects a public invitation token.
+`POST /api/invitations` requires a session and JSON
+`{ "token": "<token>", "action": "accept" }` or
+`{ "token": "<token>", "action": "decline" }`.
 
 ## Multilingual text
 
@@ -107,14 +165,21 @@ have translations in those languages. When an organization adds a target
 language, existing values may temporarily lack that translation and must be
 flagged for completion.
 
-Trail statuses and trail conditions reference multilingual values. Updating a value
+Trail statuses and condition tags reference multilingual values. Updating a value
 changes the label everywhere that value is referenced, including in past
-reports. Each option has its own multilingual value. Owners and members with
-the relevant permissions can create, edit, and delete options; deleting an option referenced by a report or
+updates. Each option has its own multilingual value. Owners and members with
+the relevant permissions can create, edit, and delete options; deleting an option referenced by an update or
 scheduled update is prevented by its foreign-key constraint.
 
-## Trails and reports
+## Trails, condition updates and reports
 
+- The intended domain distinguishes a `TrailConditionTag` (a predefined
+  condition option) from a `TrailConditionUpdate` (an official publication of
+  trail conditions). A future `TrailReport` is an observation submitted by
+  anyone, including members of the public and staff; it may inform an official
+  update but is not itself one. Its content and behavior are not finalized or
+  implemented. The current dashboard still uses its existing report wording
+  for official updates.
 - A trail belongs to an organization and has geographic data representing a
   3D path and metadata, such as difficulty, surface, and whether dogs are
   allowed. Geographic paths and surface are not implemented yet.
@@ -126,13 +191,12 @@ scheduled update is prevented by its foreign-key constraint.
   archived trails cannot be edited, selected as parents, restored, or made
   publicly accessible. Active trails are visible to organization members.
 - A trail has a public visibility setting, managed independently of scheduled
-  condition updates. Reports do not have their own public visibility setting.
-  Reports are accessible to the public only when their trail is public.
-- A report describes a trail's conditions and contains exactly one main status
-  and zero or more predefined trail conditions, such as muddy, dry, or
-  snowbound. Each organization defines its own trail statuses and trail conditions.
-- A newly created trail has no report. Its first effective update must set a
-  status before a report can exist.
+  condition updates. Updates are accessible publicly only when their trail is public.
+- An official condition update contains exactly one main status and zero or
+  more predefined condition tags, such as muddy, dry, or snowbound. Each
+  organization defines its own statuses and condition tags.
+- A newly created trail has no condition update. Its first effective update
+  must set a status.
 
 ## Scheduled condition updates
 
@@ -144,15 +208,15 @@ cancellation are deferred.
 One update can combine changes that take effect together:
 
 - Set the status, overriding the existing status.
-- Add or remove specific comments.
-- Reset all comments, optionally adding comments in the same update to replace
+- Add or remove specific condition tags.
+- Reset all tags, optionally adding tags in the same update to replace
   the previous set.
 
 Partial changes apply to the state at the update's effective time, rather than
 to a copy of the state captured when the update was scheduled.
 
 Updates with the same effective time are ordered by creation sequence; later
-updates win. An update that both adds and removes the same comment is rejected.
+updates win. An update that both adds and removes the same tag is rejected.
 
 ## Database representation and implementation status
 
@@ -162,19 +226,20 @@ Multilingual values belong to a tenant, and status and trail-condition reference
 are constrained to that same tenant. The database permits missing translations
 so adding a language does not invalidate existing values.
 
-The schema stores trail statuses in `trail_statuses` and trail conditions in
-`trail_conditions`. A `scheduled_actions` row
+The schema stores trail statuses in `trail_statuses`, condition tags in
+`trail_condition_tags`, official snapshots in `trail_condition_updates`, and
+their tags in `trail_condition_update_tags`. A `scheduled_actions` row
 can include a status change and a reset, and its
-`scheduled_action_conditions` rows contain the additions and removals. A
-comment can occur only once per update. Reports require a status and are linked
+`scheduled_action_tags` rows contain the additions and removals. A
+tag can occur only once per update. Updates require a status and are linked
 to an action for the same tenant and trail. Trail visibility is mandatory and
 has no database default.
 
 The organization, membership, role, multilingual text, trail, status, and
-trail-condition tables are deployed by the development schema baseline. Owners and members with the
-relevant permissions can manage organization-specific trail statuses and trail conditions in Organization; all
+condition-tag tables are deployed by the development schema baseline. Owners and members with the
+relevant permissions can manage organization-specific trail statuses and condition tags in Organization; all
 organization members can view them. Names require translations for the
-organization's target languages, and edits update historical report labels.
+organization's target languages, and edits update historical update labels.
 Organization members can view their organization and membership list. Owners
 manage required languages and can grant custom roles separate `members_manage`,
 `roles_manage` and `roles_assign` permissions. Member managers can invite and
@@ -195,12 +260,12 @@ that assignment; each member has at most one role. The last owner cannot be
 removed or downgraded. This permission does not grant authority over another
 owner, invitations, membership removal, or custom role definitions. Custom
 roles store separate create,
-update and delete permissions for trails, Conditions Reports, trail statuses,
-trail conditions and displays, plus the distinct member management, role management
+update and delete permissions for trails, condition updates, trail statuses,
+condition tags and displays, plus the distinct member management, role management
 and role assignment permissions. The protected owner has full access. New
 organizations also have editable, deletable Administrator and Staff custom
 roles: Administrator starts with all current permissions; Staff starts with
-all trail, report, trail-status, trail-condition and display permissions, but
+all trail, condition-update, trail-status, condition-tag and display permissions, but
 not member or role management. These roles are not assigned automatically.
 Owner assignments remain tenant-local, but their system-defined
 name and permissions are the same in every organization. Owner names are
@@ -217,25 +282,25 @@ permission, update the owner trigger, authorization function, permission list,
 upgrade path, and their tests together. Trail-status permissions are `trail_statuses_create`,
 `trail_statuses_update`, and `trail_statuses_delete`, enforced by both the
 application and database row-level policies. Trail-condition permissions are
-`trail_conditions_create`, `trail_conditions_update`, and
-`trail_conditions_delete`, enforced in the same way. Role deletion is blocked while assigned to a member or pending
-invitation. Report creation permissions are enforced by the report write path;
+`trail_condition_tags_create`, `trail_condition_tags_update`, and
+`trail_condition_tags_delete`, enforced in the same way. Role deletion is blocked while assigned to a member or pending
+invitation. Update creation permissions are enforced by the update write path;
 update and delete permissions are reserved for future scheduled updates.
 The remaining domain schema provides data structures, not complete application
 behavior:
 
 - Scheduling, processing future updates, edits and cancellations are not
-  implemented. Immediate reports create an applied action and a complete
-  condition snapshot in one transaction. Each report requires a status,
-  including a trail's first report. Reports cannot be edited or deleted after
-  publication; a new report replaces the current condition snapshot while
-  preserving prior reports for organization members. A bulk update validates
-  all selected trails and publishes one report per trail in a single transaction,
+  implemented. Immediate updates create an applied action and a complete
+  condition snapshot in one transaction. Each update requires a status,
+  including a trail's first update. Updates cannot be edited or deleted after
+  publication; a new update replaces the current condition snapshot while
+  preserving prior updates for organization members. A bulk update validates
+  all selected trails and publishes one update per trail in a single transaction,
   or publishes none. Staff can keep or set the status and keep, add, remove, or
-  replace labels; unchanged values come from each trail's current report. A
+  replace labels; unchanged values come from each trail's current update. A
   submission that keeps both status and labels confirms the current conditions,
   creating a new snapshot and refreshing its effective time. A status is
-  required if any selected trail has no previous report. The applied
+  required if any selected trail has no previous update. The applied
   action stores a full reset-and-add snapshot of the resulting labels rather
   than the partial operation submitted by staff.
 - Trail names must have nonblank translations for all currently required
@@ -243,14 +308,14 @@ behavior:
   are flagged in the list and may be completed by editing the trail. Names
   are limited to 120 characters per language and are owned by one trail.
 - Public access is available at `/trails/<trail-id>` for active public trails.
-  It exposes only the latest report and its condition labels; archived and
-  private trails are not exposed. Report creation requires the `reports_create`
+  It exposes only the latest update and its condition labels; archived and
+  private trails are not exposed. Update creation requires the `trail_condition_updates_create`
   permission. Update/delete permissions remain reserved for future scheduled
   updates. 3D path validation is not implemented.
-- Creation sequence is stored for ordering. Immediate reports are applied
+- Creation sequence is stored for ordering. Immediate updates are applied
   synchronously; no worker currently applies future updates.
-- Audit capture covers trails, trail names, trail statuses, trail conditions,
-  reports, and scheduled actions, in addition to user and organization
+- Audit capture covers trails, trail names, trail statuses, condition tags,
+  condition updates, and scheduled actions, in addition to user and organization
   records. See [auditing](./auditing.md).
 
 The development schema baseline deploys

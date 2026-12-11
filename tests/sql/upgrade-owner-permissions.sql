@@ -8,11 +8,11 @@ AS $$
 BEGIN
   IF NEW.name = 'owner' THEN
     NEW.trails_create := true; NEW.trails_update := true; NEW.trails_delete := true;
-    NEW.reports_create := true; NEW.reports_update := true; NEW.reports_delete := true;
+    NEW.trail_condition_updates_create := true; NEW.trail_condition_updates_update := true; NEW.trail_condition_updates_delete := true;
     IF to_jsonb(NEW) ?& ARRAY['trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
-      'trail_conditions_create', 'trail_conditions_update', 'trail_conditions_delete'] THEN
+      'trail_condition_tags_create', 'trail_condition_tags_update', 'trail_condition_tags_delete'] THEN
       NEW.trail_statuses_create := true; NEW.trail_statuses_update := true; NEW.trail_statuses_delete := true;
-      NEW.trail_conditions_create := true; NEW.trail_conditions_update := true; NEW.trail_conditions_delete := true;
+      NEW.trail_condition_tags_create := true; NEW.trail_condition_tags_update := true; NEW.trail_condition_tags_delete := true;
     ELSIF to_jsonb(NEW) ?& ARRAY['statuses_create', 'statuses_update', 'statuses_delete',
       'comments_create', 'comments_update', 'comments_delete'] THEN
       NEW.statuses_create := true; NEW.statuses_update := true; NEW.statuses_delete := true;

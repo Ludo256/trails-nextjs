@@ -9,9 +9,9 @@ LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
   IF NEW.name = 'owner' THEN
     NEW.trails_create := true; NEW.trails_update := true; NEW.trails_delete := true;
-    NEW.reports_create := true; NEW.reports_update := true; NEW.reports_delete := true;
+    NEW.trail_condition_updates_create := true; NEW.trail_condition_updates_update := true; NEW.trail_condition_updates_delete := true;
     NEW.trail_statuses_create := true; NEW.trail_statuses_update := true; NEW.trail_statuses_delete := true;
-    NEW.trail_conditions_create := true; NEW.trail_conditions_update := true; NEW.trail_conditions_delete := true;
+    NEW.trail_condition_tags_create := true; NEW.trail_condition_tags_update := true; NEW.trail_condition_tags_delete := true;
     NEW.displays_create := true; NEW.displays_update := true; NEW.displays_delete := true;
     NEW.roles_assign := true; NEW.roles_manage := true; NEW.members_manage := true;
   END IF;
@@ -29,16 +29,16 @@ BEGIN ATOMIC
   SELECT coalesce((
     SELECT CASE WHEN r.name = 'owner' THEN p_permission IN (
       'trails_create', 'trails_update', 'trails_delete',
-      'reports_create', 'reports_update', 'reports_delete',
+      'trail_condition_updates_create', 'trail_condition_updates_update', 'trail_condition_updates_delete',
       'trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
-      'trail_conditions_create', 'trail_conditions_update', 'trail_conditions_delete',
+      'trail_condition_tags_create', 'trail_condition_tags_update', 'trail_condition_tags_delete',
       'displays_create', 'displays_update', 'displays_delete',
       'roles_assign', 'roles_manage', 'members_manage'
     ) ELSE CASE p_permission
       WHEN 'trails_create' THEN r.trails_create WHEN 'trails_update' THEN r.trails_update WHEN 'trails_delete' THEN r.trails_delete
-      WHEN 'reports_create' THEN r.reports_create WHEN 'reports_update' THEN r.reports_update WHEN 'reports_delete' THEN r.reports_delete
+      WHEN 'trail_condition_updates_create' THEN r.trail_condition_updates_create WHEN 'trail_condition_updates_update' THEN r.trail_condition_updates_update WHEN 'trail_condition_updates_delete' THEN r.trail_condition_updates_delete
       WHEN 'trail_statuses_create' THEN r.trail_statuses_create WHEN 'trail_statuses_update' THEN r.trail_statuses_update WHEN 'trail_statuses_delete' THEN r.trail_statuses_delete
-      WHEN 'trail_conditions_create' THEN r.trail_conditions_create WHEN 'trail_conditions_update' THEN r.trail_conditions_update WHEN 'trail_conditions_delete' THEN r.trail_conditions_delete
+      WHEN 'trail_condition_tags_create' THEN r.trail_condition_tags_create WHEN 'trail_condition_tags_update' THEN r.trail_condition_tags_update WHEN 'trail_condition_tags_delete' THEN r.trail_condition_tags_delete
       WHEN 'displays_create' THEN r.displays_create WHEN 'displays_update' THEN r.displays_update WHEN 'displays_delete' THEN r.displays_delete
       WHEN 'roles_assign' THEN r.roles_assign WHEN 'roles_manage' THEN r.roles_manage WHEN 'members_manage' THEN r.members_manage
       ELSE false END END
@@ -86,7 +86,7 @@ DROP POLICY IF EXISTS multilingual_texts_insert ON multilingual_texts;
 CREATE POLICY multilingual_texts_insert ON multilingual_texts FOR INSERT WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(tenant_id)
   AND (organization_actor_role(tenant_id) = 'owner' OR organization_can(tenant_id, 'trails_create')
-    OR organization_can(tenant_id, 'trail_statuses_create') OR organization_can(tenant_id, 'trail_conditions_create')
+    OR organization_can(tenant_id, 'trail_statuses_create') OR organization_can(tenant_id, 'trail_condition_tags_create')
     OR organization_can(tenant_id, 'displays_create') OR organization_can(tenant_id, 'roles_manage')));
 DROP POLICY IF EXISTS multilingual_texts_update ON multilingual_texts;
 CREATE POLICY multilingual_texts_update ON multilingual_texts FOR UPDATE USING (
@@ -94,7 +94,7 @@ CREATE POLICY multilingual_texts_update ON multilingual_texts FOR UPDATE USING (
   AND (organization_actor_role(tenant_id) = 'owner'
     OR (organization_can(tenant_id, 'trails_update') AND EXISTS (SELECT 1 FROM trails t WHERE t.tenant_id = multilingual_texts.tenant_id AND t.name_id = multilingual_texts.id))
     OR (organization_can(tenant_id, 'trail_statuses_update') AND EXISTS (SELECT 1 FROM trail_statuses s WHERE s.tenant_id = multilingual_texts.tenant_id AND s.name_id = multilingual_texts.id))
-    OR (organization_can(tenant_id, 'trail_conditions_update') AND EXISTS (SELECT 1 FROM trail_conditions c WHERE c.tenant_id = multilingual_texts.tenant_id AND c.name_id = multilingual_texts.id))
+    OR (organization_can(tenant_id, 'trail_condition_tags_update') AND EXISTS (SELECT 1 FROM trail_condition_tags c WHERE c.tenant_id = multilingual_texts.tenant_id AND c.name_id = multilingual_texts.id))
     OR (organization_can(tenant_id, 'displays_update') AND EXISTS (SELECT 1 FROM displays d WHERE d.tenant_id = multilingual_texts.tenant_id AND d.name_id = multilingual_texts.id))
     OR (organization_can(tenant_id, 'roles_manage') AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = multilingual_texts.tenant_id AND r.name_id = multilingual_texts.id AND r.name IS NULL))
   )) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(tenant_id));
@@ -102,6 +102,6 @@ DROP POLICY IF EXISTS multilingual_texts_delete ON multilingual_texts;
 CREATE POLICY multilingual_texts_delete ON multilingual_texts FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(tenant_id) AND (
     organization_actor_role(tenant_id) = 'owner' OR organization_can(tenant_id, 'trail_statuses_delete')
-    OR organization_can(tenant_id, 'trail_conditions_delete') OR organization_can(tenant_id, 'displays_delete')
+    OR organization_can(tenant_id, 'trail_condition_tags_delete') OR organization_can(tenant_id, 'displays_delete')
     OR organization_can(tenant_id, 'roles_manage')));
 COMMIT;

@@ -13,7 +13,7 @@ const inputClass = "rounded-lg border border-stone-300 bg-white px-3 py-2 text-s
 const buttonClass = "rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-60";
 
 function permissionLabels(text: (typeof translations)[Locale]) {
-  const groups: Record<PermissionGroup, string> = { trails: text.trails, reports: text.trailConditionReports, trail_statuses: text.reportStatuses, trail_conditions: text.commentLabels, displays: text.displays };
+  const groups: Record<PermissionGroup, string> = { trails: text.trails, trail_condition_updates: text.trailConditionReports, trail_statuses: text.reportStatuses, trail_condition_tags: text.commentLabels, displays: text.displays };
   const actions: Record<PermissionAction, string> = { create: text.permissionCreate, update: text.permissionUpdate, delete: text.permissionDelete };
   return { groups, actions };
 }

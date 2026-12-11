@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getPublicTrailConditionReport } from "@/src/services/trail-reports/trail-condition-reports";
+import { getPublicTrailConditionUpdate } from "@/src/services/trails/trail-condition-updates";
 import { LocalTimestamp } from "../../components/local-timestamp";
 
 export default function PublicTrailPage({ params }: PageProps<"/trails/[trailId]">) {
@@ -14,7 +14,7 @@ export default function PublicTrailPage({ params }: PageProps<"/trails/[trailId]
 
 async function PublicTrail({ params }: { params: Promise<{ trailId: string }> }) {
   const { trailId } = await params;
-  const report = await getPublicTrailConditionReport(trailId);
+  const report = await getPublicTrailConditionUpdate(trailId);
   if (!report) notFound();
 
   const acceptLanguage = (await headers()).get("accept-language")?.toLowerCase() ?? "";
@@ -41,11 +41,11 @@ async function PublicTrail({ params }: { params: Promise<{ trailId: string }> })
               <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-600">{labels.status}</h2>
               <p className="mt-2 text-2xl font-semibold">{localized(report.statusEn, report.statusFr)}</p>
             </section>
-            {report.conditions.length > 0 && (
+            {report.conditionTags.length > 0 && (
               <section className="mt-6">
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-600">{labels.conditions}</h2>
                 <ul className="mt-3 flex flex-wrap gap-2">
-                  {report.conditions.map((condition, index) => (
+                  {report.conditionTags.map((condition, index) => (
                     <li key={`${condition.en ?? condition.fr ?? "condition"}-${index}`} className="rounded-full bg-emerald-50 px-3 py-1.5 text-sm text-emerald-900">
                       {localized(condition.en, condition.fr)}
                     </li>

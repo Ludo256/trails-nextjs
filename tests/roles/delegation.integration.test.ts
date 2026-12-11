@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { getMocks } from "../trail-reports/helpers/option-action-mocks";
-import { optionIntegrationFixture } from "../trail-reports/helpers/trail-options.integration";
+import { getMocks } from "../trails/helpers/option-action-mocks";
+import { optionIntegrationFixture } from "../trails/helpers/trail-options.integration";
 import { updateCustomRole, updateOrganization } from "@/app/actions/organizations";
 import { permissionKeys } from "@/src/lib/role-permissions";
 

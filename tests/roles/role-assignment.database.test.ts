@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, test } from "vitest";
-import { optionDatabaseFixture } from "../trail-reports/helpers/trail-options.database";
+import { optionDatabaseFixture } from "../trails/helpers/trail-options.database";
 
 describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("role assignment database policies", () => {
   const fixture = optionDatabaseFixture("trail_statuses");

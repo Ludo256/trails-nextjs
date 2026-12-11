@@ -18,7 +18,8 @@ their setup and execution needs. Authorization and validation should be tested
 at each boundary that enforces them, not only in unit tests.
 
 Under `tests/`, mirror the domain folders in `src/db/schema/` when practical:
-`trails`, `displays`, `trail-reports`, and `access-points`. Shared or cross-domain
+`trails`, `displays`, and `access-points`. Trail metadata, statuses, condition
+options, and condition updates belong to `trails`. Shared or cross-domain
 tests and fixtures may live outside a domain folder. Name Vitest tests with
 `.unit.test.ts`, `.database.test.ts`, `.integration.test.ts`, `.api.test.ts`,
 or `.e2e.test.ts` (or `.spec` instead of `.test`). Prefer a separate test file per schema module (for example

@@ -44,6 +44,14 @@ CREATE TABLE "verification" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "user_preferences" (
+	"user_id" text PRIMARY KEY,
+	"display_language" text DEFAULT 'en' NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "user_preferences_display_language_check" CHECK ("display_language" IN ('en', 'fr'))
+);
+--> statement-breakpoint
 CREATE TABLE "organization_memberships" (
 	"tenant_id" uuid,
 	"user_id" text,
@@ -80,18 +88,21 @@ CREATE TABLE "roles" (
 	"trails_create" boolean DEFAULT false NOT NULL,
 	"trails_update" boolean DEFAULT false NOT NULL,
 	"trails_delete" boolean DEFAULT false NOT NULL,
-	"reports_create" boolean DEFAULT false NOT NULL,
-	"reports_update" boolean DEFAULT false NOT NULL,
-	"reports_delete" boolean DEFAULT false NOT NULL,
-	"statuses_create" boolean DEFAULT false NOT NULL,
-	"statuses_update" boolean DEFAULT false NOT NULL,
-	"statuses_delete" boolean DEFAULT false NOT NULL,
-	"comments_create" boolean DEFAULT false NOT NULL,
-	"comments_update" boolean DEFAULT false NOT NULL,
-	"comments_delete" boolean DEFAULT false NOT NULL,
+	"trail_condition_updates_create" boolean DEFAULT false NOT NULL,
+	"trail_condition_updates_update" boolean DEFAULT false NOT NULL,
+	"trail_condition_updates_delete" boolean DEFAULT false NOT NULL,
+	"trail_statuses_create" boolean DEFAULT false NOT NULL,
+	"trail_statuses_update" boolean DEFAULT false NOT NULL,
+	"trail_statuses_delete" boolean DEFAULT false NOT NULL,
+	"trail_condition_tags_create" boolean DEFAULT false NOT NULL,
+	"trail_condition_tags_update" boolean DEFAULT false NOT NULL,
+	"trail_condition_tags_delete" boolean DEFAULT false NOT NULL,
 	"displays_create" boolean DEFAULT false NOT NULL,
 	"displays_update" boolean DEFAULT false NOT NULL,
 	"displays_delete" boolean DEFAULT false NOT NULL,
+	"roles_assign" boolean DEFAULT false NOT NULL,
+	"roles_manage" boolean DEFAULT false NOT NULL,
+	"members_manage" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "roles_tenant_id_id_key" UNIQUE("tenant_id","id"),
 	CONSTRAINT "roles_owner_or_custom_check" CHECK (("name" IS NOT DISTINCT FROM 'owner' AND "name_id" IS NULL)
         OR ("name" IS NULL AND "name_id" IS NOT NULL))
@@ -114,6 +125,8 @@ CREATE TABLE "invitations" (
 	"role_id" uuid,
 	"token_hash" text NOT NULL UNIQUE,
 	"invited_by" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now(),
+	"revoked_at" timestamp with time zone,
 	"expires_at" timestamp with time zone NOT NULL,
 	"accepted_at" timestamp with time zone
 );
@@ -139,39 +152,39 @@ CREATE TABLE "trails" (
 );
 --> statement-breakpoint
 ALTER TABLE "trails" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE TABLE "conditions" (
+CREATE TABLE "trail_condition_tags" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"tenant_id" uuid NOT NULL,
-	"name_id" uuid NOT NULL CONSTRAINT "conditions_name_id_key" UNIQUE,
-	CONSTRAINT "conditions_tenant_id_id_key" UNIQUE("tenant_id","id")
+	"name_id" uuid NOT NULL CONSTRAINT "trail_condition_tags_name_id_key" UNIQUE,
+	CONSTRAINT "trail_condition_tags_tenant_id_id_key" UNIQUE("tenant_id","id")
 );
 --> statement-breakpoint
-ALTER TABLE "conditions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE TABLE "statuses" (
+ALTER TABLE "trail_condition_tags" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "trail_statuses" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"tenant_id" uuid NOT NULL,
-	"name_id" uuid NOT NULL CONSTRAINT "statuses_name_id_key" UNIQUE,
-	CONSTRAINT "statuses_tenant_id_id_key" UNIQUE("tenant_id","id")
+	"name_id" uuid NOT NULL CONSTRAINT "trail_statuses_name_id_key" UNIQUE,
+	CONSTRAINT "trail_statuses_tenant_id_id_key" UNIQUE("tenant_id","id")
 );
 --> statement-breakpoint
-ALTER TABLE "statuses" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE TABLE "scheduled_action_conditions" (
+ALTER TABLE "trail_statuses" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "scheduled_action_tags" (
 	"tenant_id" uuid,
 	"action_id" uuid,
-	"condition_id" uuid,
+	"condition_tag_id" uuid,
 	"operation" text NOT NULL,
-	CONSTRAINT "scheduled_action_conditions_pkey" PRIMARY KEY("tenant_id","action_id","condition_id"),
-	CONSTRAINT "scheduled_action_conditions_operation_check" CHECK ("operation" IN ('add', 'remove'))
+	CONSTRAINT "scheduled_action_tags_pkey" PRIMARY KEY("tenant_id","action_id","condition_tag_id"),
+	CONSTRAINT "scheduled_action_tags_operation_check" CHECK ("operation" IN ('add', 'remove'))
 );
 --> statement-breakpoint
-ALTER TABLE "scheduled_action_conditions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "scheduled_action_tags" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "scheduled_actions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"sequence" bigint UNIQUE GENERATED ALWAYS AS IDENTITY (sequence name "scheduled_actions_sequence_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"tenant_id" uuid NOT NULL,
 	"trail_id" uuid NOT NULL,
 	"status_id" uuid,
-	"reset_conditions" boolean DEFAULT false NOT NULL,
+	"reset_condition_tags" boolean DEFAULT false NOT NULL,
 	"author_id" text,
 	"description" text,
 	"effective_at" timestamp with time zone NOT NULL,
@@ -182,15 +195,15 @@ CREATE TABLE "scheduled_actions" (
 );
 --> statement-breakpoint
 ALTER TABLE "scheduled_actions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE TABLE "report_conditions" (
+CREATE TABLE "trail_condition_update_tags" (
 	"tenant_id" uuid,
-	"report_id" uuid,
-	"condition_id" uuid,
-	CONSTRAINT "report_conditions_pkey" PRIMARY KEY("tenant_id","report_id","condition_id")
+	"condition_update_id" uuid,
+	"condition_tag_id" uuid,
+	CONSTRAINT "trail_condition_update_tags_pkey" PRIMARY KEY("tenant_id","condition_update_id","condition_tag_id")
 );
 --> statement-breakpoint
-ALTER TABLE "report_conditions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE TABLE "reports" (
+ALTER TABLE "trail_condition_update_tags" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "trail_condition_updates" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"tenant_id" uuid NOT NULL,
 	"trail_id" uuid NOT NULL,
@@ -201,10 +214,10 @@ CREATE TABLE "reports" (
 	"description" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "reports_tenant_id_id_key" UNIQUE("tenant_id","id")
+	CONSTRAINT "trail_condition_updates_tenant_id_id_key" UNIQUE("tenant_id","id")
 );
 --> statement-breakpoint
-ALTER TABLE "reports" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "trail_condition_updates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "display_trails" (
 	"tenant_id" uuid,
 	"display_id" uuid,
@@ -272,17 +285,17 @@ CREATE INDEX "organization_memberships_user_id_idx" ON "organization_memberships
 CREATE UNIQUE INDEX "roles_one_owner_per_tenant" ON "roles" ("tenant_id") WHERE "name" = 'owner';--> statement-breakpoint
 CREATE INDEX "user_roles_role_id_idx" ON "user_roles" ("tenant_id","role_id");--> statement-breakpoint
 CREATE INDEX "trails_parent_idx" ON "trails" ("tenant_id","parent_id");--> statement-breakpoint
-CREATE INDEX "conditions_name_id_idx" ON "conditions" ("tenant_id","name_id");--> statement-breakpoint
-CREATE INDEX "statuses_name_id_idx" ON "statuses" ("tenant_id","name_id");--> statement-breakpoint
-CREATE INDEX "scheduled_action_conditions_condition_id_idx" ON "scheduled_action_conditions" ("tenant_id","condition_id");--> statement-breakpoint
+CREATE INDEX "trail_condition_tags_name_id_idx" ON "trail_condition_tags" ("tenant_id","name_id");--> statement-breakpoint
+CREATE INDEX "trail_statuses_name_id_idx" ON "trail_statuses" ("tenant_id","name_id");--> statement-breakpoint
+CREATE INDEX "scheduled_action_tags_tag_id_idx" ON "scheduled_action_tags" ("tenant_id","condition_tag_id");--> statement-breakpoint
 CREATE INDEX "scheduled_actions_due_idx" ON "scheduled_actions" ("tenant_id","applied_at","effective_at");--> statement-breakpoint
 CREATE INDEX "scheduled_actions_trail_order_idx" ON "scheduled_actions" ("tenant_id","trail_id","effective_at","sequence");--> statement-breakpoint
 CREATE INDEX "scheduled_actions_status_id_idx" ON "scheduled_actions" ("tenant_id","status_id");--> statement-breakpoint
 CREATE INDEX "scheduled_actions_author_id_idx" ON "scheduled_actions" ("tenant_id","author_id");--> statement-breakpoint
-CREATE INDEX "report_conditions_condition_id_idx" ON "report_conditions" ("tenant_id","condition_id");--> statement-breakpoint
-CREATE INDEX "reports_trail_effective_at_idx" ON "reports" ("tenant_id","trail_id","effective_at");--> statement-breakpoint
-CREATE INDEX "reports_status_id_idx" ON "reports" ("tenant_id","status_id");--> statement-breakpoint
-CREATE INDEX "reports_author_id_idx" ON "reports" ("tenant_id","author_id");--> statement-breakpoint
+CREATE INDEX "trail_condition_update_tags_tag_id_idx" ON "trail_condition_update_tags" ("tenant_id","condition_tag_id");--> statement-breakpoint
+CREATE INDEX "trail_condition_updates_trail_effective_at_idx" ON "trail_condition_updates" ("tenant_id","trail_id","effective_at");--> statement-breakpoint
+CREATE INDEX "trail_condition_updates_status_id_idx" ON "trail_condition_updates" ("tenant_id","status_id");--> statement-breakpoint
+CREATE INDEX "trail_condition_updates_author_id_idx" ON "trail_condition_updates" ("tenant_id","author_id");--> statement-breakpoint
 CREATE INDEX "display_trails_trail_id_idx" ON "display_trails" ("tenant_id","trail_id");--> statement-breakpoint
 CREATE INDEX "display_trails_order_idx" ON "display_trails" ("tenant_id","display_id","position");--> statement-breakpoint
 CREATE INDEX "authentication_audit_events_actor_idx" ON "authentication_audit_events" ("actor_id","occurred_at");--> statement-breakpoint
@@ -292,6 +305,7 @@ CREATE INDEX "data_audit_events_entity_idx" ON "data_audit_events" ("entity_type
 CREATE INDEX "data_audit_events_actor_idx" ON "data_audit_events" ("actor_id","occurred_at");--> statement-breakpoint
 ALTER TABLE "account" ADD CONSTRAINT "account_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "user_preferences" ADD CONSTRAINT "user_preferences_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "organization_memberships" ADD CONSTRAINT "organization_memberships_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "organization_memberships" ADD CONSTRAINT "organization_memberships_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "multilingual_texts" ADD CONSTRAINT "multilingual_texts_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
@@ -307,25 +321,25 @@ ALTER TABLE "invitations" ADD CONSTRAINT "invitations_role_fkey" FOREIGN KEY ("t
 ALTER TABLE "trails" ADD CONSTRAINT "trails_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "trails" ADD CONSTRAINT "trails_name_fkey" FOREIGN KEY ("tenant_id","name_id") REFERENCES "multilingual_texts"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
 ALTER TABLE "trails" ADD CONSTRAINT "trails_parent_fkey" FOREIGN KEY ("tenant_id","parent_id") REFERENCES "trails"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
-ALTER TABLE "conditions" ADD CONSTRAINT "conditions_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "conditions" ADD CONSTRAINT "conditions_name_fkey" FOREIGN KEY ("tenant_id","name_id") REFERENCES "multilingual_texts"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
-ALTER TABLE "statuses" ADD CONSTRAINT "statuses_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "statuses" ADD CONSTRAINT "statuses_name_fkey" FOREIGN KEY ("tenant_id","name_id") REFERENCES "multilingual_texts"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
-ALTER TABLE "scheduled_action_conditions" ADD CONSTRAINT "scheduled_action_conditions_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "scheduled_action_conditions" ADD CONSTRAINT "scheduled_action_conditions_action_fkey" FOREIGN KEY ("tenant_id","action_id") REFERENCES "scheduled_actions"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "scheduled_action_conditions" ADD CONSTRAINT "scheduled_action_conditions_condition_fkey" FOREIGN KEY ("tenant_id","condition_id") REFERENCES "conditions"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "trail_condition_tags" ADD CONSTRAINT "trail_condition_tags_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "trail_condition_tags" ADD CONSTRAINT "trail_condition_tags_name_fkey" FOREIGN KEY ("tenant_id","name_id") REFERENCES "multilingual_texts"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "trail_statuses" ADD CONSTRAINT "trail_statuses_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "trail_statuses" ADD CONSTRAINT "trail_statuses_name_fkey" FOREIGN KEY ("tenant_id","name_id") REFERENCES "multilingual_texts"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "scheduled_action_tags" ADD CONSTRAINT "scheduled_action_tags_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "scheduled_action_tags" ADD CONSTRAINT "scheduled_action_tags_action_fkey" FOREIGN KEY ("tenant_id","action_id") REFERENCES "scheduled_actions"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "scheduled_action_tags" ADD CONSTRAINT "scheduled_action_tags_tag_fkey" FOREIGN KEY ("tenant_id","condition_tag_id") REFERENCES "trail_condition_tags"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
 ALTER TABLE "scheduled_actions" ADD CONSTRAINT "scheduled_actions_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "scheduled_actions" ADD CONSTRAINT "scheduled_actions_author_id_user_id_fkey" FOREIGN KEY ("author_id") REFERENCES "user"("id") ON DELETE SET NULL;--> statement-breakpoint
 ALTER TABLE "scheduled_actions" ADD CONSTRAINT "scheduled_actions_trail_fkey" FOREIGN KEY ("tenant_id","trail_id") REFERENCES "trails"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "scheduled_actions" ADD CONSTRAINT "scheduled_actions_status_fkey" FOREIGN KEY ("tenant_id","status_id") REFERENCES "statuses"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
-ALTER TABLE "report_conditions" ADD CONSTRAINT "report_conditions_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "report_conditions" ADD CONSTRAINT "report_conditions_report_fkey" FOREIGN KEY ("tenant_id","report_id") REFERENCES "reports"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "report_conditions" ADD CONSTRAINT "report_conditions_condition_fkey" FOREIGN KEY ("tenant_id","condition_id") REFERENCES "conditions"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
-ALTER TABLE "reports" ADD CONSTRAINT "reports_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "reports" ADD CONSTRAINT "reports_author_id_user_id_fkey" FOREIGN KEY ("author_id") REFERENCES "user"("id") ON DELETE SET NULL;--> statement-breakpoint
-ALTER TABLE "reports" ADD CONSTRAINT "reports_trail_fkey" FOREIGN KEY ("tenant_id","trail_id") REFERENCES "trails"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "reports" ADD CONSTRAINT "reports_action_fkey" FOREIGN KEY ("tenant_id","action_id","trail_id") REFERENCES "scheduled_actions"("tenant_id","id","trail_id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "reports" ADD CONSTRAINT "reports_status_fkey" FOREIGN KEY ("tenant_id","status_id") REFERENCES "statuses"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "scheduled_actions" ADD CONSTRAINT "scheduled_actions_status_fkey" FOREIGN KEY ("tenant_id","status_id") REFERENCES "trail_statuses"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "trail_condition_update_tags" ADD CONSTRAINT "trail_condition_update_tags_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "trail_condition_update_tags" ADD CONSTRAINT "trail_condition_update_tags_update_fkey" FOREIGN KEY ("tenant_id","condition_update_id") REFERENCES "trail_condition_updates"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "trail_condition_update_tags" ADD CONSTRAINT "trail_condition_update_tags_tag_fkey" FOREIGN KEY ("tenant_id","condition_tag_id") REFERENCES "trail_condition_tags"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "trail_condition_updates" ADD CONSTRAINT "trail_condition_updates_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "trail_condition_updates" ADD CONSTRAINT "trail_condition_updates_author_id_user_id_fkey" FOREIGN KEY ("author_id") REFERENCES "user"("id") ON DELETE SET NULL;--> statement-breakpoint
+ALTER TABLE "trail_condition_updates" ADD CONSTRAINT "trail_condition_updates_trail_fkey" FOREIGN KEY ("tenant_id","trail_id") REFERENCES "trails"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "trail_condition_updates" ADD CONSTRAINT "trail_condition_updates_action_fkey" FOREIGN KEY ("tenant_id","action_id","trail_id") REFERENCES "scheduled_actions"("tenant_id","id","trail_id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "trail_condition_updates" ADD CONSTRAINT "trail_condition_updates_status_fkey" FOREIGN KEY ("tenant_id","status_id") REFERENCES "trail_statuses"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
 ALTER TABLE "display_trails" ADD CONSTRAINT "display_trails_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "display_trails" ADD CONSTRAINT "display_trails_display_fkey" FOREIGN KEY ("tenant_id","display_id") REFERENCES "displays"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "display_trails" ADD CONSTRAINT "display_trails_trail_fkey" FOREIGN KEY ("tenant_id","trail_id") REFERENCES "trails"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
@@ -336,8 +350,9 @@ CREATE POLICY "memberships_select" ON "organization_memberships" AS PERMISSIVE F
 CREATE POLICY "memberships_insert" ON "organization_memberships" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("organization_memberships"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
         AND organization_actor_role("organization_memberships"."tenant_id") = 'owner');--> statement-breakpoint
 CREATE POLICY "memberships_delete" ON "organization_memberships" AS PERMISSIVE FOR DELETE TO public USING ("organization_memberships"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role("organization_memberships"."tenant_id") = 'owner'
-        AND organization_user_role("organization_memberships"."tenant_id", "organization_memberships"."user_id") IS DISTINCT FROM 'owner');--> statement-breakpoint
+        AND organization_can("organization_memberships"."tenant_id", 'members_manage')
+        AND (organization_user_role("organization_memberships"."tenant_id", "organization_memberships"."user_id") IS DISTINCT FROM 'owner'
+          OR organization_actor_role("organization_memberships"."tenant_id") = 'owner'));--> statement-breakpoint
 CREATE POLICY "organizations_select" ON "organizations" AS PERMISSIVE FOR SELECT TO public USING ("organizations"."id" = nullif(current_setting('app.tenant_id', true), '')::uuid
         AND organization_member("organizations"."id"));--> statement-breakpoint
 CREATE POLICY "organizations_update" ON "organizations" AS PERMISSIVE FOR UPDATE TO public USING ("organizations"."id" = nullif(current_setting('app.tenant_id', true), '')::uuid
@@ -358,7 +373,8 @@ CREATE POLICY "multilingual_texts_insert" ON "multilingual_texts" AS PERMISSIVE 
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
     )
       AND (organization_actor_role("multilingual_texts"."tenant_id") = 'owner' OR organization_can("multilingual_texts"."tenant_id", 'trails_create')
-        OR organization_can("multilingual_texts"."tenant_id", 'statuses_create') OR organization_can("multilingual_texts"."tenant_id", 'comments_create')));--> statement-breakpoint
+        OR organization_can("multilingual_texts"."tenant_id", 'trail_statuses_create') OR organization_can("multilingual_texts"."tenant_id", 'trail_condition_tags_create')
+        OR organization_can("multilingual_texts"."tenant_id", 'displays_create') OR organization_can("multilingual_texts"."tenant_id", 'roles_manage')));--> statement-breakpoint
 CREATE POLICY "multilingual_texts_update" ON "multilingual_texts" AS PERMISSIVE FOR UPDATE TO public USING ("multilingual_texts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
@@ -368,8 +384,10 @@ CREATE POLICY "multilingual_texts_update" ON "multilingual_texts" AS PERMISSIVE 
     ) AND
       (organization_actor_role("multilingual_texts"."tenant_id") = 'owner'
         OR (organization_can("multilingual_texts"."tenant_id", 'trails_update') AND EXISTS (SELECT 1 FROM trails t WHERE t.tenant_id = "multilingual_texts"."tenant_id" AND t.name_id = "multilingual_texts"."id"))
-        OR (organization_can("multilingual_texts"."tenant_id", 'statuses_update') AND EXISTS (SELECT 1 FROM statuses s WHERE s.tenant_id = "multilingual_texts"."tenant_id" AND s.name_id = "multilingual_texts"."id"))
-        OR (organization_can("multilingual_texts"."tenant_id", 'comments_update') AND EXISTS (SELECT 1 FROM conditions c WHERE c.tenant_id = "multilingual_texts"."tenant_id" AND c.name_id = "multilingual_texts"."id")))) WITH CHECK ("multilingual_texts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+        OR (organization_can("multilingual_texts"."tenant_id", 'trail_statuses_update') AND EXISTS (SELECT 1 FROM trail_statuses s WHERE s.tenant_id = "multilingual_texts"."tenant_id" AND s.name_id = "multilingual_texts"."id"))
+        OR (organization_can("multilingual_texts"."tenant_id", 'trail_condition_tags_update') AND EXISTS (SELECT 1 FROM trail_condition_tags c WHERE c.tenant_id = "multilingual_texts"."tenant_id" AND c.name_id = "multilingual_texts"."id"))
+        OR (organization_can("multilingual_texts"."tenant_id", 'displays_update') AND EXISTS (SELECT 1 FROM displays d WHERE d.tenant_id = "multilingual_texts"."tenant_id" AND d.name_id = "multilingual_texts"."id"))
+        OR (organization_can("multilingual_texts"."tenant_id", 'roles_manage') AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = "multilingual_texts"."tenant_id" AND r.name_id = "multilingual_texts"."id" AND r.name IS NULL)))) WITH CHECK ("multilingual_texts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
@@ -383,29 +401,44 @@ CREATE POLICY "multilingual_texts_delete" ON "multilingual_texts" AS PERMISSIVE 
       WHERE organization_memberships.tenant_id = "multilingual_texts"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
     ) AND
-      (organization_actor_role("multilingual_texts"."tenant_id") = 'owner' OR organization_can("multilingual_texts"."tenant_id", 'statuses_delete') OR organization_can("multilingual_texts"."tenant_id", 'comments_delete')));--> statement-breakpoint
+      (organization_actor_role("multilingual_texts"."tenant_id") = 'owner' OR organization_can("multilingual_texts"."tenant_id", 'trail_statuses_delete') OR organization_can("multilingual_texts"."tenant_id", 'trail_condition_tags_delete') OR organization_can("multilingual_texts"."tenant_id", 'displays_delete') OR organization_can("multilingual_texts"."tenant_id", 'roles_manage')));--> statement-breakpoint
 CREATE POLICY "roles_select" ON "roles" AS PERMISSIVE FOR SELECT TO public USING ("roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member("roles"."tenant_id"));--> statement-breakpoint
 CREATE POLICY "roles_insert" ON "roles" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role("roles"."tenant_id") = 'owner' AND "roles"."name" IS NULL);--> statement-breakpoint
+        AND organization_can("roles"."tenant_id", 'roles_manage') AND "roles"."name" IS NULL AND organization_can_grant_permissions("roles"."tenant_id", to_jsonb(roles)));--> statement-breakpoint
 CREATE POLICY "roles_update" ON "roles" AS PERMISSIVE FOR UPDATE TO public USING ("roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role("roles"."tenant_id") = 'owner' AND "roles"."name" IS NULL) WITH CHECK ("roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role("roles"."tenant_id") = 'owner' AND "roles"."name" IS NULL);--> statement-breakpoint
+        AND organization_can("roles"."tenant_id", 'roles_manage') AND "roles"."name" IS NULL) WITH CHECK ("roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND organization_can("roles"."tenant_id", 'roles_manage') AND "roles"."name" IS NULL AND organization_can_grant_permissions("roles"."tenant_id", to_jsonb(roles))
+            AND organization_role_edit_allowed("roles"."tenant_id", "roles"."id", to_jsonb(roles)));--> statement-breakpoint
 CREATE POLICY "roles_delete" ON "roles" AS PERMISSIVE FOR DELETE TO public USING ("roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role("roles"."tenant_id") = 'owner' AND "roles"."name" IS NULL);--> statement-breakpoint
+        AND organization_can("roles"."tenant_id", 'roles_manage') AND "roles"."name" IS NULL);--> statement-breakpoint
 CREATE POLICY "user_roles_select" ON "user_roles" AS PERMISSIVE FOR SELECT TO public USING ("user_roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member("user_roles"."tenant_id"));--> statement-breakpoint
 CREATE POLICY "user_roles_insert" ON "user_roles" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("user_roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role("user_roles"."tenant_id") = 'owner'
-        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = "user_roles"."tenant_id" AND r.id = "user_roles"."role_id" AND r.name IS NULL));--> statement-breakpoint
+        AND organization_can("user_roles"."tenant_id", 'roles_assign')
+        AND "user_roles"."user_id" <> nullif(current_setting('app.user_id', true), '')
+        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = "user_roles"."tenant_id" AND r.id = "user_roles"."role_id"
+          AND (r.name IS NULL OR organization_actor_role("user_roles"."tenant_id") = 'owner')
+          AND organization_can_grant_permissions(r.tenant_id, to_jsonb(r))));--> statement-breakpoint
 CREATE POLICY "user_roles_delete" ON "user_roles" AS PERMISSIVE FOR DELETE TO public USING ("user_roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role("user_roles"."tenant_id") = 'owner'
-        AND organization_user_role("user_roles"."tenant_id", "user_roles"."user_id") IS DISTINCT FROM 'owner');--> statement-breakpoint
+        AND organization_can("user_roles"."tenant_id", 'roles_assign')
+        AND (organization_user_role("user_roles"."tenant_id", "user_roles"."user_id") IS DISTINCT FROM 'owner'
+          OR organization_actor_role("user_roles"."tenant_id") = 'owner'));--> statement-breakpoint
+CREATE POLICY "user_roles_update" ON "user_roles" AS PERMISSIVE FOR UPDATE TO public USING ("user_roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND organization_can("user_roles"."tenant_id", 'roles_assign')
+        AND (organization_user_role("user_roles"."tenant_id", "user_roles"."user_id") IS DISTINCT FROM 'owner'
+          OR organization_actor_role("user_roles"."tenant_id") = 'owner')) WITH CHECK ("user_roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND organization_can("user_roles"."tenant_id", 'roles_assign')
+        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = "user_roles"."tenant_id" AND r.id = "user_roles"."role_id"
+          AND (r.name IS NULL OR (organization_actor_role("user_roles"."tenant_id") = 'owner'
+            AND ("user_roles"."user_id" <> nullif(current_setting('app.user_id', true), '')
+              OR organization_user_role("user_roles"."tenant_id", "user_roles"."user_id") = 'owner')))
+          AND organization_can_grant_permissions(r.tenant_id, to_jsonb(r))));--> statement-breakpoint
 CREATE POLICY "invitations_insert" ON "invitations" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("invitations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
         AND "invitations"."invited_by" = nullif(current_setting('app.user_id', true), '')
-        AND organization_actor_role("invitations"."tenant_id") = 'owner'
-        AND ("invitations"."role_id" IS NULL OR EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = "invitations"."tenant_id" AND r.id = "invitations"."role_id" AND r.name IS NULL)));--> statement-breakpoint
-CREATE POLICY "invitations_select" ON "invitations" AS PERMISSIVE FOR SELECT TO public USING ("invitations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_actor_role("invitations"."tenant_id") = 'owner');--> statement-breakpoint
+        AND organization_can("invitations"."tenant_id", 'members_manage')
+        AND ("invitations"."role_id" IS NULL OR (organization_can("invitations"."tenant_id", 'roles_assign') AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = "invitations"."tenant_id" AND r.id = "invitations"."role_id" AND r.name IS NULL AND organization_can_grant_permissions(r.tenant_id, to_jsonb(r))))));--> statement-breakpoint
+CREATE POLICY "invitations_select" ON "invitations" AS PERMISSIVE FOR SELECT TO public USING ("invitations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid AND (organization_can("invitations"."tenant_id", 'members_manage') OR organization_can("invitations"."tenant_id", 'roles_manage')));--> statement-breakpoint
 CREATE POLICY "invitations_delete" ON "invitations" AS PERMISSIVE FOR DELETE TO public USING ("invitations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-        AND organization_actor_role("invitations"."tenant_id") = 'owner' AND ("invitations"."accepted_at" IS NOT NULL OR "invitations"."expires_at" <= now()));--> statement-breakpoint
+        AND organization_can("invitations"."tenant_id", 'roles_manage') AND ("invitations"."accepted_at" IS NOT NULL OR "invitations"."expires_at" <= now()));--> statement-breakpoint
 CREATE POLICY "trails_select" ON "trails" AS PERMISSIVE FOR SELECT TO public USING ("trails"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
@@ -436,108 +469,108 @@ CREATE POLICY "trails_update" ON "trails" AS PERMISSIVE FOR UPDATE TO public USI
     ) AND
         (("trails"."archived_at" IS NULL AND organization_can("trails"."tenant_id", 'trails_update'))
           OR ("trails"."archived_at" IS NOT NULL AND organization_can("trails"."tenant_id", 'trails_delete'))));--> statement-breakpoint
-CREATE POLICY "conditions_select" ON "conditions" AS PERMISSIVE FOR SELECT TO public USING ("conditions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+CREATE POLICY "trail_condition_tags_select" ON "trail_condition_tags" AS PERMISSIVE FOR SELECT TO public USING ("trail_condition_tags"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "conditions"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_tags"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
     ));--> statement-breakpoint
-CREATE POLICY "conditions_insert" ON "conditions" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("conditions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+CREATE POLICY "trail_condition_tags_insert" ON "trail_condition_tags" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("trail_condition_tags"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "conditions"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_tags"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("conditions"."tenant_id", 'comments_create'));--> statement-breakpoint
-CREATE POLICY "conditions_update" ON "conditions" AS PERMISSIVE FOR UPDATE TO public USING ("conditions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    ) AND organization_can("trail_condition_tags"."tenant_id", 'trail_condition_tags_create'));--> statement-breakpoint
+CREATE POLICY "trail_condition_tags_update" ON "trail_condition_tags" AS PERMISSIVE FOR UPDATE TO public USING ("trail_condition_tags"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "conditions"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_tags"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("conditions"."tenant_id", 'comments_update')) WITH CHECK ("conditions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    ) AND organization_can("trail_condition_tags"."tenant_id", 'trail_condition_tags_update')) WITH CHECK ("trail_condition_tags"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "conditions"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_tags"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("conditions"."tenant_id", 'comments_update'));--> statement-breakpoint
-CREATE POLICY "conditions_delete" ON "conditions" AS PERMISSIVE FOR DELETE TO public USING ("conditions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    ) AND organization_can("trail_condition_tags"."tenant_id", 'trail_condition_tags_update'));--> statement-breakpoint
+CREATE POLICY "trail_condition_tags_delete" ON "trail_condition_tags" AS PERMISSIVE FOR DELETE TO public USING ("trail_condition_tags"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "conditions"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_tags"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("conditions"."tenant_id", 'comments_delete'));--> statement-breakpoint
-CREATE POLICY "statuses_select" ON "statuses" AS PERMISSIVE FOR SELECT TO public USING ("statuses"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    ) AND organization_can("trail_condition_tags"."tenant_id", 'trail_condition_tags_delete'));--> statement-breakpoint
+CREATE POLICY "trail_statuses_select" ON "trail_statuses" AS PERMISSIVE FOR SELECT TO public USING ("trail_statuses"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "statuses"."tenant_id"
-        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ));--> statement-breakpoint
-CREATE POLICY "statuses_insert" ON "statuses" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("statuses"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-    AND EXISTS (
-      SELECT 1
-      FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "statuses"."tenant_id"
-        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("statuses"."tenant_id", 'statuses_create'));--> statement-breakpoint
-CREATE POLICY "statuses_update" ON "statuses" AS PERMISSIVE FOR UPDATE TO public USING ("statuses"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-    AND EXISTS (
-      SELECT 1
-      FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "statuses"."tenant_id"
-        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("statuses"."tenant_id", 'statuses_update')) WITH CHECK ("statuses"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-    AND EXISTS (
-      SELECT 1
-      FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "statuses"."tenant_id"
-        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("statuses"."tenant_id", 'statuses_update'));--> statement-breakpoint
-CREATE POLICY "statuses_delete" ON "statuses" AS PERMISSIVE FOR DELETE TO public USING ("statuses"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-    AND EXISTS (
-      SELECT 1
-      FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "statuses"."tenant_id"
-        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("statuses"."tenant_id", 'statuses_delete'));--> statement-breakpoint
-CREATE POLICY "scheduled_action_conditions_select" ON "scheduled_action_conditions" AS PERMISSIVE FOR SELECT TO public USING ("scheduled_action_conditions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
-    AND EXISTS (
-      SELECT 1
-      FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "scheduled_action_conditions"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_statuses"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
     ));--> statement-breakpoint
-CREATE POLICY "scheduled_action_conditions_insert" ON "scheduled_action_conditions" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("scheduled_action_conditions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+CREATE POLICY "trail_statuses_insert" ON "trail_statuses" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("trail_statuses"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "scheduled_action_conditions"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_statuses"."tenant_id"
+        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
+    ) AND organization_can("trail_statuses"."tenant_id", 'trail_statuses_create'));--> statement-breakpoint
+CREATE POLICY "trail_statuses_update" ON "trail_statuses" AS PERMISSIVE FOR UPDATE TO public USING ("trail_statuses"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    AND EXISTS (
+      SELECT 1
+      FROM organization_memberships
+      WHERE organization_memberships.tenant_id = "trail_statuses"."tenant_id"
+        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
+    ) AND organization_can("trail_statuses"."tenant_id", 'trail_statuses_update')) WITH CHECK ("trail_statuses"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    AND EXISTS (
+      SELECT 1
+      FROM organization_memberships
+      WHERE organization_memberships.tenant_id = "trail_statuses"."tenant_id"
+        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
+    ) AND organization_can("trail_statuses"."tenant_id", 'trail_statuses_update'));--> statement-breakpoint
+CREATE POLICY "trail_statuses_delete" ON "trail_statuses" AS PERMISSIVE FOR DELETE TO public USING ("trail_statuses"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    AND EXISTS (
+      SELECT 1
+      FROM organization_memberships
+      WHERE organization_memberships.tenant_id = "trail_statuses"."tenant_id"
+        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
+    ) AND organization_can("trail_statuses"."tenant_id", 'trail_statuses_delete'));--> statement-breakpoint
+CREATE POLICY "scheduled_action_tags_select" ON "scheduled_action_tags" AS PERMISSIVE FOR SELECT TO public USING ("scheduled_action_tags"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    AND EXISTS (
+      SELECT 1
+      FROM organization_memberships
+      WHERE organization_memberships.tenant_id = "scheduled_action_tags"."tenant_id"
+        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
+    ));--> statement-breakpoint
+CREATE POLICY "scheduled_action_tags_insert" ON "scheduled_action_tags" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("scheduled_action_tags"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    AND EXISTS (
+      SELECT 1
+      FROM organization_memberships
+      WHERE organization_memberships.tenant_id = "scheduled_action_tags"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
     ) AND (
-        (organization_can("scheduled_action_conditions"."tenant_id", 'reports_create') AND
-          EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "scheduled_action_conditions"."tenant_id"
-            AND a.id = "scheduled_action_conditions"."action_id"
+        (organization_can("scheduled_action_tags"."tenant_id", 'trail_condition_updates_create') AND
+          EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "scheduled_action_tags"."tenant_id"
+            AND a.id = "scheduled_action_tags"."action_id"
             AND a.author_id = nullif(current_setting('app.user_id', true), '')
             AND a.created_at = transaction_timestamp()))
-        OR (organization_can("scheduled_action_conditions"."tenant_id", 'reports_update') AND
-          EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "scheduled_action_conditions"."tenant_id"
-            AND a.id = "scheduled_action_conditions"."action_id" AND a.applied_at IS NULL AND a.effective_at > now()
+        OR (organization_can("scheduled_action_tags"."tenant_id", 'trail_condition_updates_update') AND
+          EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "scheduled_action_tags"."tenant_id"
+            AND a.id = "scheduled_action_tags"."action_id" AND a.applied_at IS NULL AND a.effective_at > now()
             )
         )
       ));--> statement-breakpoint
-CREATE POLICY "scheduled_action_conditions_delete" ON "scheduled_action_conditions" AS PERMISSIVE FOR DELETE TO public USING ("scheduled_action_conditions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+CREATE POLICY "scheduled_action_tags_delete" ON "scheduled_action_tags" AS PERMISSIVE FOR DELETE TO public USING ("scheduled_action_tags"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "scheduled_action_conditions"."tenant_id"
+      WHERE organization_memberships.tenant_id = "scheduled_action_tags"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("scheduled_action_conditions"."tenant_id", 'reports_update')
-        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "scheduled_action_conditions"."tenant_id"
-          AND a.id = "scheduled_action_conditions"."action_id" AND a.applied_at IS NULL AND a.effective_at > now()));--> statement-breakpoint
+    ) AND organization_can("scheduled_action_tags"."tenant_id", 'trail_condition_updates_update')
+        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "scheduled_action_tags"."tenant_id"
+          AND a.id = "scheduled_action_tags"."action_id" AND a.applied_at IS NULL AND a.effective_at > now()));--> statement-breakpoint
 CREATE POLICY "scheduled_actions_select" ON "scheduled_actions" AS PERMISSIVE FOR SELECT TO public USING ("scheduled_actions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
@@ -551,7 +584,7 @@ CREATE POLICY "scheduled_actions_insert" ON "scheduled_actions" AS PERMISSIVE FO
       FROM organization_memberships
       WHERE organization_memberships.tenant_id = "scheduled_actions"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("scheduled_actions"."tenant_id", 'reports_create')
+    ) AND organization_can("scheduled_actions"."tenant_id", 'trail_condition_updates_create')
         AND "scheduled_actions"."author_id" = nullif(current_setting('app.user_id', true), '')
         AND "scheduled_actions"."applied_at" IS NOT NULL AND "scheduled_actions"."effective_at" <= "scheduled_actions"."applied_at"
         AND "scheduled_actions"."applied_at" <= clock_timestamp() AND "scheduled_actions"."status_id" IS NOT NULL);--> statement-breakpoint
@@ -561,14 +594,14 @@ CREATE POLICY "scheduled_actions_update" ON "scheduled_actions" AS PERMISSIVE FO
       FROM organization_memberships
       WHERE organization_memberships.tenant_id = "scheduled_actions"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("scheduled_actions"."tenant_id", 'reports_update')
+    ) AND organization_can("scheduled_actions"."tenant_id", 'trail_condition_updates_update')
         AND "scheduled_actions"."applied_at" IS NULL AND "scheduled_actions"."effective_at" > now()) WITH CHECK ("scheduled_actions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
       WHERE organization_memberships.tenant_id = "scheduled_actions"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("scheduled_actions"."tenant_id", 'reports_update')
+    ) AND organization_can("scheduled_actions"."tenant_id", 'trail_condition_updates_update')
         AND "scheduled_actions"."applied_at" IS NULL AND "scheduled_actions"."effective_at" > now());--> statement-breakpoint
 CREATE POLICY "scheduled_actions_delete" ON "scheduled_actions" AS PERMISSIVE FOR DELETE TO public USING ("scheduled_actions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
@@ -576,90 +609,90 @@ CREATE POLICY "scheduled_actions_delete" ON "scheduled_actions" AS PERMISSIVE FO
       FROM organization_memberships
       WHERE organization_memberships.tenant_id = "scheduled_actions"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("scheduled_actions"."tenant_id", 'reports_delete')
+    ) AND organization_can("scheduled_actions"."tenant_id", 'trail_condition_updates_delete')
         AND "scheduled_actions"."applied_at" IS NULL AND "scheduled_actions"."effective_at" > now());--> statement-breakpoint
-CREATE POLICY "report_conditions_select" ON "report_conditions" AS PERMISSIVE FOR SELECT TO public USING ("report_conditions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+CREATE POLICY "trail_condition_update_tags_select" ON "trail_condition_update_tags" AS PERMISSIVE FOR SELECT TO public USING ("trail_condition_update_tags"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "report_conditions"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_update_tags"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
     ));--> statement-breakpoint
-CREATE POLICY "report_conditions_insert" ON "report_conditions" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("report_conditions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+CREATE POLICY "trail_condition_update_tags_insert" ON "trail_condition_update_tags" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("trail_condition_update_tags"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "report_conditions"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_update_tags"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
     ) AND (
-        (organization_can("report_conditions"."tenant_id", 'reports_create') AND
-          EXISTS (SELECT 1 FROM reports r JOIN scheduled_actions a
+        (organization_can("trail_condition_update_tags"."tenant_id", 'trail_condition_updates_create') AND
+          EXISTS (SELECT 1 FROM trail_condition_updates r JOIN scheduled_actions a
             ON a.tenant_id = r.tenant_id AND a.id = r.action_id
-            WHERE r.tenant_id = "report_conditions"."tenant_id" AND r.id = "report_conditions"."report_id"
+            WHERE r.tenant_id = "trail_condition_update_tags"."tenant_id" AND r.id = "trail_condition_update_tags"."condition_update_id"
             AND r.author_id = nullif(current_setting('app.user_id', true), '')
             AND r.created_at = transaction_timestamp() AND a.created_at = transaction_timestamp()))
-        OR (organization_can("report_conditions"."tenant_id", 'reports_update') AND
-          EXISTS (SELECT 1 FROM reports r JOIN scheduled_actions a
+        OR (organization_can("trail_condition_update_tags"."tenant_id", 'trail_condition_updates_update') AND
+          EXISTS (SELECT 1 FROM trail_condition_updates r JOIN scheduled_actions a
             ON a.tenant_id = r.tenant_id AND a.id = r.action_id
-            WHERE r.tenant_id = "report_conditions"."tenant_id" AND r.id = "report_conditions"."report_id"
+            WHERE r.tenant_id = "trail_condition_update_tags"."tenant_id" AND r.id = "trail_condition_update_tags"."condition_update_id"
             AND a.applied_at IS NULL AND a.effective_at > now()))
       ));--> statement-breakpoint
-CREATE POLICY "report_conditions_delete" ON "report_conditions" AS PERMISSIVE FOR DELETE TO public USING ("report_conditions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+CREATE POLICY "trail_condition_update_tags_delete" ON "trail_condition_update_tags" AS PERMISSIVE FOR DELETE TO public USING ("trail_condition_update_tags"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "report_conditions"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_update_tags"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("report_conditions"."tenant_id", 'reports_update')
-        AND EXISTS (SELECT 1 FROM reports r JOIN scheduled_actions a
+    ) AND organization_can("trail_condition_update_tags"."tenant_id", 'trail_condition_updates_update')
+        AND EXISTS (SELECT 1 FROM trail_condition_updates r JOIN scheduled_actions a
           ON a.tenant_id = r.tenant_id AND a.id = r.action_id
-          WHERE r.tenant_id = "report_conditions"."tenant_id" AND r.id = "report_conditions"."report_id"
+          WHERE r.tenant_id = "trail_condition_update_tags"."tenant_id" AND r.id = "trail_condition_update_tags"."condition_update_id"
           AND a.applied_at IS NULL AND a.effective_at > now()));--> statement-breakpoint
-CREATE POLICY "reports_select" ON "reports" AS PERMISSIVE FOR SELECT TO public USING ("reports"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+CREATE POLICY "trail_condition_updates_select" ON "trail_condition_updates" AS PERMISSIVE FOR SELECT TO public USING ("trail_condition_updates"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "reports"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_updates"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
     ));--> statement-breakpoint
-CREATE POLICY "reports_insert" ON "reports" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("reports"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+CREATE POLICY "trail_condition_updates_insert" ON "trail_condition_updates" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("trail_condition_updates"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "reports"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_updates"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("reports"."tenant_id", 'reports_create')
-        AND "reports"."author_id" = nullif(current_setting('app.user_id', true), '')
-        AND "reports"."effective_at" <= clock_timestamp()
-        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "reports"."tenant_id"
-          AND a.id = "reports"."action_id" AND a.applied_at IS NOT NULL
-          AND a.effective_at = "reports"."effective_at"));--> statement-breakpoint
-CREATE POLICY "reports_update" ON "reports" AS PERMISSIVE FOR UPDATE TO public USING ("reports"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    ) AND organization_can("trail_condition_updates"."tenant_id", 'trail_condition_updates_create')
+        AND "trail_condition_updates"."author_id" = nullif(current_setting('app.user_id', true), '')
+        AND "trail_condition_updates"."effective_at" <= clock_timestamp()
+        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "trail_condition_updates"."tenant_id"
+          AND a.id = "trail_condition_updates"."action_id" AND a.applied_at IS NOT NULL
+          AND a.effective_at = "trail_condition_updates"."effective_at"));--> statement-breakpoint
+CREATE POLICY "trail_condition_updates_update" ON "trail_condition_updates" AS PERMISSIVE FOR UPDATE TO public USING ("trail_condition_updates"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "reports"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_updates"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("reports"."tenant_id", 'reports_update')
-        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "reports"."tenant_id"
-          AND a.id = "reports"."action_id" AND a.applied_at IS NULL AND a.effective_at > now())) WITH CHECK ("reports"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    ) AND organization_can("trail_condition_updates"."tenant_id", 'trail_condition_updates_update')
+        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "trail_condition_updates"."tenant_id"
+          AND a.id = "trail_condition_updates"."action_id" AND a.applied_at IS NULL AND a.effective_at > now())) WITH CHECK ("trail_condition_updates"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "reports"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_updates"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("reports"."tenant_id", 'reports_update')
-        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "reports"."tenant_id"
-          AND a.id = "reports"."action_id" AND a.applied_at IS NULL AND a.effective_at > now()));--> statement-breakpoint
-CREATE POLICY "reports_delete" ON "reports" AS PERMISSIVE FOR DELETE TO public USING ("reports"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    ) AND organization_can("trail_condition_updates"."tenant_id", 'trail_condition_updates_update')
+        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "trail_condition_updates"."tenant_id"
+          AND a.id = "trail_condition_updates"."action_id" AND a.applied_at IS NULL AND a.effective_at > now()));--> statement-breakpoint
+CREATE POLICY "trail_condition_updates_delete" ON "trail_condition_updates" AS PERMISSIVE FOR DELETE TO public USING ("trail_condition_updates"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1
       FROM organization_memberships
-      WHERE organization_memberships.tenant_id = "reports"."tenant_id"
+      WHERE organization_memberships.tenant_id = "trail_condition_updates"."tenant_id"
         AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')
-    ) AND organization_can("reports"."tenant_id", 'reports_delete')
-        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "reports"."tenant_id"
-          AND a.id = "reports"."action_id" AND a.applied_at IS NULL AND a.effective_at > now()));--> statement-breakpoint
+    ) AND organization_can("trail_condition_updates"."tenant_id", 'trail_condition_updates_delete')
+        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "trail_condition_updates"."tenant_id"
+          AND a.id = "trail_condition_updates"."action_id" AND a.applied_at IS NULL AND a.effective_at > now()));--> statement-breakpoint
 CREATE POLICY "display_trails_select" ON "display_trails" AS PERMISSIVE FOR SELECT TO public USING ("display_trails"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1

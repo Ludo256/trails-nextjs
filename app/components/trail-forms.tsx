@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
-import { updateTrail } from "../actions/trails";
+import { updateTrail } from "../actions/trails/trails";
 import { useLocale } from "./locale-provider";
 import { Select } from "./select";
 import { translations, type Locale } from "@/src/lib/translations";

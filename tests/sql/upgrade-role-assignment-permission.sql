@@ -19,9 +19,9 @@ AS $$
 BEGIN
   IF NEW.name = 'owner' THEN
     NEW.trails_create := true; NEW.trails_update := true; NEW.trails_delete := true;
-    NEW.reports_create := true; NEW.reports_update := true; NEW.reports_delete := true;
+    NEW.trail_condition_updates_create := true; NEW.trail_condition_updates_update := true; NEW.trail_condition_updates_delete := true;
     NEW.trail_statuses_create := true; NEW.trail_statuses_update := true; NEW.trail_statuses_delete := true;
-    NEW.trail_conditions_create := true; NEW.trail_conditions_update := true; NEW.trail_conditions_delete := true;
+    NEW.trail_condition_tags_create := true; NEW.trail_condition_tags_update := true; NEW.trail_condition_tags_delete := true;
     NEW.displays_create := true; NEW.displays_update := true; NEW.displays_delete := true;
     NEW.roles_assign := true;
   END IF;
@@ -40,18 +40,18 @@ BEGIN ATOMIC
   SELECT coalesce((
     SELECT CASE WHEN r.name = 'owner' THEN p_permission IN (
       'trails_create', 'trails_update', 'trails_delete',
-      'reports_create', 'reports_update', 'reports_delete',
+      'trail_condition_updates_create', 'trail_condition_updates_update', 'trail_condition_updates_delete',
       'trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
-      'trail_conditions_create', 'trail_conditions_update', 'trail_conditions_delete',
+      'trail_condition_tags_create', 'trail_condition_tags_update', 'trail_condition_tags_delete',
       'displays_create', 'displays_update', 'displays_delete', 'roles_assign'
     ) ELSE
       CASE p_permission
         WHEN 'trails_create' THEN r.trails_create WHEN 'trails_update' THEN r.trails_update
-        WHEN 'trails_delete' THEN r.trails_delete WHEN 'reports_create' THEN r.reports_create
-        WHEN 'reports_update' THEN r.reports_update WHEN 'reports_delete' THEN r.reports_delete
+        WHEN 'trails_delete' THEN r.trails_delete WHEN 'trail_condition_updates_create' THEN r.trail_condition_updates_create
+        WHEN 'trail_condition_updates_update' THEN r.trail_condition_updates_update WHEN 'trail_condition_updates_delete' THEN r.trail_condition_updates_delete
         WHEN 'trail_statuses_create' THEN r.trail_statuses_create WHEN 'trail_statuses_update' THEN r.trail_statuses_update
-        WHEN 'trail_statuses_delete' THEN r.trail_statuses_delete WHEN 'trail_conditions_create' THEN r.trail_conditions_create
-        WHEN 'trail_conditions_update' THEN r.trail_conditions_update WHEN 'trail_conditions_delete' THEN r.trail_conditions_delete
+        WHEN 'trail_statuses_delete' THEN r.trail_statuses_delete WHEN 'trail_condition_tags_create' THEN r.trail_condition_tags_create
+        WHEN 'trail_condition_tags_update' THEN r.trail_condition_tags_update WHEN 'trail_condition_tags_delete' THEN r.trail_condition_tags_delete
         WHEN 'displays_create' THEN r.displays_create WHEN 'displays_update' THEN r.displays_update
         WHEN 'displays_delete' THEN r.displays_delete WHEN 'roles_assign' THEN r.roles_assign
         ELSE false END END

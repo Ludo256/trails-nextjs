@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "d33d7fbf-b3a5-485d-901e-c17ce784dac1",
+  "id": "46556ee0-00ab-466c-bdac-785c11d428e2",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -80,6 +80,25 @@
         "n|rel|public.verification",
         "n|type|public.verification",
         "n|rel|public.verification_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "user_preferences"
+      ],
+      "writes": [
+        "s|tbl|public.user_preferences",
+        "n|tbl|public.user_preferences",
+        "e|tbl|public.user_preferences",
+        "n|rel|public.user_preferences",
+        "n|type|public.user_preferences",
+        "n|rel|public.user_preferences_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -230,17 +249,17 @@
       "statementTarget": [
         "table",
         "public",
-        "conditions"
+        "trail_condition_tags"
       ],
       "writes": [
-        "s|tbl|public.conditions",
-        "n|tbl|public.conditions",
-        "e|tbl|public.conditions",
-        "n|rel|public.conditions",
-        "n|type|public.conditions",
-        "n|rel|public.conditions_pkey",
-        "n|rel|public.conditions_tenant_id_id_key",
-        "n|rel|public.conditions_name_id_key"
+        "s|tbl|public.trail_condition_tags",
+        "n|tbl|public.trail_condition_tags",
+        "e|tbl|public.trail_condition_tags",
+        "n|rel|public.trail_condition_tags",
+        "n|type|public.trail_condition_tags",
+        "n|rel|public.trail_condition_tags_pkey",
+        "n|rel|public.trail_condition_tags_tenant_id_id_key",
+        "n|rel|public.trail_condition_tags_name_id_key"
       ],
       "reads": [
         "n|sch|public"
@@ -251,17 +270,17 @@
       "statementTarget": [
         "table",
         "public",
-        "statuses"
+        "trail_statuses"
       ],
       "writes": [
-        "s|tbl|public.statuses",
-        "n|tbl|public.statuses",
-        "e|tbl|public.statuses",
-        "n|rel|public.statuses",
-        "n|type|public.statuses",
-        "n|rel|public.statuses_pkey",
-        "n|rel|public.statuses_tenant_id_id_key",
-        "n|rel|public.statuses_name_id_key"
+        "s|tbl|public.trail_statuses",
+        "n|tbl|public.trail_statuses",
+        "e|tbl|public.trail_statuses",
+        "n|rel|public.trail_statuses",
+        "n|type|public.trail_statuses",
+        "n|rel|public.trail_statuses_pkey",
+        "n|rel|public.trail_statuses_tenant_id_id_key",
+        "n|rel|public.trail_statuses_name_id_key"
       ],
       "reads": [
         "n|sch|public"
@@ -272,15 +291,15 @@
       "statementTarget": [
         "table",
         "public",
-        "scheduled_action_conditions"
+        "scheduled_action_tags"
       ],
       "writes": [
-        "s|tbl|public.scheduled_action_conditions",
-        "n|tbl|public.scheduled_action_conditions",
-        "e|tbl|public.scheduled_action_conditions",
-        "n|rel|public.scheduled_action_conditions",
-        "n|type|public.scheduled_action_conditions",
-        "n|rel|public.scheduled_action_conditions_pkey"
+        "s|tbl|public.scheduled_action_tags",
+        "n|tbl|public.scheduled_action_tags",
+        "e|tbl|public.scheduled_action_tags",
+        "n|rel|public.scheduled_action_tags",
+        "n|type|public.scheduled_action_tags",
+        "n|rel|public.scheduled_action_tags_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -313,15 +332,15 @@
       "statementTarget": [
         "table",
         "public",
-        "report_conditions"
+        "trail_condition_update_tags"
       ],
       "writes": [
-        "s|tbl|public.report_conditions",
-        "n|tbl|public.report_conditions",
-        "e|tbl|public.report_conditions",
-        "n|rel|public.report_conditions",
-        "n|type|public.report_conditions",
-        "n|rel|public.report_conditions_pkey"
+        "s|tbl|public.trail_condition_update_tags",
+        "n|tbl|public.trail_condition_update_tags",
+        "e|tbl|public.trail_condition_update_tags",
+        "n|rel|public.trail_condition_update_tags",
+        "n|type|public.trail_condition_update_tags",
+        "n|rel|public.trail_condition_update_tags_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -332,17 +351,17 @@
       "statementTarget": [
         "table",
         "public",
-        "reports"
+        "trail_condition_updates"
       ],
       "writes": [
-        "s|tbl|public.reports",
-        "n|tbl|public.reports",
-        "e|tbl|public.reports",
-        "n|rel|public.reports",
-        "n|type|public.reports",
-        "n|rel|public.reports_pkey",
-        "n|rel|public.reports_tenant_id_id_key",
-        "n|rel|public.reports_action_id_key"
+        "s|tbl|public.trail_condition_updates",
+        "n|tbl|public.trail_condition_updates",
+        "e|tbl|public.trail_condition_updates",
+        "n|rel|public.trail_condition_updates",
+        "n|type|public.trail_condition_updates",
+        "n|rel|public.trail_condition_updates_pkey",
+        "n|rel|public.trail_condition_updates_tenant_id_id_key",
+        "n|rel|public.trail_condition_updates_action_id_key"
       ],
       "reads": [
         "n|sch|public"
@@ -574,20 +593,20 @@
       "statementTarget": [
         "index",
         "public",
-        "conditions",
-        "conditions_name_id_idx"
+        "trail_condition_tags",
+        "trail_condition_tags_name_id_idx"
       ],
       "writes": [
-        "s|idx|public.conditions_name_id_idx",
-        "n|idx|public.conditions_name_id_idx",
-        "e|idx|public.conditions_name_id_idx",
-        "n|rel|public.conditions_name_id_idx"
+        "s|idx|public.trail_condition_tags_name_id_idx",
+        "n|idx|public.trail_condition_tags_name_id_idx",
+        "e|idx|public.trail_condition_tags_name_id_idx",
+        "n|rel|public.trail_condition_tags_name_id_idx"
       ],
       "reads": [
-        "n|tbl|public.conditions",
+        "n|tbl|public.trail_condition_tags",
         "n|sch|public",
-        "n|col|public.conditions.tenant_id",
-        "n|col|public.conditions.name_id"
+        "n|col|public.trail_condition_tags.tenant_id",
+        "n|col|public.trail_condition_tags.name_id"
       ]
     },
     {
@@ -595,20 +614,20 @@
       "statementTarget": [
         "index",
         "public",
-        "statuses",
-        "statuses_name_id_idx"
+        "trail_statuses",
+        "trail_statuses_name_id_idx"
       ],
       "writes": [
-        "s|idx|public.statuses_name_id_idx",
-        "n|idx|public.statuses_name_id_idx",
-        "e|idx|public.statuses_name_id_idx",
-        "n|rel|public.statuses_name_id_idx"
+        "s|idx|public.trail_statuses_name_id_idx",
+        "n|idx|public.trail_statuses_name_id_idx",
+        "e|idx|public.trail_statuses_name_id_idx",
+        "n|rel|public.trail_statuses_name_id_idx"
       ],
       "reads": [
-        "n|tbl|public.statuses",
+        "n|tbl|public.trail_statuses",
         "n|sch|public",
-        "n|col|public.statuses.tenant_id",
-        "n|col|public.statuses.name_id"
+        "n|col|public.trail_statuses.tenant_id",
+        "n|col|public.trail_statuses.name_id"
       ]
     },
     {
@@ -616,20 +635,20 @@
       "statementTarget": [
         "index",
         "public",
-        "scheduled_action_conditions",
-        "scheduled_action_conditions_condition_id_idx"
+        "scheduled_action_tags",
+        "scheduled_action_tags_tag_id_idx"
       ],
       "writes": [
-        "s|idx|public.scheduled_action_conditions_condition_id_idx",
-        "n|idx|public.scheduled_action_conditions_condition_id_idx",
-        "e|idx|public.scheduled_action_conditions_condition_id_idx",
-        "n|rel|public.scheduled_action_conditions_condition_id_idx"
+        "s|idx|public.scheduled_action_tags_tag_id_idx",
+        "n|idx|public.scheduled_action_tags_tag_id_idx",
+        "e|idx|public.scheduled_action_tags_tag_id_idx",
+        "n|rel|public.scheduled_action_tags_tag_id_idx"
       ],
       "reads": [
-        "n|tbl|public.scheduled_action_conditions",
+        "n|tbl|public.scheduled_action_tags",
         "n|sch|public",
-        "n|col|public.scheduled_action_conditions.tenant_id",
-        "n|col|public.scheduled_action_conditions.condition_id"
+        "n|col|public.scheduled_action_tags.tenant_id",
+        "n|col|public.scheduled_action_tags.condition_tag_id"
       ]
     },
     {
@@ -724,20 +743,20 @@
       "statementTarget": [
         "index",
         "public",
-        "report_conditions",
-        "report_conditions_condition_id_idx"
+        "trail_condition_update_tags",
+        "trail_condition_update_tags_tag_id_idx"
       ],
       "writes": [
-        "s|idx|public.report_conditions_condition_id_idx",
-        "n|idx|public.report_conditions_condition_id_idx",
-        "e|idx|public.report_conditions_condition_id_idx",
-        "n|rel|public.report_conditions_condition_id_idx"
+        "s|idx|public.trail_condition_update_tags_tag_id_idx",
+        "n|idx|public.trail_condition_update_tags_tag_id_idx",
+        "e|idx|public.trail_condition_update_tags_tag_id_idx",
+        "n|rel|public.trail_condition_update_tags_tag_id_idx"
       ],
       "reads": [
-        "n|tbl|public.report_conditions",
+        "n|tbl|public.trail_condition_update_tags",
         "n|sch|public",
-        "n|col|public.report_conditions.tenant_id",
-        "n|col|public.report_conditions.condition_id"
+        "n|col|public.trail_condition_update_tags.tenant_id",
+        "n|col|public.trail_condition_update_tags.condition_tag_id"
       ]
     },
     {
@@ -745,21 +764,21 @@
       "statementTarget": [
         "index",
         "public",
-        "reports",
-        "reports_trail_effective_at_idx"
+        "trail_condition_updates",
+        "trail_condition_updates_trail_effective_at_idx"
       ],
       "writes": [
-        "s|idx|public.reports_trail_effective_at_idx",
-        "n|idx|public.reports_trail_effective_at_idx",
-        "e|idx|public.reports_trail_effective_at_idx",
-        "n|rel|public.reports_trail_effective_at_idx"
+        "s|idx|public.trail_condition_updates_trail_effective_at_idx",
+        "n|idx|public.trail_condition_updates_trail_effective_at_idx",
+        "e|idx|public.trail_condition_updates_trail_effective_at_idx",
+        "n|rel|public.trail_condition_updates_trail_effective_at_idx"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
-        "n|col|public.reports.tenant_id",
-        "n|col|public.reports.trail_id",
-        "n|col|public.reports.effective_at"
+        "n|col|public.trail_condition_updates.tenant_id",
+        "n|col|public.trail_condition_updates.trail_id",
+        "n|col|public.trail_condition_updates.effective_at"
       ]
     },
     {
@@ -767,20 +786,20 @@
       "statementTarget": [
         "index",
         "public",
-        "reports",
-        "reports_status_id_idx"
+        "trail_condition_updates",
+        "trail_condition_updates_status_id_idx"
       ],
       "writes": [
-        "s|idx|public.reports_status_id_idx",
-        "n|idx|public.reports_status_id_idx",
-        "e|idx|public.reports_status_id_idx",
-        "n|rel|public.reports_status_id_idx"
+        "s|idx|public.trail_condition_updates_status_id_idx",
+        "n|idx|public.trail_condition_updates_status_id_idx",
+        "e|idx|public.trail_condition_updates_status_id_idx",
+        "n|rel|public.trail_condition_updates_status_id_idx"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
-        "n|col|public.reports.tenant_id",
-        "n|col|public.reports.status_id"
+        "n|col|public.trail_condition_updates.tenant_id",
+        "n|col|public.trail_condition_updates.status_id"
       ]
     },
     {
@@ -788,20 +807,20 @@
       "statementTarget": [
         "index",
         "public",
-        "reports",
-        "reports_author_id_idx"
+        "trail_condition_updates",
+        "trail_condition_updates_author_id_idx"
       ],
       "writes": [
-        "s|idx|public.reports_author_id_idx",
-        "n|idx|public.reports_author_id_idx",
-        "e|idx|public.reports_author_id_idx",
-        "n|rel|public.reports_author_id_idx"
+        "s|idx|public.trail_condition_updates_author_id_idx",
+        "n|idx|public.trail_condition_updates_author_id_idx",
+        "e|idx|public.trail_condition_updates_author_id_idx",
+        "n|rel|public.trail_condition_updates_author_id_idx"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
-        "n|col|public.reports.tenant_id",
-        "n|col|public.reports.author_id"
+        "n|col|public.trail_condition_updates.tenant_id",
+        "n|col|public.trail_condition_updates.author_id"
       ]
     },
     {
@@ -994,6 +1013,29 @@
         "n|tbl|public.user",
         "n|sch|public",
         "n|col|public.session.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "user_preferences"
+      ],
+      "writes": [
+        "s|fk|public.user_preferences.user_preferences_user_id_user_id_fkey",
+        "n|fk|public.user_preferences.user_preferences_user_id_user_id_fkey",
+        "e|fk|public.user_preferences.user_preferences_user_id_user_id_fkey",
+        "n|con|public.user_preferences.user_preferences_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.user_preferences",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.user_preferences.user_id",
         "n|col|public.user.id",
         "e|uniqueness|public.user.id"
       ]
@@ -1360,20 +1402,20 @@
       "statementTarget": [
         "table",
         "public",
-        "conditions"
+        "trail_condition_tags"
       ],
       "writes": [
-        "s|fk|public.conditions.conditions_tenant_id_organizations_id_fkey",
-        "n|fk|public.conditions.conditions_tenant_id_organizations_id_fkey",
-        "e|fk|public.conditions.conditions_tenant_id_organizations_id_fkey",
-        "n|con|public.conditions.conditions_tenant_id_organizations_id_fkey"
+        "s|fk|public.trail_condition_tags.trail_condition_tags_tenant_id_organizations_id_fkey",
+        "n|fk|public.trail_condition_tags.trail_condition_tags_tenant_id_organizations_id_fkey",
+        "e|fk|public.trail_condition_tags.trail_condition_tags_tenant_id_organizations_id_fkey",
+        "n|con|public.trail_condition_tags.trail_condition_tags_tenant_id_organizations_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.conditions",
+        "n|tbl|public.trail_condition_tags",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.conditions.tenant_id",
+        "n|col|public.trail_condition_tags.tenant_id",
         "n|col|public.organizations.id",
         "e|uniqueness|public.organizations.id"
       ]
@@ -1383,21 +1425,21 @@
       "statementTarget": [
         "table",
         "public",
-        "conditions"
+        "trail_condition_tags"
       ],
       "writes": [
-        "s|fk|public.conditions.conditions_name_fkey",
-        "n|fk|public.conditions.conditions_name_fkey",
-        "e|fk|public.conditions.conditions_name_fkey",
-        "n|con|public.conditions.conditions_name_fkey"
+        "s|fk|public.trail_condition_tags.trail_condition_tags_name_fkey",
+        "n|fk|public.trail_condition_tags.trail_condition_tags_name_fkey",
+        "e|fk|public.trail_condition_tags.trail_condition_tags_name_fkey",
+        "n|con|public.trail_condition_tags.trail_condition_tags_name_fkey"
       ],
       "reads": [
-        "n|tbl|public.conditions",
+        "n|tbl|public.trail_condition_tags",
         "n|sch|public",
         "n|tbl|public.multilingual_texts",
         "n|sch|public",
-        "n|col|public.conditions.tenant_id",
-        "n|col|public.conditions.name_id",
+        "n|col|public.trail_condition_tags.tenant_id",
+        "n|col|public.trail_condition_tags.name_id",
         "n|col|public.multilingual_texts.tenant_id",
         "n|col|public.multilingual_texts.id",
         "e|uniqueness|public.multilingual_texts.id.tenant_id"
@@ -1408,20 +1450,20 @@
       "statementTarget": [
         "table",
         "public",
-        "statuses"
+        "trail_statuses"
       ],
       "writes": [
-        "s|fk|public.statuses.statuses_tenant_id_organizations_id_fkey",
-        "n|fk|public.statuses.statuses_tenant_id_organizations_id_fkey",
-        "e|fk|public.statuses.statuses_tenant_id_organizations_id_fkey",
-        "n|con|public.statuses.statuses_tenant_id_organizations_id_fkey"
+        "s|fk|public.trail_statuses.trail_statuses_tenant_id_organizations_id_fkey",
+        "n|fk|public.trail_statuses.trail_statuses_tenant_id_organizations_id_fkey",
+        "e|fk|public.trail_statuses.trail_statuses_tenant_id_organizations_id_fkey",
+        "n|con|public.trail_statuses.trail_statuses_tenant_id_organizations_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.statuses",
+        "n|tbl|public.trail_statuses",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.statuses.tenant_id",
+        "n|col|public.trail_statuses.tenant_id",
         "n|col|public.organizations.id",
         "e|uniqueness|public.organizations.id"
       ]
@@ -1431,21 +1473,21 @@
       "statementTarget": [
         "table",
         "public",
-        "statuses"
+        "trail_statuses"
       ],
       "writes": [
-        "s|fk|public.statuses.statuses_name_fkey",
-        "n|fk|public.statuses.statuses_name_fkey",
-        "e|fk|public.statuses.statuses_name_fkey",
-        "n|con|public.statuses.statuses_name_fkey"
+        "s|fk|public.trail_statuses.trail_statuses_name_fkey",
+        "n|fk|public.trail_statuses.trail_statuses_name_fkey",
+        "e|fk|public.trail_statuses.trail_statuses_name_fkey",
+        "n|con|public.trail_statuses.trail_statuses_name_fkey"
       ],
       "reads": [
-        "n|tbl|public.statuses",
+        "n|tbl|public.trail_statuses",
         "n|sch|public",
         "n|tbl|public.multilingual_texts",
         "n|sch|public",
-        "n|col|public.statuses.tenant_id",
-        "n|col|public.statuses.name_id",
+        "n|col|public.trail_statuses.tenant_id",
+        "n|col|public.trail_statuses.name_id",
         "n|col|public.multilingual_texts.tenant_id",
         "n|col|public.multilingual_texts.id",
         "e|uniqueness|public.multilingual_texts.id.tenant_id"
@@ -1456,20 +1498,20 @@
       "statementTarget": [
         "table",
         "public",
-        "scheduled_action_conditions"
+        "scheduled_action_tags"
       ],
       "writes": [
-        "s|fk|public.scheduled_action_conditions.scheduled_action_conditions_tenant_id_organizations_id_fkey",
-        "n|fk|public.scheduled_action_conditions.scheduled_action_conditions_tenant_id_organizations_id_fkey",
-        "e|fk|public.scheduled_action_conditions.scheduled_action_conditions_tenant_id_organizations_id_fkey",
-        "n|con|public.scheduled_action_conditions.scheduled_action_conditions_tenant_id_organizations_id_fkey"
+        "s|fk|public.scheduled_action_tags.scheduled_action_tags_tenant_id_organizations_id_fkey",
+        "n|fk|public.scheduled_action_tags.scheduled_action_tags_tenant_id_organizations_id_fkey",
+        "e|fk|public.scheduled_action_tags.scheduled_action_tags_tenant_id_organizations_id_fkey",
+        "n|con|public.scheduled_action_tags.scheduled_action_tags_tenant_id_organizations_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.scheduled_action_conditions",
+        "n|tbl|public.scheduled_action_tags",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.scheduled_action_conditions.tenant_id",
+        "n|col|public.scheduled_action_tags.tenant_id",
         "n|col|public.organizations.id",
         "e|uniqueness|public.organizations.id"
       ]
@@ -1479,21 +1521,21 @@
       "statementTarget": [
         "table",
         "public",
-        "scheduled_action_conditions"
+        "scheduled_action_tags"
       ],
       "writes": [
-        "s|fk|public.scheduled_action_conditions.scheduled_action_conditions_action_fkey",
-        "n|fk|public.scheduled_action_conditions.scheduled_action_conditions_action_fkey",
-        "e|fk|public.scheduled_action_conditions.scheduled_action_conditions_action_fkey",
-        "n|con|public.scheduled_action_conditions.scheduled_action_conditions_action_fkey"
+        "s|fk|public.scheduled_action_tags.scheduled_action_tags_action_fkey",
+        "n|fk|public.scheduled_action_tags.scheduled_action_tags_action_fkey",
+        "e|fk|public.scheduled_action_tags.scheduled_action_tags_action_fkey",
+        "n|con|public.scheduled_action_tags.scheduled_action_tags_action_fkey"
       ],
       "reads": [
-        "n|tbl|public.scheduled_action_conditions",
+        "n|tbl|public.scheduled_action_tags",
         "n|sch|public",
         "n|tbl|public.scheduled_actions",
         "n|sch|public",
-        "n|col|public.scheduled_action_conditions.tenant_id",
-        "n|col|public.scheduled_action_conditions.action_id",
+        "n|col|public.scheduled_action_tags.tenant_id",
+        "n|col|public.scheduled_action_tags.action_id",
         "n|col|public.scheduled_actions.tenant_id",
         "n|col|public.scheduled_actions.id",
         "e|uniqueness|public.scheduled_actions.id.tenant_id"
@@ -1504,24 +1546,24 @@
       "statementTarget": [
         "table",
         "public",
-        "scheduled_action_conditions"
+        "scheduled_action_tags"
       ],
       "writes": [
-        "s|fk|public.scheduled_action_conditions.scheduled_action_conditions_condition_fkey",
-        "n|fk|public.scheduled_action_conditions.scheduled_action_conditions_condition_fkey",
-        "e|fk|public.scheduled_action_conditions.scheduled_action_conditions_condition_fkey",
-        "n|con|public.scheduled_action_conditions.scheduled_action_conditions_condition_fkey"
+        "s|fk|public.scheduled_action_tags.scheduled_action_tags_tag_fkey",
+        "n|fk|public.scheduled_action_tags.scheduled_action_tags_tag_fkey",
+        "e|fk|public.scheduled_action_tags.scheduled_action_tags_tag_fkey",
+        "n|con|public.scheduled_action_tags.scheduled_action_tags_tag_fkey"
       ],
       "reads": [
-        "n|tbl|public.scheduled_action_conditions",
+        "n|tbl|public.scheduled_action_tags",
         "n|sch|public",
-        "n|tbl|public.conditions",
+        "n|tbl|public.trail_condition_tags",
         "n|sch|public",
-        "n|col|public.scheduled_action_conditions.tenant_id",
-        "n|col|public.scheduled_action_conditions.condition_id",
-        "n|col|public.conditions.tenant_id",
-        "n|col|public.conditions.id",
-        "e|uniqueness|public.conditions.id.tenant_id"
+        "n|col|public.scheduled_action_tags.tenant_id",
+        "n|col|public.scheduled_action_tags.condition_tag_id",
+        "n|col|public.trail_condition_tags.tenant_id",
+        "n|col|public.trail_condition_tags.id",
+        "e|uniqueness|public.trail_condition_tags.id.tenant_id"
       ]
     },
     {
@@ -1611,13 +1653,13 @@
       "reads": [
         "n|tbl|public.scheduled_actions",
         "n|sch|public",
-        "n|tbl|public.statuses",
+        "n|tbl|public.trail_statuses",
         "n|sch|public",
         "n|col|public.scheduled_actions.tenant_id",
         "n|col|public.scheduled_actions.status_id",
-        "n|col|public.statuses.tenant_id",
-        "n|col|public.statuses.id",
-        "e|uniqueness|public.statuses.id.tenant_id"
+        "n|col|public.trail_statuses.tenant_id",
+        "n|col|public.trail_statuses.id",
+        "e|uniqueness|public.trail_statuses.id.tenant_id"
       ]
     },
     {
@@ -1625,20 +1667,20 @@
       "statementTarget": [
         "table",
         "public",
-        "report_conditions"
+        "trail_condition_update_tags"
       ],
       "writes": [
-        "s|fk|public.report_conditions.report_conditions_tenant_id_organizations_id_fkey",
-        "n|fk|public.report_conditions.report_conditions_tenant_id_organizations_id_fkey",
-        "e|fk|public.report_conditions.report_conditions_tenant_id_organizations_id_fkey",
-        "n|con|public.report_conditions.report_conditions_tenant_id_organizations_id_fkey"
+        "s|fk|public.trail_condition_update_tags.trail_condition_update_tags_tenant_id_organizations_id_fkey",
+        "n|fk|public.trail_condition_update_tags.trail_condition_update_tags_tenant_id_organizations_id_fkey",
+        "e|fk|public.trail_condition_update_tags.trail_condition_update_tags_tenant_id_organizations_id_fkey",
+        "n|con|public.trail_condition_update_tags.trail_condition_update_tags_tenant_id_organizations_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.report_conditions",
+        "n|tbl|public.trail_condition_update_tags",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.report_conditions.tenant_id",
+        "n|col|public.trail_condition_update_tags.tenant_id",
         "n|col|public.organizations.id",
         "e|uniqueness|public.organizations.id"
       ]
@@ -1648,24 +1690,24 @@
       "statementTarget": [
         "table",
         "public",
-        "report_conditions"
+        "trail_condition_update_tags"
       ],
       "writes": [
-        "s|fk|public.report_conditions.report_conditions_report_fkey",
-        "n|fk|public.report_conditions.report_conditions_report_fkey",
-        "e|fk|public.report_conditions.report_conditions_report_fkey",
-        "n|con|public.report_conditions.report_conditions_report_fkey"
+        "s|fk|public.trail_condition_update_tags.trail_condition_update_tags_update_fkey",
+        "n|fk|public.trail_condition_update_tags.trail_condition_update_tags_update_fkey",
+        "e|fk|public.trail_condition_update_tags.trail_condition_update_tags_update_fkey",
+        "n|con|public.trail_condition_update_tags.trail_condition_update_tags_update_fkey"
       ],
       "reads": [
-        "n|tbl|public.report_conditions",
+        "n|tbl|public.trail_condition_update_tags",
         "n|sch|public",
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
-        "n|col|public.report_conditions.tenant_id",
-        "n|col|public.report_conditions.report_id",
-        "n|col|public.reports.tenant_id",
-        "n|col|public.reports.id",
-        "e|uniqueness|public.reports.id.tenant_id"
+        "n|col|public.trail_condition_update_tags.tenant_id",
+        "n|col|public.trail_condition_update_tags.condition_update_id",
+        "n|col|public.trail_condition_updates.tenant_id",
+        "n|col|public.trail_condition_updates.id",
+        "e|uniqueness|public.trail_condition_updates.id.tenant_id"
       ]
     },
     {
@@ -1673,24 +1715,24 @@
       "statementTarget": [
         "table",
         "public",
-        "report_conditions"
+        "trail_condition_update_tags"
       ],
       "writes": [
-        "s|fk|public.report_conditions.report_conditions_condition_fkey",
-        "n|fk|public.report_conditions.report_conditions_condition_fkey",
-        "e|fk|public.report_conditions.report_conditions_condition_fkey",
-        "n|con|public.report_conditions.report_conditions_condition_fkey"
+        "s|fk|public.trail_condition_update_tags.trail_condition_update_tags_tag_fkey",
+        "n|fk|public.trail_condition_update_tags.trail_condition_update_tags_tag_fkey",
+        "e|fk|public.trail_condition_update_tags.trail_condition_update_tags_tag_fkey",
+        "n|con|public.trail_condition_update_tags.trail_condition_update_tags_tag_fkey"
       ],
       "reads": [
-        "n|tbl|public.report_conditions",
+        "n|tbl|public.trail_condition_update_tags",
         "n|sch|public",
-        "n|tbl|public.conditions",
+        "n|tbl|public.trail_condition_tags",
         "n|sch|public",
-        "n|col|public.report_conditions.tenant_id",
-        "n|col|public.report_conditions.condition_id",
-        "n|col|public.conditions.tenant_id",
-        "n|col|public.conditions.id",
-        "e|uniqueness|public.conditions.id.tenant_id"
+        "n|col|public.trail_condition_update_tags.tenant_id",
+        "n|col|public.trail_condition_update_tags.condition_tag_id",
+        "n|col|public.trail_condition_tags.tenant_id",
+        "n|col|public.trail_condition_tags.id",
+        "e|uniqueness|public.trail_condition_tags.id.tenant_id"
       ]
     },
     {
@@ -1698,20 +1740,20 @@
       "statementTarget": [
         "table",
         "public",
-        "reports"
+        "trail_condition_updates"
       ],
       "writes": [
-        "s|fk|public.reports.reports_tenant_id_organizations_id_fkey",
-        "n|fk|public.reports.reports_tenant_id_organizations_id_fkey",
-        "e|fk|public.reports.reports_tenant_id_organizations_id_fkey",
-        "n|con|public.reports.reports_tenant_id_organizations_id_fkey"
+        "s|fk|public.trail_condition_updates.trail_condition_updates_tenant_id_organizations_id_fkey",
+        "n|fk|public.trail_condition_updates.trail_condition_updates_tenant_id_organizations_id_fkey",
+        "e|fk|public.trail_condition_updates.trail_condition_updates_tenant_id_organizations_id_fkey",
+        "n|con|public.trail_condition_updates.trail_condition_updates_tenant_id_organizations_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.reports.tenant_id",
+        "n|col|public.trail_condition_updates.tenant_id",
         "n|col|public.organizations.id",
         "e|uniqueness|public.organizations.id"
       ]
@@ -1721,20 +1763,20 @@
       "statementTarget": [
         "table",
         "public",
-        "reports"
+        "trail_condition_updates"
       ],
       "writes": [
-        "s|fk|public.reports.reports_author_id_user_id_fkey",
-        "n|fk|public.reports.reports_author_id_user_id_fkey",
-        "e|fk|public.reports.reports_author_id_user_id_fkey",
-        "n|con|public.reports.reports_author_id_user_id_fkey"
+        "s|fk|public.trail_condition_updates.trail_condition_updates_author_id_user_id_fkey",
+        "n|fk|public.trail_condition_updates.trail_condition_updates_author_id_user_id_fkey",
+        "e|fk|public.trail_condition_updates.trail_condition_updates_author_id_user_id_fkey",
+        "n|con|public.trail_condition_updates.trail_condition_updates_author_id_user_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
         "n|tbl|public.user",
         "n|sch|public",
-        "n|col|public.reports.author_id",
+        "n|col|public.trail_condition_updates.author_id",
         "n|col|public.user.id",
         "e|uniqueness|public.user.id"
       ]
@@ -1744,21 +1786,21 @@
       "statementTarget": [
         "table",
         "public",
-        "reports"
+        "trail_condition_updates"
       ],
       "writes": [
-        "s|fk|public.reports.reports_trail_fkey",
-        "n|fk|public.reports.reports_trail_fkey",
-        "e|fk|public.reports.reports_trail_fkey",
-        "n|con|public.reports.reports_trail_fkey"
+        "s|fk|public.trail_condition_updates.trail_condition_updates_trail_fkey",
+        "n|fk|public.trail_condition_updates.trail_condition_updates_trail_fkey",
+        "e|fk|public.trail_condition_updates.trail_condition_updates_trail_fkey",
+        "n|con|public.trail_condition_updates.trail_condition_updates_trail_fkey"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
         "n|tbl|public.trails",
         "n|sch|public",
-        "n|col|public.reports.tenant_id",
-        "n|col|public.reports.trail_id",
+        "n|col|public.trail_condition_updates.tenant_id",
+        "n|col|public.trail_condition_updates.trail_id",
         "n|col|public.trails.tenant_id",
         "n|col|public.trails.id",
         "e|uniqueness|public.trails.id.tenant_id"
@@ -1769,22 +1811,22 @@
       "statementTarget": [
         "table",
         "public",
-        "reports"
+        "trail_condition_updates"
       ],
       "writes": [
-        "s|fk|public.reports.reports_action_fkey",
-        "n|fk|public.reports.reports_action_fkey",
-        "e|fk|public.reports.reports_action_fkey",
-        "n|con|public.reports.reports_action_fkey"
+        "s|fk|public.trail_condition_updates.trail_condition_updates_action_fkey",
+        "n|fk|public.trail_condition_updates.trail_condition_updates_action_fkey",
+        "e|fk|public.trail_condition_updates.trail_condition_updates_action_fkey",
+        "n|con|public.trail_condition_updates.trail_condition_updates_action_fkey"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
         "n|tbl|public.scheduled_actions",
         "n|sch|public",
-        "n|col|public.reports.tenant_id",
-        "n|col|public.reports.action_id",
-        "n|col|public.reports.trail_id",
+        "n|col|public.trail_condition_updates.tenant_id",
+        "n|col|public.trail_condition_updates.action_id",
+        "n|col|public.trail_condition_updates.trail_id",
         "n|col|public.scheduled_actions.tenant_id",
         "n|col|public.scheduled_actions.id",
         "n|col|public.scheduled_actions.trail_id",
@@ -1796,24 +1838,24 @@
       "statementTarget": [
         "table",
         "public",
-        "reports"
+        "trail_condition_updates"
       ],
       "writes": [
-        "s|fk|public.reports.reports_status_fkey",
-        "n|fk|public.reports.reports_status_fkey",
-        "e|fk|public.reports.reports_status_fkey",
-        "n|con|public.reports.reports_status_fkey"
+        "s|fk|public.trail_condition_updates.trail_condition_updates_status_fkey",
+        "n|fk|public.trail_condition_updates.trail_condition_updates_status_fkey",
+        "e|fk|public.trail_condition_updates.trail_condition_updates_status_fkey",
+        "n|con|public.trail_condition_updates.trail_condition_updates_status_fkey"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
-        "n|tbl|public.statuses",
+        "n|tbl|public.trail_statuses",
         "n|sch|public",
-        "n|col|public.reports.tenant_id",
-        "n|col|public.reports.status_id",
-        "n|col|public.statuses.tenant_id",
-        "n|col|public.statuses.id",
-        "e|uniqueness|public.statuses.id.tenant_id"
+        "n|col|public.trail_condition_updates.tenant_id",
+        "n|col|public.trail_condition_updates.status_id",
+        "n|col|public.trail_statuses.tenant_id",
+        "n|col|public.trail_statuses.id",
+        "e|uniqueness|public.trail_statuses.id.tenant_id"
       ]
     },
     {
@@ -2230,6 +2272,24 @@
       "statementTarget": [
         "table",
         "public",
+        "user_roles"
+      ],
+      "writes": [
+        "s|pol|public.user_roles.user_roles_update",
+        "n|pol|public.user_roles.user_roles_update",
+        "e|pol|public.user_roles.user_roles_update"
+      ],
+      "reads": [
+        "n|tbl|public.user_roles",
+        "n|sch|public",
+        "e|rls|public.user_roles"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
         "invitations"
       ],
       "writes": [
@@ -2338,17 +2398,17 @@
       "statementTarget": [
         "table",
         "public",
-        "conditions"
+        "trail_condition_tags"
       ],
       "writes": [
-        "s|pol|public.conditions.conditions_select",
-        "n|pol|public.conditions.conditions_select",
-        "e|pol|public.conditions.conditions_select"
+        "s|pol|public.trail_condition_tags.trail_condition_tags_select",
+        "n|pol|public.trail_condition_tags.trail_condition_tags_select",
+        "e|pol|public.trail_condition_tags.trail_condition_tags_select"
       ],
       "reads": [
-        "n|tbl|public.conditions",
+        "n|tbl|public.trail_condition_tags",
         "n|sch|public",
-        "e|rls|public.conditions"
+        "e|rls|public.trail_condition_tags"
       ]
     },
     {
@@ -2356,17 +2416,17 @@
       "statementTarget": [
         "table",
         "public",
-        "conditions"
+        "trail_condition_tags"
       ],
       "writes": [
-        "s|pol|public.conditions.conditions_insert",
-        "n|pol|public.conditions.conditions_insert",
-        "e|pol|public.conditions.conditions_insert"
+        "s|pol|public.trail_condition_tags.trail_condition_tags_insert",
+        "n|pol|public.trail_condition_tags.trail_condition_tags_insert",
+        "e|pol|public.trail_condition_tags.trail_condition_tags_insert"
       ],
       "reads": [
-        "n|tbl|public.conditions",
+        "n|tbl|public.trail_condition_tags",
         "n|sch|public",
-        "e|rls|public.conditions"
+        "e|rls|public.trail_condition_tags"
       ]
     },
     {
@@ -2374,17 +2434,17 @@
       "statementTarget": [
         "table",
         "public",
-        "conditions"
+        "trail_condition_tags"
       ],
       "writes": [
-        "s|pol|public.conditions.conditions_update",
-        "n|pol|public.conditions.conditions_update",
-        "e|pol|public.conditions.conditions_update"
+        "s|pol|public.trail_condition_tags.trail_condition_tags_update",
+        "n|pol|public.trail_condition_tags.trail_condition_tags_update",
+        "e|pol|public.trail_condition_tags.trail_condition_tags_update"
       ],
       "reads": [
-        "n|tbl|public.conditions",
+        "n|tbl|public.trail_condition_tags",
         "n|sch|public",
-        "e|rls|public.conditions"
+        "e|rls|public.trail_condition_tags"
       ]
     },
     {
@@ -2392,17 +2452,17 @@
       "statementTarget": [
         "table",
         "public",
-        "conditions"
+        "trail_condition_tags"
       ],
       "writes": [
-        "s|pol|public.conditions.conditions_delete",
-        "n|pol|public.conditions.conditions_delete",
-        "e|pol|public.conditions.conditions_delete"
+        "s|pol|public.trail_condition_tags.trail_condition_tags_delete",
+        "n|pol|public.trail_condition_tags.trail_condition_tags_delete",
+        "e|pol|public.trail_condition_tags.trail_condition_tags_delete"
       ],
       "reads": [
-        "n|tbl|public.conditions",
+        "n|tbl|public.trail_condition_tags",
         "n|sch|public",
-        "e|rls|public.conditions"
+        "e|rls|public.trail_condition_tags"
       ]
     },
     {
@@ -2410,17 +2470,17 @@
       "statementTarget": [
         "table",
         "public",
-        "statuses"
+        "trail_statuses"
       ],
       "writes": [
-        "s|pol|public.statuses.statuses_select",
-        "n|pol|public.statuses.statuses_select",
-        "e|pol|public.statuses.statuses_select"
+        "s|pol|public.trail_statuses.trail_statuses_select",
+        "n|pol|public.trail_statuses.trail_statuses_select",
+        "e|pol|public.trail_statuses.trail_statuses_select"
       ],
       "reads": [
-        "n|tbl|public.statuses",
+        "n|tbl|public.trail_statuses",
         "n|sch|public",
-        "e|rls|public.statuses"
+        "e|rls|public.trail_statuses"
       ]
     },
     {
@@ -2428,17 +2488,17 @@
       "statementTarget": [
         "table",
         "public",
-        "statuses"
+        "trail_statuses"
       ],
       "writes": [
-        "s|pol|public.statuses.statuses_insert",
-        "n|pol|public.statuses.statuses_insert",
-        "e|pol|public.statuses.statuses_insert"
+        "s|pol|public.trail_statuses.trail_statuses_insert",
+        "n|pol|public.trail_statuses.trail_statuses_insert",
+        "e|pol|public.trail_statuses.trail_statuses_insert"
       ],
       "reads": [
-        "n|tbl|public.statuses",
+        "n|tbl|public.trail_statuses",
         "n|sch|public",
-        "e|rls|public.statuses"
+        "e|rls|public.trail_statuses"
       ]
     },
     {
@@ -2446,17 +2506,17 @@
       "statementTarget": [
         "table",
         "public",
-        "statuses"
+        "trail_statuses"
       ],
       "writes": [
-        "s|pol|public.statuses.statuses_update",
-        "n|pol|public.statuses.statuses_update",
-        "e|pol|public.statuses.statuses_update"
+        "s|pol|public.trail_statuses.trail_statuses_update",
+        "n|pol|public.trail_statuses.trail_statuses_update",
+        "e|pol|public.trail_statuses.trail_statuses_update"
       ],
       "reads": [
-        "n|tbl|public.statuses",
+        "n|tbl|public.trail_statuses",
         "n|sch|public",
-        "e|rls|public.statuses"
+        "e|rls|public.trail_statuses"
       ]
     },
     {
@@ -2464,17 +2524,17 @@
       "statementTarget": [
         "table",
         "public",
-        "statuses"
+        "trail_statuses"
       ],
       "writes": [
-        "s|pol|public.statuses.statuses_delete",
-        "n|pol|public.statuses.statuses_delete",
-        "e|pol|public.statuses.statuses_delete"
+        "s|pol|public.trail_statuses.trail_statuses_delete",
+        "n|pol|public.trail_statuses.trail_statuses_delete",
+        "e|pol|public.trail_statuses.trail_statuses_delete"
       ],
       "reads": [
-        "n|tbl|public.statuses",
+        "n|tbl|public.trail_statuses",
         "n|sch|public",
-        "e|rls|public.statuses"
+        "e|rls|public.trail_statuses"
       ]
     },
     {
@@ -2482,17 +2542,17 @@
       "statementTarget": [
         "table",
         "public",
-        "scheduled_action_conditions"
+        "scheduled_action_tags"
       ],
       "writes": [
-        "s|pol|public.scheduled_action_conditions.scheduled_action_conditions_select",
-        "n|pol|public.scheduled_action_conditions.scheduled_action_conditions_select",
-        "e|pol|public.scheduled_action_conditions.scheduled_action_conditions_select"
+        "s|pol|public.scheduled_action_tags.scheduled_action_tags_select",
+        "n|pol|public.scheduled_action_tags.scheduled_action_tags_select",
+        "e|pol|public.scheduled_action_tags.scheduled_action_tags_select"
       ],
       "reads": [
-        "n|tbl|public.scheduled_action_conditions",
+        "n|tbl|public.scheduled_action_tags",
         "n|sch|public",
-        "e|rls|public.scheduled_action_conditions"
+        "e|rls|public.scheduled_action_tags"
       ]
     },
     {
@@ -2500,17 +2560,17 @@
       "statementTarget": [
         "table",
         "public",
-        "scheduled_action_conditions"
+        "scheduled_action_tags"
       ],
       "writes": [
-        "s|pol|public.scheduled_action_conditions.scheduled_action_conditions_insert",
-        "n|pol|public.scheduled_action_conditions.scheduled_action_conditions_insert",
-        "e|pol|public.scheduled_action_conditions.scheduled_action_conditions_insert"
+        "s|pol|public.scheduled_action_tags.scheduled_action_tags_insert",
+        "n|pol|public.scheduled_action_tags.scheduled_action_tags_insert",
+        "e|pol|public.scheduled_action_tags.scheduled_action_tags_insert"
       ],
       "reads": [
-        "n|tbl|public.scheduled_action_conditions",
+        "n|tbl|public.scheduled_action_tags",
         "n|sch|public",
-        "e|rls|public.scheduled_action_conditions"
+        "e|rls|public.scheduled_action_tags"
       ]
     },
     {
@@ -2518,17 +2578,17 @@
       "statementTarget": [
         "table",
         "public",
-        "scheduled_action_conditions"
+        "scheduled_action_tags"
       ],
       "writes": [
-        "s|pol|public.scheduled_action_conditions.scheduled_action_conditions_delete",
-        "n|pol|public.scheduled_action_conditions.scheduled_action_conditions_delete",
-        "e|pol|public.scheduled_action_conditions.scheduled_action_conditions_delete"
+        "s|pol|public.scheduled_action_tags.scheduled_action_tags_delete",
+        "n|pol|public.scheduled_action_tags.scheduled_action_tags_delete",
+        "e|pol|public.scheduled_action_tags.scheduled_action_tags_delete"
       ],
       "reads": [
-        "n|tbl|public.scheduled_action_conditions",
+        "n|tbl|public.scheduled_action_tags",
         "n|sch|public",
-        "e|rls|public.scheduled_action_conditions"
+        "e|rls|public.scheduled_action_tags"
       ]
     },
     {
@@ -2608,17 +2668,17 @@
       "statementTarget": [
         "table",
         "public",
-        "report_conditions"
+        "trail_condition_update_tags"
       ],
       "writes": [
-        "s|pol|public.report_conditions.report_conditions_select",
-        "n|pol|public.report_conditions.report_conditions_select",
-        "e|pol|public.report_conditions.report_conditions_select"
+        "s|pol|public.trail_condition_update_tags.trail_condition_update_tags_select",
+        "n|pol|public.trail_condition_update_tags.trail_condition_update_tags_select",
+        "e|pol|public.trail_condition_update_tags.trail_condition_update_tags_select"
       ],
       "reads": [
-        "n|tbl|public.report_conditions",
+        "n|tbl|public.trail_condition_update_tags",
         "n|sch|public",
-        "e|rls|public.report_conditions"
+        "e|rls|public.trail_condition_update_tags"
       ]
     },
     {
@@ -2626,17 +2686,17 @@
       "statementTarget": [
         "table",
         "public",
-        "report_conditions"
+        "trail_condition_update_tags"
       ],
       "writes": [
-        "s|pol|public.report_conditions.report_conditions_insert",
-        "n|pol|public.report_conditions.report_conditions_insert",
-        "e|pol|public.report_conditions.report_conditions_insert"
+        "s|pol|public.trail_condition_update_tags.trail_condition_update_tags_insert",
+        "n|pol|public.trail_condition_update_tags.trail_condition_update_tags_insert",
+        "e|pol|public.trail_condition_update_tags.trail_condition_update_tags_insert"
       ],
       "reads": [
-        "n|tbl|public.report_conditions",
+        "n|tbl|public.trail_condition_update_tags",
         "n|sch|public",
-        "e|rls|public.report_conditions"
+        "e|rls|public.trail_condition_update_tags"
       ]
     },
     {
@@ -2644,17 +2704,17 @@
       "statementTarget": [
         "table",
         "public",
-        "report_conditions"
+        "trail_condition_update_tags"
       ],
       "writes": [
-        "s|pol|public.report_conditions.report_conditions_delete",
-        "n|pol|public.report_conditions.report_conditions_delete",
-        "e|pol|public.report_conditions.report_conditions_delete"
+        "s|pol|public.trail_condition_update_tags.trail_condition_update_tags_delete",
+        "n|pol|public.trail_condition_update_tags.trail_condition_update_tags_delete",
+        "e|pol|public.trail_condition_update_tags.trail_condition_update_tags_delete"
       ],
       "reads": [
-        "n|tbl|public.report_conditions",
+        "n|tbl|public.trail_condition_update_tags",
         "n|sch|public",
-        "e|rls|public.report_conditions"
+        "e|rls|public.trail_condition_update_tags"
       ]
     },
     {
@@ -2662,17 +2722,17 @@
       "statementTarget": [
         "table",
         "public",
-        "reports"
+        "trail_condition_updates"
       ],
       "writes": [
-        "s|pol|public.reports.reports_select",
-        "n|pol|public.reports.reports_select",
-        "e|pol|public.reports.reports_select"
+        "s|pol|public.trail_condition_updates.trail_condition_updates_select",
+        "n|pol|public.trail_condition_updates.trail_condition_updates_select",
+        "e|pol|public.trail_condition_updates.trail_condition_updates_select"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
-        "e|rls|public.reports"
+        "e|rls|public.trail_condition_updates"
       ]
     },
     {
@@ -2680,17 +2740,17 @@
       "statementTarget": [
         "table",
         "public",
-        "reports"
+        "trail_condition_updates"
       ],
       "writes": [
-        "s|pol|public.reports.reports_insert",
-        "n|pol|public.reports.reports_insert",
-        "e|pol|public.reports.reports_insert"
+        "s|pol|public.trail_condition_updates.trail_condition_updates_insert",
+        "n|pol|public.trail_condition_updates.trail_condition_updates_insert",
+        "e|pol|public.trail_condition_updates.trail_condition_updates_insert"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
-        "e|rls|public.reports"
+        "e|rls|public.trail_condition_updates"
       ]
     },
     {
@@ -2698,17 +2758,17 @@
       "statementTarget": [
         "table",
         "public",
-        "reports"
+        "trail_condition_updates"
       ],
       "writes": [
-        "s|pol|public.reports.reports_update",
-        "n|pol|public.reports.reports_update",
-        "e|pol|public.reports.reports_update"
+        "s|pol|public.trail_condition_updates.trail_condition_updates_update",
+        "n|pol|public.trail_condition_updates.trail_condition_updates_update",
+        "e|pol|public.trail_condition_updates.trail_condition_updates_update"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
-        "e|rls|public.reports"
+        "e|rls|public.trail_condition_updates"
       ]
     },
     {
@@ -2716,17 +2776,17 @@
       "statementTarget": [
         "table",
         "public",
-        "reports"
+        "trail_condition_updates"
       ],
       "writes": [
-        "s|pol|public.reports.reports_delete",
-        "n|pol|public.reports.reports_delete",
-        "e|pol|public.reports.reports_delete"
+        "s|pol|public.trail_condition_updates.trail_condition_updates_delete",
+        "n|pol|public.trail_condition_updates.trail_condition_updates_delete",
+        "e|pol|public.trail_condition_updates.trail_condition_updates_delete"
       ],
       "reads": [
-        "n|tbl|public.reports",
+        "n|tbl|public.trail_condition_updates",
         "n|sch|public",
-        "e|rls|public.reports"
+        "e|rls|public.trail_condition_updates"
       ]
     },
     {
@@ -2901,6 +2961,12 @@
     },
     {
       "schema": "public",
+      "name": "user_preferences",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
       "name": "organization_memberships",
       "isRlsEnabled": true,
       "entityType": "tables"
@@ -2943,19 +3009,19 @@
     },
     {
       "schema": "public",
-      "name": "conditions",
+      "name": "trail_condition_tags",
       "isRlsEnabled": true,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "statuses",
+      "name": "trail_statuses",
       "isRlsEnabled": true,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "scheduled_action_conditions",
+      "name": "scheduled_action_tags",
       "isRlsEnabled": true,
       "entityType": "tables"
     },
@@ -2967,13 +3033,13 @@
     },
     {
       "schema": "public",
-      "name": "report_conditions",
+      "name": "trail_condition_update_tags",
       "isRlsEnabled": true,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "reports",
+      "name": "trail_condition_updates",
       "isRlsEnabled": true,
       "entityType": "tables"
     },
@@ -3445,6 +3511,58 @@
     },
     {
       "schema": "public",
+      "table": "user_preferences",
+      "name": "user_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user_preferences",
+      "name": "display_language",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'en'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user_preferences",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user_preferences",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
       "table": "organization_memberships",
       "name": "tenant_id",
       "type": "uuid",
@@ -3680,7 +3798,7 @@
     {
       "schema": "public",
       "table": "roles",
-      "name": "reports_create",
+      "name": "trail_condition_updates_create",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -3693,7 +3811,7 @@
     {
       "schema": "public",
       "table": "roles",
-      "name": "reports_update",
+      "name": "trail_condition_updates_update",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -3706,7 +3824,7 @@
     {
       "schema": "public",
       "table": "roles",
-      "name": "reports_delete",
+      "name": "trail_condition_updates_delete",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -3719,7 +3837,7 @@
     {
       "schema": "public",
       "table": "roles",
-      "name": "statuses_create",
+      "name": "trail_statuses_create",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -3732,7 +3850,7 @@
     {
       "schema": "public",
       "table": "roles",
-      "name": "statuses_update",
+      "name": "trail_statuses_update",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -3745,7 +3863,7 @@
     {
       "schema": "public",
       "table": "roles",
-      "name": "statuses_delete",
+      "name": "trail_statuses_delete",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -3758,7 +3876,7 @@
     {
       "schema": "public",
       "table": "roles",
-      "name": "comments_create",
+      "name": "trail_condition_tags_create",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -3771,7 +3889,7 @@
     {
       "schema": "public",
       "table": "roles",
-      "name": "comments_update",
+      "name": "trail_condition_tags_update",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -3784,7 +3902,7 @@
     {
       "schema": "public",
       "table": "roles",
-      "name": "comments_delete",
+      "name": "trail_condition_tags_delete",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -3824,6 +3942,45 @@
       "schema": "public",
       "table": "roles",
       "name": "displays_delete",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "roles",
+      "name": "roles_assign",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "roles",
+      "name": "roles_manage",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "roles",
+      "name": "members_manage",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -3944,6 +4101,32 @@
       "type": "text",
       "typeSchema": null,
       "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "invitations",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "invitations",
+      "name": "revoked_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -4147,7 +4330,7 @@
     },
     {
       "schema": "public",
-      "table": "conditions",
+      "table": "trail_condition_tags",
       "name": "id",
       "type": "uuid",
       "typeSchema": null,
@@ -4160,7 +4343,7 @@
     },
     {
       "schema": "public",
-      "table": "conditions",
+      "table": "trail_condition_tags",
       "name": "tenant_id",
       "type": "uuid",
       "typeSchema": null,
@@ -4173,7 +4356,7 @@
     },
     {
       "schema": "public",
-      "table": "conditions",
+      "table": "trail_condition_tags",
       "name": "name_id",
       "type": "uuid",
       "typeSchema": null,
@@ -4186,7 +4369,7 @@
     },
     {
       "schema": "public",
-      "table": "statuses",
+      "table": "trail_statuses",
       "name": "id",
       "type": "uuid",
       "typeSchema": null,
@@ -4199,7 +4382,7 @@
     },
     {
       "schema": "public",
-      "table": "statuses",
+      "table": "trail_statuses",
       "name": "tenant_id",
       "type": "uuid",
       "typeSchema": null,
@@ -4212,7 +4395,7 @@
     },
     {
       "schema": "public",
-      "table": "statuses",
+      "table": "trail_statuses",
       "name": "name_id",
       "type": "uuid",
       "typeSchema": null,
@@ -4225,7 +4408,7 @@
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
+      "table": "scheduled_action_tags",
       "name": "tenant_id",
       "type": "uuid",
       "typeSchema": null,
@@ -4238,7 +4421,7 @@
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
+      "table": "scheduled_action_tags",
       "name": "action_id",
       "type": "uuid",
       "typeSchema": null,
@@ -4251,8 +4434,8 @@
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
-      "name": "condition_id",
+      "table": "scheduled_action_tags",
+      "name": "condition_tag_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -4264,7 +4447,7 @@
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
+      "table": "scheduled_action_tags",
       "name": "operation",
       "type": "text",
       "typeSchema": null,
@@ -4352,7 +4535,7 @@
     {
       "schema": "public",
       "table": "scheduled_actions",
-      "name": "reset_conditions",
+      "name": "reset_condition_tags",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -4429,7 +4612,7 @@
     },
     {
       "schema": "public",
-      "table": "report_conditions",
+      "table": "trail_condition_update_tags",
       "name": "tenant_id",
       "type": "uuid",
       "typeSchema": null,
@@ -4442,8 +4625,8 @@
     },
     {
       "schema": "public",
-      "table": "report_conditions",
-      "name": "report_id",
+      "table": "trail_condition_update_tags",
+      "name": "condition_update_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -4455,8 +4638,8 @@
     },
     {
       "schema": "public",
-      "table": "report_conditions",
-      "name": "condition_id",
+      "table": "trail_condition_update_tags",
+      "name": "condition_tag_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -4468,7 +4651,7 @@
     },
     {
       "schema": "public",
-      "table": "reports",
+      "table": "trail_condition_updates",
       "name": "id",
       "type": "uuid",
       "typeSchema": null,
@@ -4481,7 +4664,7 @@
     },
     {
       "schema": "public",
-      "table": "reports",
+      "table": "trail_condition_updates",
       "name": "tenant_id",
       "type": "uuid",
       "typeSchema": null,
@@ -4494,7 +4677,7 @@
     },
     {
       "schema": "public",
-      "table": "reports",
+      "table": "trail_condition_updates",
       "name": "trail_id",
       "type": "uuid",
       "typeSchema": null,
@@ -4507,7 +4690,7 @@
     },
     {
       "schema": "public",
-      "table": "reports",
+      "table": "trail_condition_updates",
       "name": "action_id",
       "type": "uuid",
       "typeSchema": null,
@@ -4520,7 +4703,7 @@
     },
     {
       "schema": "public",
-      "table": "reports",
+      "table": "trail_condition_updates",
       "name": "status_id",
       "type": "uuid",
       "typeSchema": null,
@@ -4533,7 +4716,7 @@
     },
     {
       "schema": "public",
-      "table": "reports",
+      "table": "trail_condition_updates",
       "name": "author_id",
       "type": "text",
       "typeSchema": null,
@@ -4546,7 +4729,7 @@
     },
     {
       "schema": "public",
-      "table": "reports",
+      "table": "trail_condition_updates",
       "name": "effective_at",
       "type": "timestamp with time zone",
       "typeSchema": null,
@@ -4559,7 +4742,7 @@
     },
     {
       "schema": "public",
-      "table": "reports",
+      "table": "trail_condition_updates",
       "name": "description",
       "type": "text",
       "typeSchema": null,
@@ -4572,7 +4755,7 @@
     },
     {
       "schema": "public",
-      "table": "reports",
+      "table": "trail_condition_updates",
       "name": "created_at",
       "type": "timestamp with time zone",
       "typeSchema": null,
@@ -4585,7 +4768,7 @@
     },
     {
       "schema": "public",
-      "table": "reports",
+      "table": "trail_condition_updates",
       "name": "updated_at",
       "type": "timestamp with time zone",
       "typeSchema": null,
@@ -5212,8 +5395,8 @@
     },
     {
       "schema": "public",
-      "table": "conditions",
-      "name": "conditions_name_id_idx",
+      "table": "trail_condition_tags",
+      "name": "trail_condition_tags_name_id_idx",
       "nameExplicit": true,
       "columns": [
         {
@@ -5239,8 +5422,8 @@
     },
     {
       "schema": "public",
-      "table": "statuses",
-      "name": "statuses_name_id_idx",
+      "table": "trail_statuses",
+      "name": "trail_statuses_name_id_idx",
       "nameExplicit": true,
       "columns": [
         {
@@ -5266,8 +5449,8 @@
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
-      "name": "scheduled_action_conditions_condition_id_idx",
+      "table": "scheduled_action_tags",
+      "name": "scheduled_action_tags_tag_id_idx",
       "nameExplicit": true,
       "columns": [
         {
@@ -5278,7 +5461,7 @@
           "opclass": null
         },
         {
-          "value": "condition_id",
+          "value": "condition_tag_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5422,8 +5605,8 @@
     },
     {
       "schema": "public",
-      "table": "report_conditions",
-      "name": "report_conditions_condition_id_idx",
+      "table": "trail_condition_update_tags",
+      "name": "trail_condition_update_tags_tag_id_idx",
       "nameExplicit": true,
       "columns": [
         {
@@ -5434,7 +5617,7 @@
           "opclass": null
         },
         {
-          "value": "condition_id",
+          "value": "condition_tag_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -5449,8 +5632,8 @@
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_trail_effective_at_idx",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_trail_effective_at_idx",
       "nameExplicit": true,
       "columns": [
         {
@@ -5483,8 +5666,8 @@
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_status_id_idx",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_status_id_idx",
       "nameExplicit": true,
       "columns": [
         {
@@ -5510,8 +5693,8 @@
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_author_id_idx",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_author_id_idx",
       "nameExplicit": true,
       "columns": [
         {
@@ -5752,6 +5935,23 @@
       "schema": "public",
       "table": "session",
       "name": "session_user_id_user_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "user",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "user_preferences",
+      "name": "user_preferences_user_id_user_id_fkey",
       "nameExplicit": false,
       "columns": [
         "user_id"
@@ -6034,8 +6234,8 @@
     },
     {
       "schema": "public",
-      "table": "conditions",
-      "name": "conditions_tenant_id_organizations_id_fkey",
+      "table": "trail_condition_tags",
+      "name": "trail_condition_tags_tenant_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
         "tenant_id"
@@ -6051,8 +6251,8 @@
     },
     {
       "schema": "public",
-      "table": "conditions",
-      "name": "conditions_name_fkey",
+      "table": "trail_condition_tags",
+      "name": "trail_condition_tags_name_fkey",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
@@ -6070,8 +6270,8 @@
     },
     {
       "schema": "public",
-      "table": "statuses",
-      "name": "statuses_tenant_id_organizations_id_fkey",
+      "table": "trail_statuses",
+      "name": "trail_statuses_tenant_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
         "tenant_id"
@@ -6087,8 +6287,8 @@
     },
     {
       "schema": "public",
-      "table": "statuses",
-      "name": "statuses_name_fkey",
+      "table": "trail_statuses",
+      "name": "trail_statuses_name_fkey",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
@@ -6106,8 +6306,8 @@
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
-      "name": "scheduled_action_conditions_tenant_id_organizations_id_fkey",
+      "table": "scheduled_action_tags",
+      "name": "scheduled_action_tags_tenant_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
         "tenant_id"
@@ -6123,8 +6323,8 @@
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
-      "name": "scheduled_action_conditions_action_fkey",
+      "table": "scheduled_action_tags",
+      "name": "scheduled_action_tags_action_fkey",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
@@ -6142,15 +6342,15 @@
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
-      "name": "scheduled_action_conditions_condition_fkey",
+      "table": "scheduled_action_tags",
+      "name": "scheduled_action_tags_tag_fkey",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
-        "condition_id"
+        "condition_tag_id"
       ],
       "schemaTo": "public",
-      "tableTo": "conditions",
+      "tableTo": "trail_condition_tags",
       "columnsTo": [
         "tenant_id",
         "id"
@@ -6222,7 +6422,7 @@
         "status_id"
       ],
       "schemaTo": "public",
-      "tableTo": "statuses",
+      "tableTo": "trail_statuses",
       "columnsTo": [
         "tenant_id",
         "id"
@@ -6233,8 +6433,8 @@
     },
     {
       "schema": "public",
-      "table": "report_conditions",
-      "name": "report_conditions_tenant_id_organizations_id_fkey",
+      "table": "trail_condition_update_tags",
+      "name": "trail_condition_update_tags_tenant_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
         "tenant_id"
@@ -6250,15 +6450,15 @@
     },
     {
       "schema": "public",
-      "table": "report_conditions",
-      "name": "report_conditions_report_fkey",
+      "table": "trail_condition_update_tags",
+      "name": "trail_condition_update_tags_update_fkey",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
-        "report_id"
+        "condition_update_id"
       ],
       "schemaTo": "public",
-      "tableTo": "reports",
+      "tableTo": "trail_condition_updates",
       "columnsTo": [
         "tenant_id",
         "id"
@@ -6269,15 +6469,15 @@
     },
     {
       "schema": "public",
-      "table": "report_conditions",
-      "name": "report_conditions_condition_fkey",
+      "table": "trail_condition_update_tags",
+      "name": "trail_condition_update_tags_tag_fkey",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
-        "condition_id"
+        "condition_tag_id"
       ],
       "schemaTo": "public",
-      "tableTo": "conditions",
+      "tableTo": "trail_condition_tags",
       "columnsTo": [
         "tenant_id",
         "id"
@@ -6288,8 +6488,8 @@
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_tenant_id_organizations_id_fkey",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_tenant_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
         "tenant_id"
@@ -6305,8 +6505,8 @@
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_author_id_user_id_fkey",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_author_id_user_id_fkey",
       "nameExplicit": false,
       "columns": [
         "author_id"
@@ -6322,8 +6522,8 @@
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_trail_fkey",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_trail_fkey",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
@@ -6341,8 +6541,8 @@
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_action_fkey",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_action_fkey",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
@@ -6362,15 +6562,15 @@
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_status_fkey",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_status_fkey",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
         "status_id"
       ],
       "schemaTo": "public",
-      "tableTo": "statuses",
+      "tableTo": "trail_statuses",
       "columnsTo": [
         "tenant_id",
         "id"
@@ -6495,24 +6695,24 @@
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
-      "name": "scheduled_action_conditions_pkey",
+      "table": "scheduled_action_tags",
+      "name": "scheduled_action_tags_pkey",
       "columns": [
         "tenant_id",
         "action_id",
-        "condition_id"
+        "condition_tag_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "schema": "public",
-      "table": "report_conditions",
-      "name": "report_conditions_pkey",
+      "table": "trail_condition_update_tags",
+      "name": "trail_condition_update_tags_pkey",
       "columns": [
         "tenant_id",
-        "report_id",
-        "condition_id"
+        "condition_update_id",
+        "condition_tag_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -6571,6 +6771,16 @@
     },
     {
       "schema": "public",
+      "table": "user_preferences",
+      "name": "user_preferences_pkey",
+      "columns": [
+        "user_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
       "table": "organizations",
       "name": "organizations_pkey",
       "columns": [
@@ -6621,8 +6831,8 @@
     },
     {
       "schema": "public",
-      "table": "conditions",
-      "name": "conditions_pkey",
+      "table": "trail_condition_tags",
+      "name": "trail_condition_tags_pkey",
       "columns": [
         "id"
       ],
@@ -6631,8 +6841,8 @@
     },
     {
       "schema": "public",
-      "table": "statuses",
-      "name": "statuses_pkey",
+      "table": "trail_statuses",
+      "name": "trail_statuses_pkey",
       "columns": [
         "id"
       ],
@@ -6651,8 +6861,8 @@
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_pkey",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_pkey",
       "columns": [
         "id"
       ],
@@ -6750,8 +6960,8 @@
     },
     {
       "schema": "public",
-      "table": "conditions",
-      "name": "conditions_tenant_id_id_key",
+      "table": "trail_condition_tags",
+      "name": "trail_condition_tags_tenant_id_id_key",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
@@ -6762,8 +6972,8 @@
     },
     {
       "schema": "public",
-      "table": "conditions",
-      "name": "conditions_name_id_key",
+      "table": "trail_condition_tags",
+      "name": "trail_condition_tags_name_id_key",
       "nameExplicit": true,
       "columns": [
         "name_id"
@@ -6773,8 +6983,8 @@
     },
     {
       "schema": "public",
-      "table": "statuses",
-      "name": "statuses_tenant_id_id_key",
+      "table": "trail_statuses",
+      "name": "trail_statuses_tenant_id_id_key",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
@@ -6785,8 +6995,8 @@
     },
     {
       "schema": "public",
-      "table": "statuses",
-      "name": "statuses_name_id_key",
+      "table": "trail_statuses",
+      "name": "trail_statuses_name_id_key",
       "nameExplicit": true,
       "columns": [
         "name_id"
@@ -6821,8 +7031,8 @@
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_tenant_id_id_key",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_tenant_id_id_key",
       "nameExplicit": true,
       "columns": [
         "tenant_id",
@@ -6922,14 +7132,21 @@
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_action_id_key",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_action_id_key",
       "nameExplicit": false,
       "columns": [
         "action_id"
       ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "user_preferences",
+      "name": "user_preferences_display_language_check",
+      "value": "\"display_language\" IN ('en', 'fr')",
+      "entityType": "checks"
     },
     {
       "schema": "public",
@@ -6961,8 +7178,8 @@
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
-      "name": "scheduled_action_conditions_operation_check",
+      "table": "scheduled_action_tags",
+      "name": "scheduled_action_tags_operation_check",
       "value": "\"operation\" IN ('add', 'remove')",
       "entityType": "checks"
     },
@@ -7043,7 +7260,7 @@
       "roles": [
         "public"
       ],
-      "using": "\"organization_memberships\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_actor_role(\"organization_memberships\".\"tenant_id\") = 'owner'\n        AND organization_user_role(\"organization_memberships\".\"tenant_id\", \"organization_memberships\".\"user_id\") IS DISTINCT FROM 'owner'",
+      "using": "\"organization_memberships\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_can(\"organization_memberships\".\"tenant_id\", 'members_manage')\n        AND (organization_user_role(\"organization_memberships\".\"tenant_id\", \"organization_memberships\".\"user_id\") IS DISTINCT FROM 'owner'\n          OR organization_actor_role(\"organization_memberships\".\"tenant_id\") = 'owner')",
       "withCheck": null,
       "entityType": "policies"
     },
@@ -7096,7 +7313,7 @@
         "public"
       ],
       "using": null,
-      "withCheck": "\"multilingual_texts\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"multilingual_texts\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )\n      AND (organization_actor_role(\"multilingual_texts\".\"tenant_id\") = 'owner' OR organization_can(\"multilingual_texts\".\"tenant_id\", 'trails_create')\n        OR organization_can(\"multilingual_texts\".\"tenant_id\", 'statuses_create') OR organization_can(\"multilingual_texts\".\"tenant_id\", 'comments_create'))",
+      "withCheck": "\"multilingual_texts\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"multilingual_texts\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )\n      AND (organization_actor_role(\"multilingual_texts\".\"tenant_id\") = 'owner' OR organization_can(\"multilingual_texts\".\"tenant_id\", 'trails_create')\n        OR organization_can(\"multilingual_texts\".\"tenant_id\", 'trail_statuses_create') OR organization_can(\"multilingual_texts\".\"tenant_id\", 'trail_condition_tags_create')\n        OR organization_can(\"multilingual_texts\".\"tenant_id\", 'displays_create') OR organization_can(\"multilingual_texts\".\"tenant_id\", 'roles_manage'))",
       "entityType": "policies"
     },
     {
@@ -7108,7 +7325,7 @@
       "roles": [
         "public"
       ],
-      "using": "\"multilingual_texts\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"multilingual_texts\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND\n      (organization_actor_role(\"multilingual_texts\".\"tenant_id\") = 'owner'\n        OR (organization_can(\"multilingual_texts\".\"tenant_id\", 'trails_update') AND EXISTS (SELECT 1 FROM trails t WHERE t.tenant_id = \"multilingual_texts\".\"tenant_id\" AND t.name_id = \"multilingual_texts\".\"id\"))\n        OR (organization_can(\"multilingual_texts\".\"tenant_id\", 'statuses_update') AND EXISTS (SELECT 1 FROM statuses s WHERE s.tenant_id = \"multilingual_texts\".\"tenant_id\" AND s.name_id = \"multilingual_texts\".\"id\"))\n        OR (organization_can(\"multilingual_texts\".\"tenant_id\", 'comments_update') AND EXISTS (SELECT 1 FROM conditions c WHERE c.tenant_id = \"multilingual_texts\".\"tenant_id\" AND c.name_id = \"multilingual_texts\".\"id\")))",
+      "using": "\"multilingual_texts\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"multilingual_texts\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND\n      (organization_actor_role(\"multilingual_texts\".\"tenant_id\") = 'owner'\n        OR (organization_can(\"multilingual_texts\".\"tenant_id\", 'trails_update') AND EXISTS (SELECT 1 FROM trails t WHERE t.tenant_id = \"multilingual_texts\".\"tenant_id\" AND t.name_id = \"multilingual_texts\".\"id\"))\n        OR (organization_can(\"multilingual_texts\".\"tenant_id\", 'trail_statuses_update') AND EXISTS (SELECT 1 FROM trail_statuses s WHERE s.tenant_id = \"multilingual_texts\".\"tenant_id\" AND s.name_id = \"multilingual_texts\".\"id\"))\n        OR (organization_can(\"multilingual_texts\".\"tenant_id\", 'trail_condition_tags_update') AND EXISTS (SELECT 1 FROM trail_condition_tags c WHERE c.tenant_id = \"multilingual_texts\".\"tenant_id\" AND c.name_id = \"multilingual_texts\".\"id\"))\n        OR (organization_can(\"multilingual_texts\".\"tenant_id\", 'displays_update') AND EXISTS (SELECT 1 FROM displays d WHERE d.tenant_id = \"multilingual_texts\".\"tenant_id\" AND d.name_id = \"multilingual_texts\".\"id\"))\n        OR (organization_can(\"multilingual_texts\".\"tenant_id\", 'roles_manage') AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = \"multilingual_texts\".\"tenant_id\" AND r.name_id = \"multilingual_texts\".\"id\" AND r.name IS NULL)))",
       "withCheck": "\"multilingual_texts\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"multilingual_texts\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )",
       "entityType": "policies"
     },
@@ -7121,7 +7338,7 @@
       "roles": [
         "public"
       ],
-      "using": "\"multilingual_texts\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"multilingual_texts\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND\n      (organization_actor_role(\"multilingual_texts\".\"tenant_id\") = 'owner' OR organization_can(\"multilingual_texts\".\"tenant_id\", 'statuses_delete') OR organization_can(\"multilingual_texts\".\"tenant_id\", 'comments_delete'))",
+      "using": "\"multilingual_texts\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"multilingual_texts\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND\n      (organization_actor_role(\"multilingual_texts\".\"tenant_id\") = 'owner' OR organization_can(\"multilingual_texts\".\"tenant_id\", 'trail_statuses_delete') OR organization_can(\"multilingual_texts\".\"tenant_id\", 'trail_condition_tags_delete') OR organization_can(\"multilingual_texts\".\"tenant_id\", 'displays_delete') OR organization_can(\"multilingual_texts\".\"tenant_id\", 'roles_manage'))",
       "withCheck": null,
       "entityType": "policies"
     },
@@ -7148,7 +7365,7 @@
         "public"
       ],
       "using": null,
-      "withCheck": "\"roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_actor_role(\"roles\".\"tenant_id\") = 'owner' AND \"roles\".\"name\" IS NULL",
+      "withCheck": "\"roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_can(\"roles\".\"tenant_id\", 'roles_manage') AND \"roles\".\"name\" IS NULL AND organization_can_grant_permissions(\"roles\".\"tenant_id\", to_jsonb(roles))",
       "entityType": "policies"
     },
     {
@@ -7160,8 +7377,8 @@
       "roles": [
         "public"
       ],
-      "using": "\"roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_actor_role(\"roles\".\"tenant_id\") = 'owner' AND \"roles\".\"name\" IS NULL",
-      "withCheck": "\"roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_actor_role(\"roles\".\"tenant_id\") = 'owner' AND \"roles\".\"name\" IS NULL",
+      "using": "\"roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_can(\"roles\".\"tenant_id\", 'roles_manage') AND \"roles\".\"name\" IS NULL",
+      "withCheck": "\"roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_can(\"roles\".\"tenant_id\", 'roles_manage') AND \"roles\".\"name\" IS NULL AND organization_can_grant_permissions(\"roles\".\"tenant_id\", to_jsonb(roles))\n            AND organization_role_edit_allowed(\"roles\".\"tenant_id\", \"roles\".\"id\", to_jsonb(roles))",
       "entityType": "policies"
     },
     {
@@ -7173,7 +7390,7 @@
       "roles": [
         "public"
       ],
-      "using": "\"roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_actor_role(\"roles\".\"tenant_id\") = 'owner' AND \"roles\".\"name\" IS NULL",
+      "using": "\"roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_can(\"roles\".\"tenant_id\", 'roles_manage') AND \"roles\".\"name\" IS NULL",
       "withCheck": null,
       "entityType": "policies"
     },
@@ -7200,7 +7417,7 @@
         "public"
       ],
       "using": null,
-      "withCheck": "\"user_roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_actor_role(\"user_roles\".\"tenant_id\") = 'owner'\n        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = \"user_roles\".\"tenant_id\" AND r.id = \"user_roles\".\"role_id\" AND r.name IS NULL)",
+      "withCheck": "\"user_roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_can(\"user_roles\".\"tenant_id\", 'roles_assign')\n        AND \"user_roles\".\"user_id\" <> nullif(current_setting('app.user_id', true), '')\n        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = \"user_roles\".\"tenant_id\" AND r.id = \"user_roles\".\"role_id\"\n          AND (r.name IS NULL OR organization_actor_role(\"user_roles\".\"tenant_id\") = 'owner')\n          AND organization_can_grant_permissions(r.tenant_id, to_jsonb(r)))",
       "entityType": "policies"
     },
     {
@@ -7212,8 +7429,21 @@
       "roles": [
         "public"
       ],
-      "using": "\"user_roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_actor_role(\"user_roles\".\"tenant_id\") = 'owner'\n        AND organization_user_role(\"user_roles\".\"tenant_id\", \"user_roles\".\"user_id\") IS DISTINCT FROM 'owner'",
+      "using": "\"user_roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_can(\"user_roles\".\"tenant_id\", 'roles_assign')\n        AND (organization_user_role(\"user_roles\".\"tenant_id\", \"user_roles\".\"user_id\") IS DISTINCT FROM 'owner'\n          OR organization_actor_role(\"user_roles\".\"tenant_id\") = 'owner')",
       "withCheck": null,
+      "entityType": "policies"
+    },
+    {
+      "schema": "public",
+      "table": "user_roles",
+      "name": "user_roles_update",
+      "as": "PERMISSIVE",
+      "for": "UPDATE",
+      "roles": [
+        "public"
+      ],
+      "using": "\"user_roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_can(\"user_roles\".\"tenant_id\", 'roles_assign')\n        AND (organization_user_role(\"user_roles\".\"tenant_id\", \"user_roles\".\"user_id\") IS DISTINCT FROM 'owner'\n          OR organization_actor_role(\"user_roles\".\"tenant_id\") = 'owner')",
+      "withCheck": "\"user_roles\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_can(\"user_roles\".\"tenant_id\", 'roles_assign')\n        AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = \"user_roles\".\"tenant_id\" AND r.id = \"user_roles\".\"role_id\"\n          AND (r.name IS NULL OR (organization_actor_role(\"user_roles\".\"tenant_id\") = 'owner'\n            AND (\"user_roles\".\"user_id\" <> nullif(current_setting('app.user_id', true), '')\n              OR organization_user_role(\"user_roles\".\"tenant_id\", \"user_roles\".\"user_id\") = 'owner')))\n          AND organization_can_grant_permissions(r.tenant_id, to_jsonb(r)))",
       "entityType": "policies"
     },
     {
@@ -7226,7 +7456,7 @@
         "public"
       ],
       "using": null,
-      "withCheck": "\"invitations\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND \"invitations\".\"invited_by\" = nullif(current_setting('app.user_id', true), '')\n        AND organization_actor_role(\"invitations\".\"tenant_id\") = 'owner'\n        AND (\"invitations\".\"role_id\" IS NULL OR EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = \"invitations\".\"tenant_id\" AND r.id = \"invitations\".\"role_id\" AND r.name IS NULL))",
+      "withCheck": "\"invitations\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND \"invitations\".\"invited_by\" = nullif(current_setting('app.user_id', true), '')\n        AND organization_can(\"invitations\".\"tenant_id\", 'members_manage')\n        AND (\"invitations\".\"role_id\" IS NULL OR (organization_can(\"invitations\".\"tenant_id\", 'roles_assign') AND EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = \"invitations\".\"tenant_id\" AND r.id = \"invitations\".\"role_id\" AND r.name IS NULL AND organization_can_grant_permissions(r.tenant_id, to_jsonb(r)))))",
       "entityType": "policies"
     },
     {
@@ -7238,7 +7468,7 @@
       "roles": [
         "public"
       ],
-      "using": "\"invitations\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_actor_role(\"invitations\".\"tenant_id\") = 'owner'",
+      "using": "\"invitations\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid AND (organization_can(\"invitations\".\"tenant_id\", 'members_manage') OR organization_can(\"invitations\".\"tenant_id\", 'roles_manage'))",
       "withCheck": null,
       "entityType": "policies"
     },
@@ -7251,7 +7481,7 @@
       "roles": [
         "public"
       ],
-      "using": "\"invitations\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_actor_role(\"invitations\".\"tenant_id\") = 'owner' AND (\"invitations\".\"accepted_at\" IS NOT NULL OR \"invitations\".\"expires_at\" <= now())",
+      "using": "\"invitations\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_can(\"invitations\".\"tenant_id\", 'roles_manage') AND (\"invitations\".\"accepted_at\" IS NOT NULL OR \"invitations\".\"expires_at\" <= now())",
       "withCheck": null,
       "entityType": "policies"
     },
@@ -7296,144 +7526,144 @@
     },
     {
       "schema": "public",
-      "table": "conditions",
-      "name": "conditions_select",
+      "table": "trail_condition_tags",
+      "name": "trail_condition_tags_select",
       "as": "PERMISSIVE",
       "for": "SELECT",
       "roles": [
         "public"
       ],
-      "using": "\"conditions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"conditions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )",
+      "using": "\"trail_condition_tags\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_tags\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )",
       "withCheck": null,
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "conditions",
-      "name": "conditions_insert",
+      "table": "trail_condition_tags",
+      "name": "trail_condition_tags_insert",
       "as": "PERMISSIVE",
       "for": "INSERT",
       "roles": [
         "public"
       ],
       "using": null,
-      "withCheck": "\"conditions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"conditions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"conditions\".\"tenant_id\", 'comments_create')",
+      "withCheck": "\"trail_condition_tags\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_tags\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_condition_tags\".\"tenant_id\", 'trail_condition_tags_create')",
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "conditions",
-      "name": "conditions_update",
+      "table": "trail_condition_tags",
+      "name": "trail_condition_tags_update",
       "as": "PERMISSIVE",
       "for": "UPDATE",
       "roles": [
         "public"
       ],
-      "using": "\"conditions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"conditions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"conditions\".\"tenant_id\", 'comments_update')",
-      "withCheck": "\"conditions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"conditions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"conditions\".\"tenant_id\", 'comments_update')",
+      "using": "\"trail_condition_tags\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_tags\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_condition_tags\".\"tenant_id\", 'trail_condition_tags_update')",
+      "withCheck": "\"trail_condition_tags\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_tags\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_condition_tags\".\"tenant_id\", 'trail_condition_tags_update')",
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "conditions",
-      "name": "conditions_delete",
+      "table": "trail_condition_tags",
+      "name": "trail_condition_tags_delete",
       "as": "PERMISSIVE",
       "for": "DELETE",
       "roles": [
         "public"
       ],
-      "using": "\"conditions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"conditions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"conditions\".\"tenant_id\", 'comments_delete')",
+      "using": "\"trail_condition_tags\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_tags\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_condition_tags\".\"tenant_id\", 'trail_condition_tags_delete')",
       "withCheck": null,
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "statuses",
-      "name": "statuses_select",
+      "table": "trail_statuses",
+      "name": "trail_statuses_select",
       "as": "PERMISSIVE",
       "for": "SELECT",
       "roles": [
         "public"
       ],
-      "using": "\"statuses\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"statuses\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )",
+      "using": "\"trail_statuses\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_statuses\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )",
       "withCheck": null,
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "statuses",
-      "name": "statuses_insert",
+      "table": "trail_statuses",
+      "name": "trail_statuses_insert",
       "as": "PERMISSIVE",
       "for": "INSERT",
       "roles": [
         "public"
       ],
       "using": null,
-      "withCheck": "\"statuses\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"statuses\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"statuses\".\"tenant_id\", 'statuses_create')",
+      "withCheck": "\"trail_statuses\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_statuses\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_statuses\".\"tenant_id\", 'trail_statuses_create')",
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "statuses",
-      "name": "statuses_update",
+      "table": "trail_statuses",
+      "name": "trail_statuses_update",
       "as": "PERMISSIVE",
       "for": "UPDATE",
       "roles": [
         "public"
       ],
-      "using": "\"statuses\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"statuses\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"statuses\".\"tenant_id\", 'statuses_update')",
-      "withCheck": "\"statuses\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"statuses\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"statuses\".\"tenant_id\", 'statuses_update')",
+      "using": "\"trail_statuses\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_statuses\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_statuses\".\"tenant_id\", 'trail_statuses_update')",
+      "withCheck": "\"trail_statuses\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_statuses\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_statuses\".\"tenant_id\", 'trail_statuses_update')",
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "statuses",
-      "name": "statuses_delete",
+      "table": "trail_statuses",
+      "name": "trail_statuses_delete",
       "as": "PERMISSIVE",
       "for": "DELETE",
       "roles": [
         "public"
       ],
-      "using": "\"statuses\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"statuses\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"statuses\".\"tenant_id\", 'statuses_delete')",
+      "using": "\"trail_statuses\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_statuses\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_statuses\".\"tenant_id\", 'trail_statuses_delete')",
       "withCheck": null,
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
-      "name": "scheduled_action_conditions_select",
+      "table": "scheduled_action_tags",
+      "name": "scheduled_action_tags_select",
       "as": "PERMISSIVE",
       "for": "SELECT",
       "roles": [
         "public"
       ],
-      "using": "\"scheduled_action_conditions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_action_conditions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )",
+      "using": "\"scheduled_action_tags\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_action_tags\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )",
       "withCheck": null,
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
-      "name": "scheduled_action_conditions_insert",
+      "table": "scheduled_action_tags",
+      "name": "scheduled_action_tags_insert",
       "as": "PERMISSIVE",
       "for": "INSERT",
       "roles": [
         "public"
       ],
       "using": null,
-      "withCheck": "\"scheduled_action_conditions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_action_conditions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND (\n        (organization_can(\"scheduled_action_conditions\".\"tenant_id\", 'reports_create') AND\n          EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"scheduled_action_conditions\".\"tenant_id\"\n            AND a.id = \"scheduled_action_conditions\".\"action_id\"\n            AND a.author_id = nullif(current_setting('app.user_id', true), '')\n            AND a.created_at = transaction_timestamp()))\n        OR (organization_can(\"scheduled_action_conditions\".\"tenant_id\", 'reports_update') AND\n          EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"scheduled_action_conditions\".\"tenant_id\"\n            AND a.id = \"scheduled_action_conditions\".\"action_id\" AND a.applied_at IS NULL AND a.effective_at > now()\n            )\n        )\n      )",
+      "withCheck": "\"scheduled_action_tags\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_action_tags\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND (\n        (organization_can(\"scheduled_action_tags\".\"tenant_id\", 'trail_condition_updates_create') AND\n          EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"scheduled_action_tags\".\"tenant_id\"\n            AND a.id = \"scheduled_action_tags\".\"action_id\"\n            AND a.author_id = nullif(current_setting('app.user_id', true), '')\n            AND a.created_at = transaction_timestamp()))\n        OR (organization_can(\"scheduled_action_tags\".\"tenant_id\", 'trail_condition_updates_update') AND\n          EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"scheduled_action_tags\".\"tenant_id\"\n            AND a.id = \"scheduled_action_tags\".\"action_id\" AND a.applied_at IS NULL AND a.effective_at > now()\n            )\n        )\n      )",
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "scheduled_action_conditions",
-      "name": "scheduled_action_conditions_delete",
+      "table": "scheduled_action_tags",
+      "name": "scheduled_action_tags_delete",
       "as": "PERMISSIVE",
       "for": "DELETE",
       "roles": [
         "public"
       ],
-      "using": "\"scheduled_action_conditions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_action_conditions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"scheduled_action_conditions\".\"tenant_id\", 'reports_update')\n        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"scheduled_action_conditions\".\"tenant_id\"\n          AND a.id = \"scheduled_action_conditions\".\"action_id\" AND a.applied_at IS NULL AND a.effective_at > now())",
+      "using": "\"scheduled_action_tags\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_action_tags\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"scheduled_action_tags\".\"tenant_id\", 'trail_condition_updates_update')\n        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"scheduled_action_tags\".\"tenant_id\"\n          AND a.id = \"scheduled_action_tags\".\"action_id\" AND a.applied_at IS NULL AND a.effective_at > now())",
       "withCheck": null,
       "entityType": "policies"
     },
@@ -7460,7 +7690,7 @@
         "public"
       ],
       "using": null,
-      "withCheck": "\"scheduled_actions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_actions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"scheduled_actions\".\"tenant_id\", 'reports_create')\n        AND \"scheduled_actions\".\"author_id\" = nullif(current_setting('app.user_id', true), '')\n        AND \"scheduled_actions\".\"applied_at\" IS NOT NULL AND \"scheduled_actions\".\"effective_at\" <= \"scheduled_actions\".\"applied_at\"\n        AND \"scheduled_actions\".\"applied_at\" <= clock_timestamp() AND \"scheduled_actions\".\"status_id\" IS NOT NULL",
+      "withCheck": "\"scheduled_actions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_actions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"scheduled_actions\".\"tenant_id\", 'trail_condition_updates_create')\n        AND \"scheduled_actions\".\"author_id\" = nullif(current_setting('app.user_id', true), '')\n        AND \"scheduled_actions\".\"applied_at\" IS NOT NULL AND \"scheduled_actions\".\"effective_at\" <= \"scheduled_actions\".\"applied_at\"\n        AND \"scheduled_actions\".\"applied_at\" <= clock_timestamp() AND \"scheduled_actions\".\"status_id\" IS NOT NULL",
       "entityType": "policies"
     },
     {
@@ -7472,8 +7702,8 @@
       "roles": [
         "public"
       ],
-      "using": "\"scheduled_actions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_actions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"scheduled_actions\".\"tenant_id\", 'reports_update')\n        AND \"scheduled_actions\".\"applied_at\" IS NULL AND \"scheduled_actions\".\"effective_at\" > now()",
-      "withCheck": "\"scheduled_actions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_actions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"scheduled_actions\".\"tenant_id\", 'reports_update')\n        AND \"scheduled_actions\".\"applied_at\" IS NULL AND \"scheduled_actions\".\"effective_at\" > now()",
+      "using": "\"scheduled_actions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_actions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"scheduled_actions\".\"tenant_id\", 'trail_condition_updates_update')\n        AND \"scheduled_actions\".\"applied_at\" IS NULL AND \"scheduled_actions\".\"effective_at\" > now()",
+      "withCheck": "\"scheduled_actions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_actions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"scheduled_actions\".\"tenant_id\", 'trail_condition_updates_update')\n        AND \"scheduled_actions\".\"applied_at\" IS NULL AND \"scheduled_actions\".\"effective_at\" > now()",
       "entityType": "policies"
     },
     {
@@ -7485,98 +7715,98 @@
       "roles": [
         "public"
       ],
-      "using": "\"scheduled_actions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_actions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"scheduled_actions\".\"tenant_id\", 'reports_delete')\n        AND \"scheduled_actions\".\"applied_at\" IS NULL AND \"scheduled_actions\".\"effective_at\" > now()",
+      "using": "\"scheduled_actions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"scheduled_actions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"scheduled_actions\".\"tenant_id\", 'trail_condition_updates_delete')\n        AND \"scheduled_actions\".\"applied_at\" IS NULL AND \"scheduled_actions\".\"effective_at\" > now()",
       "withCheck": null,
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "report_conditions",
-      "name": "report_conditions_select",
+      "table": "trail_condition_update_tags",
+      "name": "trail_condition_update_tags_select",
       "as": "PERMISSIVE",
       "for": "SELECT",
       "roles": [
         "public"
       ],
-      "using": "\"report_conditions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"report_conditions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )",
+      "using": "\"trail_condition_update_tags\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_update_tags\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )",
       "withCheck": null,
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "report_conditions",
-      "name": "report_conditions_insert",
+      "table": "trail_condition_update_tags",
+      "name": "trail_condition_update_tags_insert",
       "as": "PERMISSIVE",
       "for": "INSERT",
       "roles": [
         "public"
       ],
       "using": null,
-      "withCheck": "\"report_conditions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"report_conditions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND (\n        (organization_can(\"report_conditions\".\"tenant_id\", 'reports_create') AND\n          EXISTS (SELECT 1 FROM reports r JOIN scheduled_actions a\n            ON a.tenant_id = r.tenant_id AND a.id = r.action_id\n            WHERE r.tenant_id = \"report_conditions\".\"tenant_id\" AND r.id = \"report_conditions\".\"report_id\"\n            AND r.author_id = nullif(current_setting('app.user_id', true), '')\n            AND r.created_at = transaction_timestamp() AND a.created_at = transaction_timestamp()))\n        OR (organization_can(\"report_conditions\".\"tenant_id\", 'reports_update') AND\n          EXISTS (SELECT 1 FROM reports r JOIN scheduled_actions a\n            ON a.tenant_id = r.tenant_id AND a.id = r.action_id\n            WHERE r.tenant_id = \"report_conditions\".\"tenant_id\" AND r.id = \"report_conditions\".\"report_id\"\n            AND a.applied_at IS NULL AND a.effective_at > now()))\n      )",
+      "withCheck": "\"trail_condition_update_tags\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_update_tags\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND (\n        (organization_can(\"trail_condition_update_tags\".\"tenant_id\", 'trail_condition_updates_create') AND\n          EXISTS (SELECT 1 FROM trail_condition_updates r JOIN scheduled_actions a\n            ON a.tenant_id = r.tenant_id AND a.id = r.action_id\n            WHERE r.tenant_id = \"trail_condition_update_tags\".\"tenant_id\" AND r.id = \"trail_condition_update_tags\".\"condition_update_id\"\n            AND r.author_id = nullif(current_setting('app.user_id', true), '')\n            AND r.created_at = transaction_timestamp() AND a.created_at = transaction_timestamp()))\n        OR (organization_can(\"trail_condition_update_tags\".\"tenant_id\", 'trail_condition_updates_update') AND\n          EXISTS (SELECT 1 FROM trail_condition_updates r JOIN scheduled_actions a\n            ON a.tenant_id = r.tenant_id AND a.id = r.action_id\n            WHERE r.tenant_id = \"trail_condition_update_tags\".\"tenant_id\" AND r.id = \"trail_condition_update_tags\".\"condition_update_id\"\n            AND a.applied_at IS NULL AND a.effective_at > now()))\n      )",
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "report_conditions",
-      "name": "report_conditions_delete",
+      "table": "trail_condition_update_tags",
+      "name": "trail_condition_update_tags_delete",
       "as": "PERMISSIVE",
       "for": "DELETE",
       "roles": [
         "public"
       ],
-      "using": "\"report_conditions\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"report_conditions\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"report_conditions\".\"tenant_id\", 'reports_update')\n        AND EXISTS (SELECT 1 FROM reports r JOIN scheduled_actions a\n          ON a.tenant_id = r.tenant_id AND a.id = r.action_id\n          WHERE r.tenant_id = \"report_conditions\".\"tenant_id\" AND r.id = \"report_conditions\".\"report_id\"\n          AND a.applied_at IS NULL AND a.effective_at > now())",
+      "using": "\"trail_condition_update_tags\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_update_tags\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_condition_update_tags\".\"tenant_id\", 'trail_condition_updates_update')\n        AND EXISTS (SELECT 1 FROM trail_condition_updates r JOIN scheduled_actions a\n          ON a.tenant_id = r.tenant_id AND a.id = r.action_id\n          WHERE r.tenant_id = \"trail_condition_update_tags\".\"tenant_id\" AND r.id = \"trail_condition_update_tags\".\"condition_update_id\"\n          AND a.applied_at IS NULL AND a.effective_at > now())",
       "withCheck": null,
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_select",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_select",
       "as": "PERMISSIVE",
       "for": "SELECT",
       "roles": [
         "public"
       ],
-      "using": "\"reports\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"reports\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )",
+      "using": "\"trail_condition_updates\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_updates\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    )",
       "withCheck": null,
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_insert",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_insert",
       "as": "PERMISSIVE",
       "for": "INSERT",
       "roles": [
         "public"
       ],
       "using": null,
-      "withCheck": "\"reports\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"reports\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"reports\".\"tenant_id\", 'reports_create')\n        AND \"reports\".\"author_id\" = nullif(current_setting('app.user_id', true), '')\n        AND \"reports\".\"effective_at\" <= clock_timestamp()\n        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"reports\".\"tenant_id\"\n          AND a.id = \"reports\".\"action_id\" AND a.applied_at IS NOT NULL\n          AND a.effective_at = \"reports\".\"effective_at\")",
+      "withCheck": "\"trail_condition_updates\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_updates\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_condition_updates\".\"tenant_id\", 'trail_condition_updates_create')\n        AND \"trail_condition_updates\".\"author_id\" = nullif(current_setting('app.user_id', true), '')\n        AND \"trail_condition_updates\".\"effective_at\" <= clock_timestamp()\n        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"trail_condition_updates\".\"tenant_id\"\n          AND a.id = \"trail_condition_updates\".\"action_id\" AND a.applied_at IS NOT NULL\n          AND a.effective_at = \"trail_condition_updates\".\"effective_at\")",
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_update",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_update",
       "as": "PERMISSIVE",
       "for": "UPDATE",
       "roles": [
         "public"
       ],
-      "using": "\"reports\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"reports\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"reports\".\"tenant_id\", 'reports_update')\n        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"reports\".\"tenant_id\"\n          AND a.id = \"reports\".\"action_id\" AND a.applied_at IS NULL AND a.effective_at > now())",
-      "withCheck": "\"reports\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"reports\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"reports\".\"tenant_id\", 'reports_update')\n        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"reports\".\"tenant_id\"\n          AND a.id = \"reports\".\"action_id\" AND a.applied_at IS NULL AND a.effective_at > now())",
+      "using": "\"trail_condition_updates\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_updates\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_condition_updates\".\"tenant_id\", 'trail_condition_updates_update')\n        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"trail_condition_updates\".\"tenant_id\"\n          AND a.id = \"trail_condition_updates\".\"action_id\" AND a.applied_at IS NULL AND a.effective_at > now())",
+      "withCheck": "\"trail_condition_updates\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_updates\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_condition_updates\".\"tenant_id\", 'trail_condition_updates_update')\n        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"trail_condition_updates\".\"tenant_id\"\n          AND a.id = \"trail_condition_updates\".\"action_id\" AND a.applied_at IS NULL AND a.effective_at > now())",
       "entityType": "policies"
     },
     {
       "schema": "public",
-      "table": "reports",
-      "name": "reports_delete",
+      "table": "trail_condition_updates",
+      "name": "trail_condition_updates_delete",
       "as": "PERMISSIVE",
       "for": "DELETE",
       "roles": [
         "public"
       ],
-      "using": "\"reports\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"reports\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"reports\".\"tenant_id\", 'reports_delete')\n        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"reports\".\"tenant_id\"\n          AND a.id = \"reports\".\"action_id\" AND a.applied_at IS NULL AND a.effective_at > now())",
+      "using": "\"trail_condition_updates\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_updates\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_condition_updates\".\"tenant_id\", 'trail_condition_updates_delete')\n        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"trail_condition_updates\".\"tenant_id\"\n          AND a.id = \"trail_condition_updates\".\"action_id\" AND a.applied_at IS NULL AND a.effective_at > now())",
       "withCheck": null,
       "entityType": "policies"
     },

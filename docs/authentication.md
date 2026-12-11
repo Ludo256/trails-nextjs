@@ -130,7 +130,7 @@ translations for all required organization languages, and edits affect past
 report labels. Deleting options in use by reports or scheduled updates is
 prevented by database constraints. In Conditions Reports, members can view
 active trails' reports and report history for one selected trail. Members with
-`reports_create` can select multiple trails and publish an immediate update
+`trail_condition_updates_create` can select multiple trails and publish an immediate update
 atomically, creating one report per trail. They can set or retain the status,
 and keep, add, remove, or replace condition labels. Selecting a parent does not
 select its descendants. Keeping both fields unchanged confirms current conditions
@@ -163,7 +163,15 @@ supported names and permissions. Owner permission columns are kept true for
 consistency, while `organization_can` remains the authorization authority and
 rejects unknown permission names.
 
-Existing databases created before this change need the non-destructive
+The condition-tag and condition-update rename requires database
+reinitialization; there is no data-preserving migration from the old names.
+The initial Drizzle snapshot has been regenerated for the new schema and is
+not an upgrade for a database that has already applied the earlier snapshot.
+Do not use the historical scripts below as a migration for this rename.
+For schemas already using the new names, the historical permission upgrades
+are described here for reference.
+
+Existing databases created before the owner-permission change need the non-destructive
 `tests/sql/upgrade-owner-permissions.sql` applied once by the schema owner after
 review and backup. Run it against the intended database with its application
 schema on the PostgreSQL search path, for example
@@ -172,7 +180,7 @@ This backfills existing owner rows and installs the trigger without resetting
 accounts or organizations. The development reset already includes the trigger.
 The upgrade also supports the earlier `statuses_*`/`comments_*` permission
 columns, but it does not migrate that older database schema to the current
-`trail_statuses`/`trail_conditions` application schema; that requires a
+`trail_statuses`/`trail_condition_tags` application schema; that requires a
 separately reviewed schema upgrade.
 
 Existing current-schema databases also require
@@ -240,7 +248,7 @@ The schema-creation role owns these functions and must own the relevant tables (
 otherwise bypass their RLS); application database roles need permission to
 execute them and insert invitations. Trail, report-option, and trail-condition-report
 operations check the corresponding permission on each write and use
-tenant-scoped row-level policies. Report creation checks `reports_create` in
+tenant-scoped row-level policies. Update creation checks `trail_condition_updates_create` in
 both the server-side write path and database policy. Membership alone does not
-authorize publishing reports. `reports_update` and `reports_delete` remain
+authorize publishing updates. `trail_condition_updates_update` and `trail_condition_updates_delete` remain
 reserved for future scheduled-report operations.

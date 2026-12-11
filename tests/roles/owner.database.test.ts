@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { describe, expect, test } from "vitest";
 import { permissionKeys } from "@/src/lib/role-permissions";
-import { optionDatabaseFixture } from "../trail-reports/helpers/trail-options.database";
+import { optionDatabaseFixture } from "../trails/helpers/trail-options.database";
 
 describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("owner system role", () => {
   const fixture = optionDatabaseFixture("trail_statuses");
@@ -62,13 +62,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("owner system
     await db`drop trigger roles_normalize_owner_permissions on roles`;
     for (const action of ["create", "update", "delete"]) {
       await db`alter table roles rename column ${db(`trail_statuses_${action}`)} to ${db(`statuses_${action}`)}`;
-      await db`alter table roles rename column ${db(`trail_conditions_${action}`)} to ${db(`comments_${action}`)}`;
+      await db`alter table roles rename column ${db(`trail_condition_tags_${action}`)} to ${db(`comments_${action}`)}`;
     }
     await db`update roles set statuses_create = false, comments_delete = false where tenant_id = ${tenant} and name = 'owner'`;
     await db.unsafe(await readFile("tests/sql/upgrade-owner-permissions.sql", "utf8")).simple();
     const [owner] = await db`select to_jsonb(r) as fields from roles r where tenant_id = ${tenant} and name = 'owner'`;
     for (const key of permissionKeys) {
-      const legacyKey = key.replace("trail_statuses_", "statuses_").replace("trail_conditions_", "comments_");
+      const legacyKey = key.replace("trail_statuses_", "statuses_").replace("trail_condition_tags_", "comments_");
       expect(owner.fields[legacyKey], legacyKey).toBe(true);
     }
   });

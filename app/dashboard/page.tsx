@@ -9,7 +9,6 @@ import { translations } from "@/src/lib/translations";
 import {
   getOrganizationView,
   hasOrganization,
-  type ReportOptionSelection,
 } from "@/src/services/organizations";
 import { UserPreferencesMenu } from "../components/user-preferences-menu";
 import { EditMemberRoleForm, InviteMemberForm, LanguagesForm, PendingInvitations, RemoveMemberForm } from "../components/organization-forms";
@@ -18,8 +17,9 @@ import { getTrails } from "@/src/services/trails/trails";
 import { TrailModule } from "../components/trail-forms";
 import { ReportOptions } from "../components/report-options";
 import { CustomRoles } from "../components/custom-roles";
-import { TrailConditionReports } from "../components/trail-condition-reports";
-import { getTrailConditionReportData } from "@/src/services/trail-reports/trail-condition-reports";
+import { TrailConditionUpdates } from "../components/trail-condition-reports";
+import type { TrailOptionSelection } from "@/src/services/trails/trail-options";
+import { getTrailConditionUpdateData } from "@/src/services/trails/trail-condition-updates";
 import { getDisplays } from "@/src/services/displays/displays";
 import { DisplayModule } from "../components/display-forms";
 
@@ -110,7 +110,7 @@ type OrganizationSection = "members" | "report-options" | "languages" | "roles";
 function organizationHref(
   tenantId: string,
   section: string,
-  selection?: ReportOptionSelection,
+  selection?: TrailOptionSelection,
   queryParam?: string | string[],
   missingParam?: string | string[],
 ) {
@@ -205,7 +205,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
         (typeof optionTypeParam !== "string" || (optionTypeParam !== "status" && optionTypeParam !== "condition")))) {
     notFound();
   }
-  const optionType: ReportOptionSelection["type"] = optionTypeParam === "status" ? "status" : "condition";
+  const optionType: TrailOptionSelection["type"] = optionTypeParam === "status" ? "status" : "condition";
   if (selectedModule.id === "organization" && organizationSection === "report-options" &&
       ((optionQueryParam !== undefined && typeof optionQueryParam !== "string") ||
         typeof optionQueryParam === "string" && optionQueryParam.length > 100 ||
@@ -218,7 +218,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
       (!Number.isSafeInteger(pageNumber) || pageNumber < 1)) {
     notFound();
   }
-  const reportOptionSelection: ReportOptionSelection | undefined =
+  const trailOptionSelection: TrailOptionSelection | undefined =
     selectedModule.id === "organization" && organizationSection === "report-options"
       ? {
           type: optionType,
@@ -228,7 +228,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
         }
       : undefined;
   const organizationView = selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports" || selectedModule.id === "displays"
-    ? await getOrganizationView(session.user.id, typeof organizationId === "string" ? organizationId : undefined, reportOptionSelection)
+    ? await getOrganizationView(session.user.id, typeof organizationId === "string" ? organizationId : undefined, trailOptionSelection)
     : null;
   if (organizationView?.invalidSelection) notFound();
   if (selectedModule.id === "organization" &&
@@ -241,7 +241,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
   const displays = selectedModule.id === "displays" && organizationView?.selected
     ? await getDisplays(session.user.id, organizationView.selected.id) : [];
   const trailConditionReportData = selectedModule.id === "conditions-reports" && organizationView?.selected
-    ? await getTrailConditionReportData(
+    ? await getTrailConditionUpdateData(
         session.user.id,
         organizationView.selected.id,
         typeof trailParam === "string" ? trailParam : undefined,
@@ -320,7 +320,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                 <nav aria-label={text.selectOrganization} className="mt-4 flex flex-wrap gap-2">
                   {organizationView.organizations.map((organization) => (
                     <Link key={organization.id}
-                      href={organizationHref(organization.id, organizationSection, reportOptionSelection, optionQueryParam, missingParam)}
+                      href={organizationHref(organization.id, organizationSection, trailOptionSelection, optionQueryParam, missingParam)}
                       aria-current={organization.id === organizationView.selected?.id ? "page" : undefined}
                       className={`rounded-lg border px-3 py-2 text-sm ${organization.id === organizationView.selected?.id ? "border-emerald-700 bg-emerald-50 font-semibold" : "border-stone-300 bg-white"}`}>
                       {organization.name}
@@ -385,18 +385,18 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                   {organizationSection === "report-options" && <ReportOptions
                     tenantId={organizationView.selected.id}
                     languages={organizationView.selected.languages}
-                    options={organizationView.selected.reportOptions}
-                    pageSize={organizationView.selected.reportOptionPageSize}
-                    canCreate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_create" : "trail_conditions_create"]}
-                    canUpdate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_update" : "trail_conditions_update"]}
-                    canDelete={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_delete" : "trail_conditions_delete"]}
+                    options={organizationView.selected.trailOptions}
+                    pageSize={organizationView.selected.trailOptionPageSize}
+                    canCreate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_create" : "trail_condition_tags_create"]}
+                    canUpdate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_update" : "trail_condition_tags_update"]}
+                    canDelete={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_delete" : "trail_condition_tags_delete"]}
                     selectedType={optionType}
                     query={typeof optionQueryParam === "string" ? optionQueryParam : ""}
                     missingTranslations={missingParam === "1"}
-                    page={Math.min(pageNumber, organizationView.selected.reportOptionPageCount)}
-                    pageCount={organizationView.selected.reportOptionPageCount}
-                    total={organizationView.selected.reportOptionTotal}
-                    counts={organizationView.selected.reportOptionCounts}
+                    page={Math.min(pageNumber, organizationView.selected.trailOptionPageCount)}
+                    pageCount={organizationView.selected.trailOptionPageCount}
+                    total={organizationView.selected.trailOptionTotal}
+                    counts={organizationView.selected.trailOptionCounts}
                   />}
                 </>
               ) : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
@@ -419,7 +419,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
               {organizationView.selected && trailConditionReportData ? (
                 <>
                   <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
-                  <TrailConditionReports
+                  <TrailConditionUpdates
                     key={organizationView.selected.id}
                     tenantId={organizationView.selected.id}
                     data={trailConditionReportData}
