@@ -1,7 +1,10 @@
 import nextEnv from "@next/env";
 import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import postgres from "postgres";
+
+const safePath = "/usr/bin:/bin:/usr/sbin:/sbin";
 
 nextEnv.loadEnvConfig(process.cwd(), true);
 
@@ -46,10 +49,18 @@ try {
 }
 
 console.log("Database reset from baseline; applying the current Drizzle schema.");
-const result = spawnSync("pnpm", ["exec", "drizzle-kit", "push", "--force"], {
-  stdio: "inherit",
-  env: process.env,
-});
+const result = spawnSync(
+  process.execPath,
+  [
+    fileURLToPath(new URL("../node_modules/drizzle-kit/bin.js", import.meta.url)),
+    "push",
+    "--force",
+  ],
+  {
+    stdio: "inherit",
+    env: { ...process.env, PATH: safePath },
+  },
+);
 if (result.error) {
   throw new Error("The database was reset, but Drizzle Kit could not start.", { cause: result.error });
 }

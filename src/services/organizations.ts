@@ -324,8 +324,15 @@ export async function changeOrganization(actorId: string, change: Mutation): Pro
     } else if (change.kind === "invite") {
       if (!actor.can_manage_members) return { status: "forbidden" };
       const emails = change.email.split(/[,;\n\r]+/).map((email) => email.trim()).filter(Boolean);
-      if (!emails.length || emails.some((email) =>
-        email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+      if (!emails.length || emails.some((email) => {
+        const atIndex = email.indexOf("@");
+        const domain = email.slice(atIndex + 1);
+        const dotIndex = domain.indexOf(".");
+        return email.length > 254
+          || !/^[^\s@]+@[^\s@]+$/.test(email)
+          || dotIndex <= 0
+          || dotIndex === domain.length - 1;
+      })) {
         return { status: "invalid", emailError: true };
       }
       const uniqueEmails = [...new Map(emails.map((email) => [email.toLowerCase(), email])).values()];
