@@ -18,7 +18,9 @@ export async function GET(request: Request, context: RouteContext) {
     const { id } = await context.params;
     const tenantId = new URL(request.url).searchParams.get("tenantId");
     if (!uuidPattern.test(id) || !tenantId || !uuidPattern.test(tenantId)) return response({ status: "invalid" }, 400);
-    const trail = (await getTrails(session.user.id, tenantId.toLowerCase()))
+    const result = await getTrails(session.user.id, tenantId.toLowerCase());
+    if (result.status === "forbidden") return response(result, 403);
+    const trail = result.trails
       .find((item) => item.id.toLowerCase() === id.toLowerCase());
     return trail ? response({ trail }, 200) : response({ status: "notFound" }, 404);
   } catch (error) {

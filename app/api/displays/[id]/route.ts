@@ -17,7 +17,9 @@ export async function GET(request: Request, context: RouteContext) {
     const { id } = await context.params;
     const tenantId = new URL(request.url).searchParams.get("tenantId");
     if (!uuidPattern.test(id) || !tenantId || !uuidPattern.test(tenantId)) return response({ status: "invalid" }, 400);
-    const display = (await getDisplays(session.user.id, tenantId.toLowerCase()))
+    const result = await getDisplays(session.user.id, tenantId.toLowerCase());
+    if (result.status === "forbidden") return response(result, 403);
+    const display = result.displays
       .find((item) => item.id.toLowerCase() === id.toLowerCase());
     return display ? response({ display }, 200) : response({ status: "notFound" }, 404);
   } catch (error) {
@@ -45,7 +47,7 @@ export async function PUT(request: Request, context: RouteContext) {
     if (!body || typeof body !== "object" || Array.isArray(body)) return response({ status: "invalid" }, 400);
     const input = body as Record<string, unknown>;
     if (typeof input.tenantId !== "string" || !uuidPattern.test(input.tenantId) ||
-        typeof input.en !== "string" || typeof input.fr !== "string" ||
+        typeof input.en !== "string" || typeof input.fr !== "string" || typeof input.isPublic !== "boolean" ||
         !Array.isArray(input.trailIds) || !input.trailIds.every((trailId) => typeof trailId === "string" && uuidPattern.test(trailId))) {
       return response({ status: "invalid" }, 400);
     }
@@ -53,7 +55,7 @@ export async function PUT(request: Request, context: RouteContext) {
     const flags = Object.fromEntries(displayFields.map((field) => [field, input[field] as boolean])) as Record<(typeof displayFields)[number], boolean>;
     const result = await changeDisplay(session.user.id, {
       kind: "save", tenantId: input.tenantId.toLowerCase(), id: id.toLowerCase(),
-      en: input.en, fr: input.fr, trailIds: input.trailIds as string[], ...flags,
+      en: input.en, fr: input.fr, trailIds: input.trailIds as string[], isPublic: input.isPublic, ...flags,
     });
     switch (result.status) {
       case "success":

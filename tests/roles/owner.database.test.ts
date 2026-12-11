@@ -68,7 +68,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("owner system
     await db.unsafe(await readFile("tests/sql/upgrade-owner-permissions.sql", "utf8")).simple();
     const [owner] = await db`select to_jsonb(r) as fields from roles r where tenant_id = ${tenant} and name = 'owner'`;
     for (const key of permissionKeys) {
-      const legacyKey = key.replace("trail_statuses_", "statuses_").replace("trail_condition_tags_", "comments_");
+      const legacyKey = key
+        .replace(/^trail_statuses_(create|update|delete)$/, "statuses_$1")
+        .replace(/^trail_condition_tags_(create|update|delete)$/, "comments_$1");
       expect(owner.fields[legacyKey], legacyKey).toBe(true);
     }
   });

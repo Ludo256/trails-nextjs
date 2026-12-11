@@ -15,7 +15,17 @@ export const multilingualTexts = pgTable.withRLS(
   },
   (table) => [
     unique("multilingual_texts_tenant_id_id_key").on(table.tenantId, table.id),
-    pgPolicy("multilingual_texts_select", { for: "select", using: tenantMembershipPolicy(table.tenantId) }),
+    pgPolicy("multilingual_texts_select", { for: "select", using: sql`${tenantMembershipPolicy(table.tenantId)} AND (
+      EXISTS (SELECT 1 FROM trails t WHERE t.tenant_id = ${table.tenantId} AND t.name_id = ${table.id}
+        AND organization_can(t.tenant_id, 'trails_read'))
+      OR EXISTS (SELECT 1 FROM trail_statuses s WHERE s.tenant_id = ${table.tenantId} AND s.name_id = ${table.id}
+        AND organization_can(s.tenant_id, 'trail_statuses_read'))
+      OR EXISTS (SELECT 1 FROM trail_condition_tags c WHERE c.tenant_id = ${table.tenantId} AND c.name_id = ${table.id}
+        AND organization_can(c.tenant_id, 'trail_condition_tags_read'))
+      OR EXISTS (SELECT 1 FROM displays d WHERE d.tenant_id = ${table.tenantId} AND d.name_id = ${table.id}
+        AND organization_can(d.tenant_id, 'displays_read'))
+      OR EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = ${table.tenantId} AND r.name_id = ${table.id})
+    )` }),
     pgPolicy("multilingual_texts_insert", { for: "insert", withCheck: sql`${tenantMembershipPolicy(table.tenantId)}
       AND (organization_actor_role(${table.tenantId}) = 'owner' OR organization_can(${table.tenantId}, 'trails_create')
         OR organization_can(${table.tenantId}, 'trail_statuses_create') OR organization_can(${table.tenantId}, 'trail_condition_tags_create')

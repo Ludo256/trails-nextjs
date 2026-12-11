@@ -67,7 +67,7 @@ export const trailConditionUpdates = pgTable.withRLS(
     index("trail_condition_updates_author_id_idx").on(table.tenantId, table.authorId),
     pgPolicy("trail_condition_updates_select", {
       for: "select",
-      using: tenantMembershipPolicy(table.tenantId),
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trail_condition_updates_read')`,
     }),
     pgPolicy("trail_condition_updates_insert", {
       for: "insert",
@@ -125,7 +125,7 @@ export const trailConditionUpdateTags = pgTable.withRLS(
     ),
     pgPolicy("trail_condition_update_tags_select", {
       for: "select",
-      using: tenantMembershipPolicy(table.tenantId),
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trail_condition_updates_read')`,
     }),
     pgPolicy("trail_condition_update_tags_insert", {
       for: "insert",

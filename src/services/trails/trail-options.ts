@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/src/db";
 import { isForeignKeyViolation } from "@/src/lib/database-errors";
@@ -89,6 +90,11 @@ export async function getTrailOptions(
     const [membership] = await tx.execute(sql`
       select 1 from organization_memberships where tenant_id = ${tenantId} and user_id = ${actorId}`);
     if (!membership) return { status: "forbidden" };
+    const permission = `${type === "status" ? "trail_statuses" : "trail_condition_tags"}_read`;
+    const [access] = await tx.execute<{ allowed: boolean }>(
+      sql`select organization_can(${tenantId}::uuid, ${permission}) as allowed`,
+    );
+    if (!access?.allowed) return { status: "forbidden" };
     const table = type === "status" ? "trail_statuses" : "trail_condition_tags";
     const options = await tx.execute<TrailOptionLabel>(sql`
       select o.id, n.en, n.fr from ${sql.identifier(table)} o
@@ -149,9 +155,8 @@ export async function changeTrailOption(
             returning name_id`,
         );
         if (!option) return { status: "conflict" };
-        const removedName = await tx.execute(sql`delete from multilingual_texts
-          where tenant_id = ${change.tenantId} and id = ${option.name_id} returning id`);
-        if (removedName.length === 0) throw new Error("Trail option name could not be removed.");
+        await tx.execute(sql`delete from multilingual_texts
+          where tenant_id = ${change.tenantId} and id = ${option.name_id}`);
         return { status: "success" };
       }
 
@@ -165,13 +170,13 @@ export async function changeTrailOption(
         await tx.execute(sql`update multilingual_texts set en = ${names.en || null}, fr = ${names.fr || null}
           where tenant_id = ${change.tenantId} and id = ${option.name_id}`);
       } else {
-        const [name] = await tx.execute<{ id: string }>(sql`
-          insert into multilingual_texts (tenant_id, en, fr)
-          values (${change.tenantId}, ${names.en || null}, ${names.fr || null}) returning id`);
-        if (!name) throw new Error("Trail option name could not be created.");
+        const nameId = randomUUID();
+        await tx.execute(sql`
+          insert into multilingual_texts (id, tenant_id, en, fr)
+          values (${nameId}, ${change.tenantId}, ${names.en || null}, ${names.fr || null})`);
         const [created] = await tx.execute<{ id: string }>(sql`
           insert into ${sql.identifier(table)} (tenant_id, name_id)
-          values (${change.tenantId}, ${name.id}) returning id`);
+          values (${change.tenantId}, ${nameId}) returning id`);
         if (!created) throw new Error("Trail option could not be created.");
         return { status: "success", id: created.id };
       }

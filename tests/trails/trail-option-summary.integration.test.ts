@@ -6,6 +6,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail option
   const fixture = optionIntegrationFixture("condition");
 
   beforeAll(async () => {
+    await fixture.db`update roles set trail_condition_tags_read = true where id = ${fixture.customRoleId}`;
     await fixture.db`with names as (
       insert into multilingual_texts (tenant_id, en, fr)
       select ${fixture.tenantId}::uuid, 'Tag ' || lpad(n::text, 2, '0'),

@@ -20,9 +20,10 @@ describe("owner system role", () => {
     expect(owner.getByText(text.reportPermissionsFuture)).toBeInTheDocument();
     expect(owner.queryByRole("button")).not.toBeInTheDocument();
     expect(owner.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(owner.getAllByText(`${text.permissionCreate}, ${text.permissionUpdate}, ${text.permissionDelete}`)).toHaveLength(permissionGroups.length);
+    expect(owner.getAllByText(`${text.permissionRead}, ${text.permissionCreate}, ${text.permissionUpdate}, ${text.permissionDelete}`)).toHaveLength(permissionGroups.length);
     expect(owner.getByText(`${text.permissionAssignRoles}, ${text.permissionManageRoles}`)).toBeInTheDocument();
     expect(owner.getByText(text.permissionManageMembers)).toBeInTheDocument();
+    expect(owner.getByText(text.permissionRead, { selector: "dd" })).toBeInTheDocument();
   });
 
   test.each(locales)("shows role assignment as a separate permission in %s", (locale) => {

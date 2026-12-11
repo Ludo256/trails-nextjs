@@ -85,7 +85,9 @@ separate `trail_reports_create`, `trail_reports_read`, and
 `public_permissions_manage` controls changes to public access. New Staff roles
 receive the first three but not public-permission management. Existing custom
 roles do not gain these permissions automatically. Only staff with reliability
-permission can mark or restore reports. See [data-model.md](./data-model.md)
+permission can mark or restore reports. Create, update and delete permissions
+also grant read access to that resource; read-only access is granted separately.
+See [data-model.md](./data-model.md)
 for the API, author visibility, and delegation rules.
 
 Public submissions are unauthenticated when enabled. No application-level
@@ -109,8 +111,9 @@ between English and French. The preference is saved to their account and
 applies across the app; English is used until a preference is saved.
 Preference changes are captured by the data audit log.
 The homepage also links signed-in users to the dashboard. Timeline remains a
-placeholder view; Displays lets owners and members with the displays permissions
-add, edit and delete displays. In Trails, members can view
+placeholder view; Displays lets members with `displays_read` view display
+configuration and members with the display write permissions add, edit and
+delete displays. In Trails, members with `trails_read` can view
 active trails; owners and members with the corresponding custom-role permissions
 can create, edit, and permanently archive trails. A searchable hierarchy groups
 trails by parent, with details for one selected trail at a time. Archiving also
@@ -139,7 +142,7 @@ required languages, which must include at least one of English and French.
 Organization has Members, Report options, Roles (for role managers), and
 owner-only Languages sub-pages. Owners and members with the corresponding custom-role permissions
 can create, edit, and delete organization-specific trail statuses and trail
-conditions; members can view them. Report options are
+conditions; members with the corresponding read permissions can view them. Report options are
 searchable, filterable by missing required translations, and paginated in
 groups of 25. Add and edit forms are shown on demand. Names require
 translations for all required organization languages, and edits affect past

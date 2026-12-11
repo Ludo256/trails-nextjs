@@ -21,7 +21,7 @@ export async function updateDisplay(_previous: DisplayActionState, formData: For
       if (typeof en !== "string" || typeof fr !== "string" || trailIds.some((trailId) => typeof trailId !== "string")) return { status: "invalid" };
       const flags = Object.fromEntries(displayFields.map((field) => [field, formData.get(field) === "yes"])) as Record<(typeof displayFields)[number], boolean>;
       result = await changeDisplay(session.user.id, {
-        kind, tenantId, id: id || null, en, fr, trailIds: trailIds as string[], ...flags,
+        kind, tenantId, id: id || null, en, fr, trailIds: trailIds as string[], isPublic: formData.get("isPublic") === "yes", ...flags,
       });
     } else return { status: "invalid" };
     if (result.status === "success") revalidatePath("/dashboard");

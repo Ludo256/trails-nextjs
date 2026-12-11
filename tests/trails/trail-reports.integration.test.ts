@@ -88,7 +88,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail observ
       .rejects.toMatchObject({ code: "23514" });
   });
 
-  test("member create and read permissions remain independent when public access is disabled", async () => {
+  test("member write permissions imply read access when public access is disabled", async () => {
     expect(await setPublicReportPermissions("owner", fixture.tenantId, { create: false, read: false })).toEqual({ status: "success" });
     await fixture.db`update roles set trail_reports_create = false, trail_reports_read = true
       where id = ${fixture.customRoleId}`;
@@ -96,7 +96,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail observ
     expect(await createTrailReport("member", fixture.tenantId, trailId, "No permission", observedAt)).toEqual({ status: "forbidden" });
     await fixture.db`update roles set trail_reports_create = true, trail_reports_read = false
       where id = ${fixture.customRoleId}`;
-    expect(await listTrailReports("member", fixture.tenantId, trailId)).toEqual({ status: "forbidden" });
+    expect((await listTrailReports("member", fixture.tenantId, trailId)).status).toBe("success");
     expect((await createTrailReport("member", fixture.tenantId, trailId, "Allowed", observedAt)).status).toBe("success");
   });
 });

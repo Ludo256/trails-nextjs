@@ -58,7 +58,7 @@ describe("role editor", () => {
     const data = vi.mocked(updateCustomRole).mock.lastCall?.[1];
     expect(data?.get("kind")).toBe("roleSave");
     expect(data?.get("id")).toBe("staff");
-    expect(data?.getAll("permissions")).toEqual(["trails_create"]);
+    expect(data?.getAll("permissions")).toEqual(["trails_read", "trails_create"]);
   });
 
   test("preserves report permissions not yet exposed by the editor", async () => {
@@ -70,6 +70,22 @@ describe("role editor", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(translations.en.roleSaved);
     expect(vi.mocked(updateCustomRole).mock.lastCall?.[1].getAll("permissions")).toEqual(
       expect.arrayContaining(["trail_reports_create", "trail_reports_read", "public_permissions_manage"]),
+    );
+  });
+
+  test("grants read access automatically when a write permission is selected", async () => {
+    vi.mocked(updateCustomRole).mockResolvedValue({ status: "success" });
+    render(<CustomRoles tenantId="tenant" languages={["en"]} roles={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: translations.en.roleAdd }));
+    const trails = screen.getByRole("group", { name: translations.en.trails });
+    fireEvent.click(within(trails).getByRole("checkbox", { name: translations.en.permissionCreate }));
+    expect(within(trails).getByRole("checkbox", { name: translations.en.permissionRead })).toBeChecked();
+    expect(within(trails).getByRole("checkbox", { name: translations.en.permissionRead })).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: /english/i }), { target: { value: "Trail editor" } });
+    fireEvent.click(screen.getByRole("button", { name: translations.en.roleSave }));
+    expect(await screen.findByRole("status")).toHaveTextContent(translations.en.roleSaved);
+    expect(vi.mocked(updateCustomRole).mock.lastCall?.[1].getAll("permissions")).toEqual(
+      expect.arrayContaining(["trails_read", "trails_create"]),
     );
   });
 

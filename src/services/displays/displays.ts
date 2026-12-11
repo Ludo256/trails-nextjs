@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/src/db";
 import { isLocale, type Locale } from "@/src/lib/translations";
@@ -12,21 +13,27 @@ export const displayFields = [
 ] as const;
 export type DisplayField = (typeof displayFields)[number];
 
-export type Display = { id: string; publicId: string; en: string | null; fr: string | null; trailIds: string[] } & Record<DisplayField, boolean>;
+export type Display = { id: string; publicId: string; en: string | null; fr: string | null; isPublic: boolean; trailIds: string[] } & Record<DisplayField, boolean>;
 export type DisplayActionState = {
   status: "idle" | "success" | "invalid" | "forbidden" | "conflict" | "error";
   displayId?: string;
 };
 type DisplayChange =
   | { kind: "delete"; tenantId: string; id: string }
-  | ({ kind: "save"; tenantId: string; id: string | null; en: string; fr: string; trailIds: string[] } & Record<DisplayField, boolean>);
+  | ({ kind: "save"; tenantId: string; id: string | null; en: string; fr: string; trailIds: string[]; isPublic: boolean } & Record<DisplayField, boolean>);
 
-export async function getDisplays(userId: string, tenantId: string): Promise<Display[]> {
-  if (!uuidPattern.test(tenantId)) return [];
+export type DisplayReadResult = { status: "forbidden" } | { status: "success"; displays: Display[] };
+
+export async function getDisplays(userId: string, tenantId: string): Promise<DisplayReadResult> {
+  if (!uuidPattern.test(tenantId)) return { status: "forbidden" };
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${tenantId}, true)`);
+    const [access] = await tx.execute<{ allowed: boolean }>(
+      sql`select organization_can(${tenantId}::uuid, 'displays_read') as allowed`,
+    );
+    if (!access?.allowed) return { status: "forbidden" };
     const rows = await tx.execute<Display>(sql`
-      select d.id, d.public_id as "publicId", n.en, n.fr,
+      select d.id, d.public_id as "publicId", n.en, n.fr, d.is_public as "isPublic",
         d.show_status as "showStatus", d.show_comments as "showComments", d.show_description as "showDescription",
         d.show_last_updated as "showLastUpdated", d.show_difficulty as "showDifficulty",
         d.show_dogs_allowed as "showDogsAllowed", d.show_bikes_allowed as "showBikesAllowed",
@@ -38,7 +45,7 @@ export async function getDisplays(userId: string, tenantId: string): Promise<Dis
       join organization_memberships m on m.tenant_id = d.tenant_id and m.user_id = ${userId}
       where d.tenant_id = ${tenantId}
       order by lower(coalesce(n.en, n.fr)), d.id`);
-    return [...rows];
+    return { status: "success", displays: [...rows] };
   });
 }
 
@@ -60,6 +67,12 @@ export async function changeDisplay(actorId: string, change: DisplayChange): Pro
       where o.id = ${change.tenantId}`);
     if (!actor?.allowed) return { status: "forbidden" };
     if (!actor.target_languages.every(isLocale)) throw new Error("Organization languages are invalid.");
+    if (change.kind === "save") {
+      const [trailAccess] = await tx.execute<{ allowed: boolean }>(
+        sql`select organization_can(${change.tenantId}::uuid, 'trails_read') as allowed`,
+      );
+      if (!trailAccess?.allowed) return { status: "forbidden" };
+    }
 
     if (change.kind === "delete") {
       const rows = await tx.execute<{ name_id: string }>(sql`
@@ -81,7 +94,7 @@ export async function changeDisplay(actorId: string, change: DisplayChange): Pro
     let displayId = change.id;
     if (displayId) {
       const rows = await tx.execute(sql`
-        update displays set show_status = ${change.showStatus}, show_comments = ${change.showComments},
+        update displays set is_public = ${change.isPublic}, show_status = ${change.showStatus}, show_comments = ${change.showComments},
           show_description = ${change.showDescription}, show_last_updated = ${change.showLastUpdated},
           show_difficulty = ${change.showDifficulty}, show_dogs_allowed = ${change.showDogsAllowed},
           show_bikes_allowed = ${change.showBikesAllowed}, updated_at = now()
@@ -91,13 +104,14 @@ export async function changeDisplay(actorId: string, change: DisplayChange): Pro
         where tenant_id = ${change.tenantId} and id = (select name_id from displays where tenant_id = ${change.tenantId} and id = ${displayId})`);
       await tx.execute(sql`delete from display_trails where tenant_id = ${change.tenantId} and display_id = ${displayId}`);
     } else {
-      const [name] = await tx.execute<{ id: string }>(sql`
-        insert into multilingual_texts (tenant_id, en, fr) values (${change.tenantId}, ${names.en || null}, ${names.fr || null}) returning id`);
-      if (!name) throw new Error("Display name could not be created.");
+      const nameId = randomUUID();
+      await tx.execute(sql`
+        insert into multilingual_texts (id, tenant_id, en, fr)
+        values (${nameId}, ${change.tenantId}, ${names.en || null}, ${names.fr || null})`);
       const [created] = await tx.execute<{ id: string }>(sql`
-        insert into displays (tenant_id, name_id, show_status, show_comments, show_description, show_last_updated,
+        insert into displays (tenant_id, name_id, is_public, show_status, show_comments, show_description, show_last_updated,
           show_difficulty, show_dogs_allowed, show_bikes_allowed)
-        values (${change.tenantId}, ${name.id}, ${change.showStatus}, ${change.showComments}, ${change.showDescription},
+        values (${change.tenantId}, ${nameId}, ${change.isPublic}, ${change.showStatus}, ${change.showComments}, ${change.showDescription},
           ${change.showLastUpdated}, ${change.showDifficulty}, ${change.showDogsAllowed}, ${change.showBikesAllowed})
         returning id`);
       if (!created) throw new Error("Display could not be created.");
@@ -129,8 +143,11 @@ export type PublicDisplay = {
   }[];
 } & Record<DisplayField, boolean>;
 
-export async function getPublicDisplay(publicId: string): Promise<PublicDisplay | null> {
+export async function getPublicDisplay(publicId: string, actorId?: string): Promise<PublicDisplay | null> {
   if (!/^[0-9a-f]{16}$/.test(publicId)) return null;
-  const rows = await getDb().execute<{ display: PublicDisplay | null }>(sql`select get_public_display(${publicId}) as display`);
-  return rows[0]?.display ?? null;
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${actorId ?? ""}, true)`);
+    const rows = await tx.execute<{ display: PublicDisplay | null }>(sql`select get_public_display(${publicId}) as display`);
+    return rows[0]?.display ?? null;
+  });
 }

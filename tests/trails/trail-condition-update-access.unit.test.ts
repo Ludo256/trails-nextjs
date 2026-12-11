@@ -23,7 +23,8 @@ describe("trail condition report history access", () => {
     const report = { id: "report" };
     const execute = vi.fn()
       .mockResolvedValueOnce([]).mockResolvedValueOnce([{ "?column?": 1 }])
-      .mockResolvedValueOnce([trail]).mockResolvedValueOnce([]).mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ allowed: true }]).mockResolvedValueOnce([trail])
+      .mockResolvedValueOnce([]).mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ allowed: false }]).mockResolvedValueOnce([report]);
     mocks.getDb.mockReturnValue({ transaction: (run: (tx: { execute: typeof execute }) => unknown) => run({ execute }) });
     const result = await getTrailConditionUpdateData("member", tenantId, trailId);

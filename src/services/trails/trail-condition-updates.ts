@@ -64,6 +64,23 @@ export async function getTrailConditionUpdateData(
         canCreate: false,
       };
     }
+    const [access] = await tx.execute<{ allowed: boolean }>(sql`
+      select organization_can(${tenantId}::uuid, 'trails_read')
+        and organization_can(${tenantId}::uuid, 'trail_condition_updates_read')
+        and organization_can(${tenantId}::uuid, 'trail_statuses_read')
+        and organization_can(${tenantId}::uuid, 'trail_condition_tags_read') as allowed`);
+    if (!access?.allowed) {
+      return {
+        accessDenied: true,
+        invalidSelection: false,
+        trails: [],
+        selectedTrail: null,
+        statuses: [],
+        conditionTags: [],
+        updates: [],
+        canCreate: false,
+      };
+    }
     const trails = await tx.execute<TrailConditionUpdateData["trails"][number]>(sql`
       select t.id, t.parent_id as "parentId", n.en, n.fr, t.is_public as "isPublic"
       from trails t join multilingual_texts n on n.tenant_id = t.tenant_id and n.id = t.name_id
@@ -159,7 +176,10 @@ export async function createTrailConditionUpdate(
     await tx.execute(sql`select set_config('app.user_id', ${actorId}, true), set_config('app.tenant_id', ${tenantId}, true)`);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${tenantId}, 0))`);
     const [actor] = await tx.execute<{ allowed: boolean }>(sql`
-      select organization_can(${tenantId}::uuid, 'trail_condition_updates_create') as allowed
+      select organization_can(${tenantId}::uuid, 'trail_condition_updates_create')
+        and organization_can(${tenantId}::uuid, 'trails_read')
+        and organization_can(${tenantId}::uuid, 'trail_statuses_read')
+        and organization_can(${tenantId}::uuid, 'trail_condition_tags_read') as allowed
       from organization_memberships
       where tenant_id = ${tenantId} and user_id = ${actorId}`);
     if (!actor?.allowed) return { status: "forbidden" };

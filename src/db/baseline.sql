@@ -1221,6 +1221,11 @@ GRANT EXECUTE ON FUNCTION get_public_trail_condition_update(uuid) TO PUBLIC;
 
 -- Baseline segment: 20261206040000_displays
 ALTER TABLE roles
+  ADD COLUMN trails_read boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_condition_updates_read boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_statuses_read boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_condition_tags_read boolean NOT NULL DEFAULT false,
+  ADD COLUMN displays_read boolean NOT NULL DEFAULT false,
   ADD COLUMN displays_create boolean NOT NULL DEFAULT false,
   ADD COLUMN displays_update boolean NOT NULL DEFAULT false,
   ADD COLUMN displays_delete boolean NOT NULL DEFAULT false,
@@ -1237,11 +1242,15 @@ LANGUAGE plpgsql SET search_path = pg_catalog
 AS $$
 BEGIN
   IF NEW.name = 'owner' THEN
+    NEW.trails_read := true;
     NEW.trails_create := true; NEW.trails_update := true; NEW.trails_delete := true;
+    NEW.trail_condition_updates_read := true;
     NEW.trail_condition_updates_create := true; NEW.trail_condition_updates_update := true; NEW.trail_condition_updates_delete := true;
     IF to_jsonb(NEW) ?& ARRAY['trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
       'trail_condition_tags_create', 'trail_condition_tags_update', 'trail_condition_tags_delete'] THEN
+      NEW.trail_statuses_read := true;
       NEW.trail_statuses_create := true; NEW.trail_statuses_update := true; NEW.trail_statuses_delete := true;
+      NEW.trail_condition_tags_read := true;
       NEW.trail_condition_tags_create := true; NEW.trail_condition_tags_update := true; NEW.trail_condition_tags_delete := true;
     ELSIF to_jsonb(NEW) ?& ARRAY['statuses_create', 'statuses_update', 'statuses_delete',
       'comments_create', 'comments_update', 'comments_delete'] THEN
@@ -1250,7 +1259,7 @@ BEGIN
     ELSE
       RAISE EXCEPTION 'Unsupported owner permission schema';
     END IF;
-    NEW.displays_create := true; NEW.displays_update := true; NEW.displays_delete := true;
+    NEW.displays_read := true; NEW.displays_create := true; NEW.displays_update := true; NEW.displays_delete := true;
     NEW.roles_assign := true;
     NEW.roles_manage := true; NEW.members_manage := true;
     NEW.trail_reports_create := true; NEW.trail_reports_read := true;
@@ -1268,24 +1277,32 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
 BEGIN ATOMIC
   SELECT coalesce((
     SELECT CASE WHEN r.name = 'owner' THEN p_permission IN (
-      'trails_create', 'trails_update', 'trails_delete',
-      'trail_condition_updates_create', 'trail_condition_updates_update', 'trail_condition_updates_delete',
-      'trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
-      'trail_condition_tags_create', 'trail_condition_tags_update', 'trail_condition_tags_delete',
-      'displays_create', 'displays_update', 'displays_delete', 'roles_assign', 'roles_manage', 'members_manage',
+      'trails_read', 'trails_create', 'trails_update', 'trails_delete',
+      'trail_condition_updates_read', 'trail_condition_updates_create', 'trail_condition_updates_update', 'trail_condition_updates_delete',
+      'trail_statuses_read', 'trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
+      'trail_condition_tags_read', 'trail_condition_tags_create', 'trail_condition_tags_update', 'trail_condition_tags_delete',
+      'displays_read', 'displays_create', 'displays_update', 'displays_delete', 'roles_assign', 'roles_manage', 'members_manage',
       'trail_reports_create', 'trail_reports_read', 'trail_reports_mark_unreliable', 'public_permissions_manage'
     ) ELSE
       CASE p_permission
+        WHEN 'trails_read' THEN r.trails_read OR r.trails_create OR r.trails_update OR r.trails_delete
         WHEN 'trails_create' THEN r.trails_create WHEN 'trails_update' THEN r.trails_update
         WHEN 'trails_delete' THEN r.trails_delete WHEN 'trail_condition_updates_create' THEN r.trail_condition_updates_create
+        WHEN 'trail_condition_updates_read' THEN r.trail_condition_updates_read OR r.trail_condition_updates_create
+          OR r.trail_condition_updates_update OR r.trail_condition_updates_delete
         WHEN 'trail_condition_updates_update' THEN r.trail_condition_updates_update WHEN 'trail_condition_updates_delete' THEN r.trail_condition_updates_delete
+        WHEN 'trail_statuses_read' THEN r.trail_statuses_read OR r.trail_statuses_create OR r.trail_statuses_update OR r.trail_statuses_delete
         WHEN 'trail_statuses_create' THEN r.trail_statuses_create WHEN 'trail_statuses_update' THEN r.trail_statuses_update
         WHEN 'trail_statuses_delete' THEN r.trail_statuses_delete WHEN 'trail_condition_tags_create' THEN r.trail_condition_tags_create
+        WHEN 'trail_condition_tags_read' THEN r.trail_condition_tags_read OR r.trail_condition_tags_create
+          OR r.trail_condition_tags_update OR r.trail_condition_tags_delete
         WHEN 'trail_condition_tags_update' THEN r.trail_condition_tags_update WHEN 'trail_condition_tags_delete' THEN r.trail_condition_tags_delete
+        WHEN 'displays_read' THEN r.displays_read OR r.displays_create OR r.displays_update OR r.displays_delete
         WHEN 'displays_create' THEN r.displays_create WHEN 'displays_update' THEN r.displays_update
         WHEN 'displays_delete' THEN r.displays_delete WHEN 'roles_assign' THEN r.roles_assign
         WHEN 'roles_manage' THEN r.roles_manage WHEN 'members_manage' THEN r.members_manage
-        WHEN 'trail_reports_create' THEN r.trail_reports_create WHEN 'trail_reports_read' THEN r.trail_reports_read
+        WHEN 'trail_reports_create' THEN r.trail_reports_create
+        WHEN 'trail_reports_read' THEN r.trail_reports_read OR r.trail_reports_create OR r.trail_reports_mark_unreliable
         WHEN 'trail_reports_mark_unreliable' THEN r.trail_reports_mark_unreliable
         WHEN 'public_permissions_manage' THEN r.public_permissions_manage
         ELSE false END END
@@ -1294,6 +1311,55 @@ BEGIN ATOMIC
     WHERE m.tenant_id = p_tenant AND m.user_id = nullif(current_setting('app.user_id', true), '')
   ), false);
 END;
+--> statement-breakpoint
+DROP POLICY trails_select ON trails;
+--> statement-breakpoint
+CREATE POLICY trails_select ON trails FOR SELECT USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trails_read')
+);
+--> statement-breakpoint
+DROP POLICY trail_statuses_select ON trail_statuses;
+--> statement-breakpoint
+CREATE POLICY trail_statuses_select ON trail_statuses FOR SELECT USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_statuses_read')
+);
+--> statement-breakpoint
+DROP POLICY trail_condition_tags_select ON trail_condition_tags;
+--> statement-breakpoint
+CREATE POLICY trail_condition_tags_select ON trail_condition_tags FOR SELECT USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_tags_read')
+);
+--> statement-breakpoint
+DROP POLICY scheduled_actions_select ON scheduled_actions;
+--> statement-breakpoint
+CREATE POLICY scheduled_actions_select ON scheduled_actions FOR SELECT USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_read')
+);
+--> statement-breakpoint
+DROP POLICY scheduled_action_tags_select ON scheduled_action_tags;
+--> statement-breakpoint
+CREATE POLICY scheduled_action_tags_select ON scheduled_action_tags FOR SELECT USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_read')
+);
+--> statement-breakpoint
+DROP POLICY trail_condition_updates_select ON trail_condition_updates;
+--> statement-breakpoint
+CREATE POLICY trail_condition_updates_select ON trail_condition_updates FOR SELECT USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_read')
+);
+--> statement-breakpoint
+DROP POLICY trail_condition_update_tags_select ON trail_condition_update_tags;
+--> statement-breakpoint
+CREATE POLICY trail_condition_update_tags_select ON trail_condition_update_tags FOR SELECT USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trail_condition_updates_read')
+);
 --> statement-breakpoint
 CREATE FUNCTION organization_can_grant_permissions(p_tenant uuid, p_values jsonb) RETURNS boolean
 LANGUAGE sql STABLE
@@ -1471,6 +1537,13 @@ CREATE POLICY displays_select ON displays FOR SELECT USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(tenant_id)
 );
 --> statement-breakpoint
+DROP POLICY displays_select ON displays;
+--> statement-breakpoint
+CREATE POLICY displays_select ON displays FOR SELECT USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'displays_read')
+);
+--> statement-breakpoint
 CREATE POLICY displays_insert ON displays FOR INSERT WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND organization_member(tenant_id) AND organization_can(tenant_id, 'displays_create')
@@ -1493,23 +1566,34 @@ CREATE POLICY display_trails_select ON display_trails FOR SELECT USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_member(tenant_id)
 );
 --> statement-breakpoint
+DROP POLICY display_trails_select ON display_trails;
+--> statement-breakpoint
+CREATE POLICY display_trails_select ON display_trails FOR SELECT USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'displays_read')
+);
+--> statement-breakpoint
 CREATE POLICY display_trails_insert ON display_trails FOR INSERT WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND organization_member(tenant_id)
+  AND organization_can(tenant_id, 'trails_read')
   AND (organization_can(tenant_id, 'displays_create') OR organization_can(tenant_id, 'displays_update'))
 );
 --> statement-breakpoint
 CREATE POLICY display_trails_update ON display_trails FOR UPDATE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'displays_update')
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trails_read')
+  AND organization_can(tenant_id, 'displays_update')
 ) WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'displays_update')
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trails_read')
+  AND organization_can(tenant_id, 'displays_update')
 );
 --> statement-breakpoint
 CREATE POLICY display_trails_delete ON display_trails FOR DELETE USING (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-  AND organization_member(tenant_id) AND organization_can(tenant_id, 'displays_update')
+  AND organization_member(tenant_id) AND organization_can(tenant_id, 'trails_read')
+  AND organization_can(tenant_id, 'displays_update')
 );
 --> statement-breakpoint
 CREATE TRIGGER displays_audit_changes AFTER INSERT OR UPDATE OR DELETE ON displays
@@ -1550,6 +1634,8 @@ FOR EACH ROW EXECUTE FUNCTION audit_display_trail_change();
 -- Baseline segment: 20261206050000_display_public_ids
 ALTER TABLE displays
   ADD COLUMN public_id text NOT NULL DEFAULT substr(replace(gen_random_uuid()::text, '-', ''), 1, 16);
+--> statement-breakpoint
+ALTER TABLE displays ADD COLUMN is_public boolean NOT NULL DEFAULT true;
 --> statement-breakpoint
 ALTER TABLE displays ADD CONSTRAINT displays_public_id_key UNIQUE (public_id);
 --> statement-breakpoint
@@ -1795,6 +1881,37 @@ ALTER TABLE displays DROP COLUMN name;
 --> statement-breakpoint
 DROP POLICY multilingual_texts_insert ON multilingual_texts;
 --> statement-breakpoint
+DROP POLICY multilingual_texts_select ON multilingual_texts;
+--> statement-breakpoint
+CREATE POLICY multilingual_texts_select ON multilingual_texts FOR SELECT USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_member(tenant_id) AND (
+    EXISTS (SELECT 1 FROM trails t WHERE t.tenant_id = multilingual_texts.tenant_id
+      AND t.name_id = multilingual_texts.id AND organization_can(t.tenant_id, 'trails_read'))
+    OR EXISTS (SELECT 1 FROM trail_statuses s WHERE s.tenant_id = multilingual_texts.tenant_id
+      AND s.name_id = multilingual_texts.id AND organization_can(s.tenant_id, 'trail_statuses_read'))
+    OR EXISTS (SELECT 1 FROM trail_condition_tags c WHERE c.tenant_id = multilingual_texts.tenant_id
+      AND c.name_id = multilingual_texts.id AND organization_can(c.tenant_id, 'trail_condition_tags_read'))
+    OR EXISTS (SELECT 1 FROM displays d WHERE d.tenant_id = multilingual_texts.tenant_id
+      AND d.name_id = multilingual_texts.id AND organization_can(d.tenant_id, 'displays_read'))
+    OR EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = multilingual_texts.tenant_id
+      AND r.name_id = multilingual_texts.id)
+    OR (
+      NOT EXISTS (SELECT 1 FROM trails t WHERE t.tenant_id = multilingual_texts.tenant_id AND t.name_id = multilingual_texts.id)
+      AND NOT EXISTS (SELECT 1 FROM trail_statuses s WHERE s.tenant_id = multilingual_texts.tenant_id AND s.name_id = multilingual_texts.id)
+      AND NOT EXISTS (SELECT 1 FROM trail_condition_tags c WHERE c.tenant_id = multilingual_texts.tenant_id AND c.name_id = multilingual_texts.id)
+      AND NOT EXISTS (SELECT 1 FROM displays d WHERE d.tenant_id = multilingual_texts.tenant_id AND d.name_id = multilingual_texts.id)
+      AND NOT EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = multilingual_texts.tenant_id AND r.name_id = multilingual_texts.id)
+      AND (
+        organization_can(tenant_id, 'trail_statuses_delete')
+        OR organization_can(tenant_id, 'trail_condition_tags_delete')
+        OR organization_can(tenant_id, 'displays_delete')
+        OR organization_can(tenant_id, 'roles_manage')
+      )
+    )
+  )
+);
+--> statement-breakpoint
 CREATE POLICY multilingual_texts_insert ON multilingual_texts FOR INSERT WITH CHECK (
   tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
   AND (organization_actor_role(tenant_id) = 'owner' OR organization_can(tenant_id, 'trails_create')
@@ -1874,7 +1991,8 @@ BEGIN ATOMIC
   )
   FROM displays d
   JOIN multilingual_texts dn ON dn.tenant_id = d.tenant_id AND dn.id = d.name_id
-  WHERE d.public_id = p_public_id;
+  WHERE d.public_id = p_public_id
+    AND (d.is_public OR organization_can(d.tenant_id, 'displays_read'));
 END;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION get_public_display(text) TO PUBLIC;

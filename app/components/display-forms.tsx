@@ -45,6 +45,7 @@ function DisplayForm({ tenantId, languages, trails, display, canSave, onDirty, o
     showDifficulty: display?.showDifficulty ?? false, showDogsAllowed: display?.showDogsAllowed ?? false,
     showBikesAllowed: display?.showBikesAllowed ?? false,
   });
+  const [isPublic, setIsPublic] = useState(display?.isPublic ?? true);
   const [trailIds, setTrailIds] = useState(() => (display?.trailIds ?? []).filter((id) => byId.has(id)));
   const [state, action, pending] = useActionState(updateDisplay, initialState);
   useEffect(() => {
@@ -84,9 +85,18 @@ function DisplayForm({ tenantId, languages, trails, display, canSave, onDirty, o
       <p className="text-sm font-medium">{text.displayUrl}</p>
       {display ? <>
         <p className="mt-1"><code className="rounded bg-stone-100 px-2 py-1 text-sm break-all">/displays/{display.publicId}</code></p>
-        <p className="mt-1 text-sm text-stone-600">{text.displayUrlHint}</p>
+          <p className="mt-1 text-sm text-stone-600">{text.displayUrlHint}</p>
       </> : <p className="mt-1 text-sm text-stone-600">{text.displayUrlNew}</p>}
     </div>
+    <fieldset disabled={!canSave}>
+        <legend className="text-sm font-medium">{text.displayVisibility}</legend>
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <input type="checkbox" name="isPublic" value="yes" checked={isPublic}
+            onChange={(event) => { onDirty(); setIsPublic(event.target.checked); }} />
+          {text.displayPublic}
+        </label>
+        <p className="mt-1 text-sm text-stone-600">{text.displayVisibilityHint}</p>
+    </fieldset>
     <fieldset disabled={!canSave}>
       <legend className="text-sm font-medium">{text.displayShow}</legend>
       <p className="mt-1 text-sm text-stone-600">{text.displayShowHint}</p>
@@ -184,7 +194,9 @@ export function DisplayModule({ tenantId, languages, displays, trails, canCreate
             onClick={() => navigate(display.id, false)}
             className={`w-full rounded-lg px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-emerald-700 ${!creating && selected?.id === display.id ? "bg-emerald-100 font-semibold text-emerald-950" : "text-stone-700 hover:bg-stone-100"}`}>
             <span className="block break-words">{displayLabel(display, locale)}</span>
-            <span className="block text-xs font-normal text-stone-600">{text.displayTrailCount.replace("{count}", String(display.trailIds.length))}</span>
+            <span className="block text-xs font-normal text-stone-600">
+              {display.isPublic ? text.displayPublic : text.displayInternal} · {text.displayTrailCount.replace("{count}", String(display.trailIds.length))}
+            </span>
           </button>
         </li>)}
       </ul> : <p className="mt-3 text-sm text-stone-600">{text.displayNone}</p>}

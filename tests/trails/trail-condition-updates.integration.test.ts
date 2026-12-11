@@ -10,6 +10,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail condit
 
   beforeAll(async () => {
     const db = fixture.db;
+    await db`update roles set trails_read = true, trail_condition_updates_read = true,
+      trail_statuses_read = true, trail_condition_tags_read = true where id = ${fixture.customRoleId}`;
     const [trailName] = await db`insert into multilingual_texts (tenant_id, en)
       values (${fixture.tenantId}, 'Trail') returning id`;
     const [trail] = await db`insert into trails (tenant_id, name_id, difficulty, dogs_allowed, bikes_allowed, is_public)

@@ -31,7 +31,7 @@ export const trailConditionTags = pgTable.withRLS(
     index("trail_condition_tags_name_id_idx").on(table.tenantId, table.nameId),
     pgPolicy("trail_condition_tags_select", {
       for: "select",
-      using: tenantMembershipPolicy(table.tenantId),
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trail_condition_tags_read')`,
     }),
     pgPolicy("trail_condition_tags_insert", {
       for: "insert",

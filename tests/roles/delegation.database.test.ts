@@ -12,7 +12,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("permission d
     for (const key of permissionKeys) {
       const [result] = await asActor("member", (tx) => tx`
         select organization_can_grant_permissions(${tenant}, jsonb_build_object(${key}::text, true)) as allowed`);
-      expect(result.allowed, key).toBe(key === "roles_manage" || key === "trails_create");
+      expect(result.allowed, key).toBe(key === "roles_manage" || key === "trails_create" || key === "trails_read");
       const [owner] = await asActor("owner", (tx) => tx`
         select organization_can_grant_permissions(${tenant}, jsonb_build_object(${key}::text, true)) as allowed`);
       expect(owner.allowed, key).toBe(true);
@@ -23,6 +23,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("permission d
     const [outsider] = await asActor("outsider", (tx) => tx`
       select organization_can_grant_permissions(${tenant}, '{}'::jsonb) as allowed`);
     expect(outsider.allowed).toBe(false);
+    const [effectiveRead] = await asActor("member", (tx) => tx`
+      select organization_can(${tenant}, 'trails_read') as allowed,
+        organization_can(${tenant}, 'trail_statuses_read') as other_allowed`);
+    expect(effectiveRead).toEqual({ allowed: true, other_allowed: false });
     await expect(asActor("member", (tx) => tx`
       update roles set trails_delete = true where id = ${customRole}`)).rejects.toThrow();
     const [name] = await db`insert into multilingual_texts (tenant_id, en) values (${tenant}, 'Elevated') returning id`;

@@ -12,6 +12,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail_status
   beforeAll(() => { db = fixture.db; });
 
   test("members can read, outsiders cannot, and an unprivileged role cannot write", async () => {
+    expect(await asActor("member", (tx) => tx`select id from ${tx(table)}`)).toHaveLength(0);
+    await db`update roles set ${db(`${table}_read`)} = true where id = ${customRole}`;
     expect(await asActor("member", (tx) => tx`select id from ${tx(table)}`)).toHaveLength(1);
     expect(await asActor("outsider", (tx) => tx`select id from ${tx(table)}`)).toHaveLength(0);
     await expect(asActor("outsider", (tx) =>

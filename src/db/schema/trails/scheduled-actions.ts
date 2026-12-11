@@ -75,7 +75,7 @@ export const scheduledActions = pgTable.withRLS(
     index("scheduled_actions_author_id_idx").on(table.tenantId, table.authorId),
     pgPolicy("scheduled_actions_select", {
       for: "select",
-      using: tenantMembershipPolicy(table.tenantId),
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trail_condition_updates_read')`,
     }),
     pgPolicy("scheduled_actions_insert", {
       for: "insert",
@@ -133,7 +133,7 @@ export const scheduledActionTags = pgTable.withRLS(
     ),
     pgPolicy("scheduled_action_tags_select", {
       for: "select",
-      using: tenantMembershipPolicy(table.tenantId),
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trail_condition_updates_read')`,
     }),
     pgPolicy("scheduled_action_tags_insert", {
       for: "insert",

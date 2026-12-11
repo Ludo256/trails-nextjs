@@ -16,7 +16,9 @@ export async function GET(request: Request) {
     if (!session) return response({ status: "unauthenticated" }, 401);
     const tenantId = new URL(request.url).searchParams.get("tenantId");
     if (!tenantId || !uuidPattern.test(tenantId)) return response({ status: "invalid" }, 400);
-    return response({ trails: await getTrails(session.user.id, tenantId.toLowerCase()) }, 200);
+    const result = await getTrails(session.user.id, tenantId.toLowerCase());
+    if (result.status === "forbidden") return response(result, 403);
+    return response({ trails: result.trails }, 200);
   } catch (error) {
     console.error("Trail lookup failed:", error);
     return response({ status: "error" }, 500);

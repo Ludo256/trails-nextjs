@@ -67,6 +67,8 @@ describe.each([
     const { id } = await created.json();
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
 
+    await fixture.db`update roles set ${fixture.db(`${type === "status" ? "trail_statuses" : "trail_condition_tags"}_read`)} = true
+      where id = ${fixture.customRoleId}`;
     auth.getSession.mockResolvedValue({ user: { id: "member" } });
     expect(await (await collection.GET(get(`?tenantId=${fixture.tenantId}`))).json())
       .toEqual({ options: [{ id, en: "Open", fr: "Ouvert" }] });

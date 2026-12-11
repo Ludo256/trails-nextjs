@@ -3,7 +3,7 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/src/db";
 import { isLocale, type Locale } from "@/src/lib/translations";
-import { permissionKeys, type Permissions } from "@/src/lib/role-permissions";
+import { permissionGroups, permissionKeys, type Permissions } from "@/src/lib/role-permissions";
 import { getTrailOptionSummary, type TrailOption, type TrailOptionSelection } from "./trails/trail-options";
 
 type OrganizationSummary = { id: string; name: string };
@@ -83,18 +83,20 @@ export async function createOrganization(userId: string, name: string, languages
     const updated = await tx.execute(sql`update organizations set target_languages = ARRAY[${values}]::text[]
       where id = ${organizationId} returning id`);
     if (updated.length !== 1) throw new Error("Created organization's languages could not be saved.");
-    const names = await tx.execute<{ id: string; en: string }>(sql`
-      insert into multilingual_texts (tenant_id, en, fr)
-      values (${organizationId}, 'Administrator', 'Administrateur'), (${organizationId}, 'Staff', 'Personnel')
-      returning id, en`);
-    if (names.length !== 2 || !names.some((name) => name.en === "Administrator") ||
-        !names.some((name) => name.en === "Staff")) throw new Error("Starter role names could not be created.");
+    const starterRoles = [
+      { en: "Administrator", nameId: randomUUID() },
+      { en: "Staff", nameId: randomUUID() },
+    ];
+    await tx.execute(sql`
+      insert into multilingual_texts (id, tenant_id, en, fr)
+      values ${sql.join(starterRoles.map((role) => sql`(${role.nameId}, ${organizationId},
+        ${role.en}, ${role.en === "Administrator" ? "Administrateur" : "Personnel"})`), sql`, `)}`);
     const columns = sql.join(permissionKeys.map((key) => sql`${sql.identifier(key)}`), sql`, `);
-    for (const name of names) {
+    for (const role of starterRoles) {
       const permissions = sql.join(permissionKeys.map((key) =>
-        sql`${name.en === "Administrator" || !["roles_assign", "roles_manage", "members_manage", "public_permissions_manage"].includes(key)}`), sql`, `);
+        sql`${role.en === "Administrator" || !["roles_assign", "roles_manage", "members_manage", "public_permissions_manage"].includes(key)}`), sql`, `);
       const created = await tx.execute(sql`insert into roles (tenant_id, name_id, ${columns})
-        values (${organizationId}, ${name.id}, ${permissions}) returning id`);
+        values (${organizationId}, ${role.nameId}, ${permissions}) returning id`);
       if (created.length !== 1) throw new Error("Starter role could not be created.");
     }
   });
@@ -197,7 +199,17 @@ export async function getOrganizationView(
         where m.tenant_id = ${organization.id}
         order by u.name, u.id`,
     );
-    const roleColumns = sql.join(permissionKeys.map((key) => sql`r.${sql.identifier(key)}`), sql`, `);
+    const roleColumns = sql.join(permissionKeys.map((key) => {
+      const readGroup = permissionGroups.find((group) => key === `${group}_read`);
+      if (readGroup) {
+        return sql`(r.${sql.identifier(key)} OR r.${sql.identifier(`${readGroup}_create`)}
+          OR r.${sql.identifier(`${readGroup}_update`)} OR r.${sql.identifier(`${readGroup}_delete`)}) as ${sql.identifier(key)}`;
+      }
+      if (key === "trail_reports_read") {
+        return sql`(r.trail_reports_read OR r.trail_reports_create OR r.trail_reports_mark_unreliable) as trail_reports_read`;
+      }
+      return sql`r.${sql.identifier(key)}`;
+    }), sql`, `);
     const roles = await tx.execute<CustomRole>(sql`
       select r.id, n.en, n.fr, ${roleColumns} from roles r
       join multilingual_texts n on n.tenant_id = r.tenant_id and n.id = r.name_id

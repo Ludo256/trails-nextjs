@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/src/db";
 import type { TrailDifficulty } from "@/src/db/schema/trails/trails";
@@ -17,15 +18,20 @@ export type Trail = {
   bikesAllowed: boolean;
   isPublic: boolean;
 };
+export type TrailReadResult = { status: "forbidden" } | { status: "success"; trails: Trail[] };
 export type TrailActionState = { status: "idle" | "success" | "invalid" | "forbidden" | "conflict" | "error"; trailId?: string };
 type TrailChange =
   | { kind: "archive"; tenantId: string; id: string }
   | { kind: "save"; tenantId: string; id: string | null; parentId: string | null; en: string; fr: string; difficulty: string; dogsAllowed: boolean; bikesAllowed: boolean; isPublic: boolean };
 
-export async function getTrails(userId: string, tenantId: string): Promise<Trail[]> {
-  if (!uuidPattern.test(tenantId)) return [];
+export async function getTrails(userId: string, tenantId: string): Promise<TrailReadResult> {
+  if (!uuidPattern.test(tenantId)) return { status: "forbidden" };
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${tenantId}, true)`);
+    const [access] = await tx.execute<{ allowed: boolean }>(
+      sql`select organization_can(${tenantId}::uuid, 'trails_read') as allowed`,
+    );
+    if (!access?.allowed) return { status: "forbidden" };
     const rows = await tx.execute<Trail>(sql`
       select t.id, t.parent_id as "parentId", n.en, n.fr, t.difficulty,
         t.dogs_allowed as "dogsAllowed", t.bikes_allowed as "bikesAllowed", t.is_public as "isPublic"
@@ -33,7 +39,7 @@ export async function getTrails(userId: string, tenantId: string): Promise<Trail
       join organization_memberships m on m.tenant_id = t.tenant_id and m.user_id = ${userId}
       where t.tenant_id = ${tenantId} and t.archived_at is null
       order by coalesce(n.en, n.fr), t.id`);
-    return [...rows];
+    return { status: "success", trails: [...rows] };
   });
 }
 
@@ -95,12 +101,13 @@ export async function changeTrail(actorId: string, change: TrailChange): Promise
         dogs_allowed = ${change.dogsAllowed}, bikes_allowed = ${change.bikesAllowed}, is_public = ${change.isPublic}, updated_at = now()
         where tenant_id = ${change.tenantId} and id = ${change.id}`);
     } else {
-      const [name] = await tx.execute<{ id: string }>(sql`
-        insert into multilingual_texts (tenant_id, en, fr) values (${change.tenantId}, ${names.en || null}, ${names.fr || null}) returning id`);
-      if (!name) throw new Error("Trail name could not be created.");
+      const nameId = randomUUID();
+      await tx.execute(sql`
+        insert into multilingual_texts (id, tenant_id, en, fr)
+        values (${nameId}, ${change.tenantId}, ${names.en || null}, ${names.fr || null})`);
       const [created] = await tx.execute<{ id: string }>(sql`
         insert into trails (tenant_id, name_id, parent_id, difficulty, dogs_allowed, bikes_allowed, is_public)
-        values (${change.tenantId}, ${name.id}, ${change.parentId}, ${change.difficulty}, ${change.dogsAllowed}, ${change.bikesAllowed}, ${change.isPublic}) returning id`);
+        values (${change.tenantId}, ${nameId}, ${change.parentId}, ${change.difficulty}, ${change.dogsAllowed}, ${change.bikesAllowed}, ${change.isPublic}) returning id`);
       if (!created) throw new Error("Trail could not be created.");
       return { status: "success", trailId: created.id };
     }

@@ -26,10 +26,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("permission d
     expect(await updateCustomRole({ status: "idle" }, form)).toEqual({ status: "success" });
     const [role] = await db`select r.id, r.name_id from roles r join multilingual_texts n on n.id = r.name_id where n.en = 'Delegated'`;
     form.set("id", role.id);
-    form.set("en", "Should not be saved");
     for (const key of permissionKeys.filter((key) => key !== "trails_create" && key !== "roles_manage")) {
+      form.set("en", key === "trails_read" ? "Delegated" : "Should not be saved");
       form.append("permissions", key);
-      expect(await updateCustomRole({ status: "idle" }, form), key).toEqual({ status: "forbidden" });
+      expect(await updateCustomRole({ status: "idle" }, form), key).toEqual(
+        key === "trails_read" ? { status: "success" } : { status: "forbidden" },
+      );
       form.delete("permissions");
       form.append("permissions", "trails_create");
     }

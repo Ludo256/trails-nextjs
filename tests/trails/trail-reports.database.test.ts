@@ -29,12 +29,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail report
     expect(await fixture.asActor("", (tx) => tx`delete from trail_reports where id = ${id} returning id`)).toHaveLength(0);
   });
 
-  test("a staff role may mark reliability without separately holding read access", async () => {
+  test("marking reliability also grants read access", async () => {
     const id = randomUUID();
     await fixture.asActor("", (tx) => tx`insert into trail_reports (id, tenant_id, trail_id, text, observed_at)
       values (${id}, ${fixture.tenant}, ${trailId}, 'Snow', now())`);
     await fixture.db`update roles set trail_reports_mark_unreliable = true where id = ${fixture.customRole}`;
-    expect(await fixture.asActor("member", (tx) => tx`select id from trail_reports where id = ${id}`)).toHaveLength(0);
+    expect(await fixture.asActor("member", (tx) => tx`select id from trail_reports where id = ${id}`)).toHaveLength(1);
     const [marked] = await fixture.asActor("member", (tx) =>
       tx`select set_trail_report_reliability(${fixture.tenant}::uuid, ${id}::uuid, true) as changed`);
     expect(marked.changed).toBe(true);

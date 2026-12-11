@@ -24,7 +24,7 @@ export const trailStatuses = pgTable.withRLS(
     index("trail_statuses_name_id_idx").on(table.tenantId, table.nameId),
     pgPolicy("trail_statuses_select", {
       for: "select",
-      using: tenantMembershipPolicy(table.tenantId),
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trail_statuses_read')`,
     }),
     pgPolicy("trail_statuses_insert", {
       for: "insert",

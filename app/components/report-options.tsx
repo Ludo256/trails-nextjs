@@ -185,6 +185,8 @@ export function ReportOptions({
   canCreate,
   canUpdate,
   canDelete,
+  canReadStatus,
+  canReadCondition,
   selectedType,
   query,
   missingTranslations,
@@ -200,6 +202,8 @@ export function ReportOptions({
   canCreate: boolean;
   canUpdate: boolean;
   canDelete: boolean;
+  canReadStatus: boolean;
+  canReadCondition: boolean;
   selectedType: TrailOption["type"];
   query: string;
   missingTranslations: boolean;
@@ -227,7 +231,7 @@ export function ReportOptions({
     <div className="mt-4 max-w-4xl rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
       <p className="mb-4 text-sm text-stone-600">{text.reportOptionsDescription}</p>
       <nav aria-label={text.reportOptionTypes} className="flex flex-wrap gap-2 border-b border-stone-200 pb-3">
-        {(["status", "condition"] as const).map((type) => (
+        {(["status", "condition"] as const).filter((type) => type === "status" ? canReadStatus : canReadCondition).map((type) => (
           <Link
             key={type}
             href={optionsHref(tenantId, type, query, missingTranslations, 1)}

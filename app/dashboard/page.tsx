@@ -231,15 +231,42 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     ? await getOrganizationView(session.user.id, typeof organizationId === "string" ? organizationId : undefined, trailOptionSelection)
     : null;
   if (organizationView?.invalidSelection) notFound();
+  const permissions = organizationView?.selected?.permissions;
+  const requiredReadPermissions: Record<string, (keyof NonNullable<typeof permissions>)[]> = {
+    trails: ["trails_read"],
+    "conditions-reports": ["trails_read", "trail_condition_updates_read", "trail_statuses_read", "trail_condition_tags_read"],
+    displays: ["displays_read"],
+  };
+  const canReadModule = (moduleId: string) =>
+    moduleId === "timeline" || moduleId === "organization" ||
+    (requiredReadPermissions[moduleId]?.every((permission) => permissions?.[permission]) ?? false);
+  if (moduleId === undefined && !canReadModule(selectedModule.id)) {
+    const fallback = modules.find((module) => module.id !== selectedModule.id && canReadModule(module.id));
+    if (fallback) redirect(`/dashboard?module=${fallback.id}`);
+  }
+  if (!canReadModule(selectedModule.id)) notFound();
+  if (selectedModule.id === "organization" && organizationSection === "report-options" &&
+      optionTypeParam === undefined && !permissions?.trail_condition_tags_read && permissions?.trail_statuses_read) {
+    redirect(`/dashboard?module=organization&organization=${organizationView?.selected?.id}&section=report-options&optionType=status`);
+  }
+  if (selectedModule.id === "organization" && organizationSection === "report-options" &&
+      !permissions?.[optionType === "status" ? "trail_statuses_read" : "trail_condition_tags_read"]) {
+    notFound();
+  }
   if (selectedModule.id === "organization" &&
       ((organizationSection === "languages" && !organizationView?.selected?.isOwner) ||
        (organizationSection === "roles" && !organizationView?.selected?.permissions.roles_manage))) {
     notFound();
   }
-  const trails = (selectedModule.id === "trails" || selectedModule.id === "displays") && organizationView?.selected
-    ? await getTrails(session.user.id, organizationView.selected.id) : [];
-  const displays = selectedModule.id === "displays" && organizationView?.selected
-    ? await getDisplays(session.user.id, organizationView.selected.id) : [];
+  const trailResult = (selectedModule.id === "trails" || selectedModule.id === "displays") &&
+      organizationView?.selected?.permissions.trails_read
+    ? await getTrails(session.user.id, organizationView.selected.id) : null;
+  if (selectedModule.id === "trails" && trailResult?.status === "forbidden") notFound();
+  const trails = trailResult?.status === "success" ? trailResult.trails : [];
+  const displayResult = selectedModule.id === "displays" && organizationView?.selected
+    ? await getDisplays(session.user.id, organizationView.selected.id) : null;
+  if (selectedModule.id === "displays" && displayResult?.status === "forbidden") notFound();
+  const displays = displayResult?.status === "success" ? displayResult.displays : [];
   const trailConditionReportData = selectedModule.id === "conditions-reports" && organizationView?.selected
     ? await getTrailConditionUpdateData(
         session.user.id,
@@ -248,6 +275,8 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
       )
     : null;
   if (trailConditionReportData?.invalidSelection) notFound();
+  if (trailConditionReportData?.accessDenied) notFound();
+  const visibleModules = modules.filter((module) => canReadModule(module.id));
 
   return (
     <div className="flex flex-1 flex-col bg-stone-50 text-stone-900">
@@ -265,7 +294,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
           className="border-b border-stone-200 bg-white sm:w-28 sm:shrink-0 sm:border-r sm:border-b-0"
         >
           <NavRailList>
-            {modules.map((module) => {
+            {visibleModules.map((module) => {
               const selected = module.id === selectedModule.id;
               return (
                 <li key={module.id} className="min-w-0">
@@ -333,7 +362,8 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                   <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
                   <nav aria-label={text.organizationSections} className="mt-5 flex flex-wrap gap-2 border-b border-stone-200 pb-3">
                     <OrganizationSectionLink tenantId={organizationView.selected.id} section="members" current={organizationSection} label={text.members} />
-                    <OrganizationSectionLink tenantId={organizationView.selected.id} section="report-options" current={organizationSection} label={text.reportOptions} />
+                    {(organizationView.selected.permissions.trail_statuses_read || organizationView.selected.permissions.trail_condition_tags_read) &&
+                      <OrganizationSectionLink tenantId={organizationView.selected.id} section="report-options" current={organizationSection} label={text.reportOptions} />}
                     {organizationView.selected.permissions.roles_manage &&
                       <OrganizationSectionLink tenantId={organizationView.selected.id} section="roles" current={organizationSection} label={text.roles} />
                     }
@@ -387,6 +417,8 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                     languages={organizationView.selected.languages}
                     options={organizationView.selected.trailOptions}
                     pageSize={organizationView.selected.trailOptionPageSize}
+                    canReadStatus={organizationView.selected.permissions.trail_statuses_read}
+                    canReadCondition={organizationView.selected.permissions.trail_condition_tags_read}
                     canCreate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_create" : "trail_condition_tags_create"]}
                     canUpdate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_update" : "trail_condition_tags_update"]}
                     canDelete={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_delete" : "trail_condition_tags_delete"]}
@@ -446,8 +478,8 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                 <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
                 <DisplayModule key={organizationView.selected.id} tenantId={organizationView.selected.id} languages={organizationView.selected.languages}
                   displays={displays} trails={trails}
-                  canCreate={organizationView.selected.permissions.displays_create}
-                  canUpdate={organizationView.selected.permissions.displays_update}
+                  canCreate={organizationView.selected.permissions.displays_create && organizationView.selected.permissions.trails_read}
+                  canUpdate={organizationView.selected.permissions.displays_update && organizationView.selected.permissions.trails_read}
                   canDelete={organizationView.selected.permissions.displays_delete} />
               </> : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
             </section>

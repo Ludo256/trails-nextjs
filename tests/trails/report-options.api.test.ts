@@ -145,6 +145,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail update
     await db`insert into roles (tenant_id, name) values (${tenantId}, 'owner')`;
     await db`insert into user_roles (tenant_id, user_id, role_id)
       select ${tenantId}::uuid, ${owner.id}, id from roles where tenant_id = ${tenantId} and name = 'owner'`;
+    const [staffName] = await db`insert into multilingual_texts (tenant_id, en) values (${tenantId}, 'Read only') returning id`;
+    const [staffRole] = await db`insert into roles
+      (tenant_id, name_id, trails_read, trail_condition_updates_read, trail_statuses_read, trail_condition_tags_read)
+      values (${tenantId}, ${staffName.id}, true, true, true, true) returning id`;
+    await db`insert into user_roles (tenant_id, user_id, role_id) values (${tenantId}, ${member.id}, ${staffRole.id})`;
   }, 90000);
 
   afterAll(async () => {

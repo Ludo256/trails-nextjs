@@ -27,6 +27,7 @@ export const displays = pgTable.withRLS(
       .references(() => organizations.id, { onDelete: "cascade" }),
     publicId: text("public_id").notNull().default(sql`substr(replace(gen_random_uuid()::text, '-', ''), 1, 16)`),
     nameId: uuid("name_id").notNull(),
+    isPublic: boolean("is_public").notNull().default(true),
     showStatus: boolean("show_status").notNull(),
     showComments: boolean("show_comments").notNull(),
     showDescription: boolean("show_description").notNull(),
@@ -45,7 +46,7 @@ export const displays = pgTable.withRLS(
     check("displays_public_id_check", sql`${table.publicId} ~ '^[0-9a-f]{16}$'`),
     pgPolicy("displays_select", {
       for: "select",
-      using: tenantMembershipPolicy(table.tenantId),
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'displays_read')`,
     }),
     pgPolicy("displays_insert", {
       for: "insert",
@@ -90,21 +91,22 @@ export const displayTrails = pgTable.withRLS(
     index("display_trails_order_idx").on(table.tenantId, table.displayId, table.position),
     pgPolicy("display_trails_select", {
       for: "select",
-      using: tenantMembershipPolicy(table.tenantId),
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'displays_read')`,
     }),
     pgPolicy("display_trails_insert", {
       for: "insert",
       withCheck: sql`${tenantMembershipPolicy(table.tenantId)}
+        AND organization_can(${table.tenantId}, 'trails_read')
         AND (organization_can(${table.tenantId}, 'displays_create') OR organization_can(${table.tenantId}, 'displays_update'))`,
     }),
     pgPolicy("display_trails_update", {
       for: "update",
-      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'displays_update')`,
-      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'displays_update')`,
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trails_read') AND organization_can(${table.tenantId}, 'displays_update')`,
+      withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trails_read') AND organization_can(${table.tenantId}, 'displays_update')`,
     }),
     pgPolicy("display_trails_delete", {
       for: "delete",
-      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'displays_update')`,
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trails_read') AND organization_can(${table.tenantId}, 'displays_update')`,
     }),
   ],
 );

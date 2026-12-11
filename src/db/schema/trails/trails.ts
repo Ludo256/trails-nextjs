@@ -36,7 +36,10 @@ export const trails = pgTable.withRLS(
     check("trails_difficulty_check", sql`${table.difficulty} IN ('easy', 'moderate', 'hard', 'very_hard', 'extreme')`),
     check("trails_parent_check", sql`${table.parentId} IS NULL OR ${table.parentId} <> ${table.id}`),
     index("trails_parent_idx").on(table.tenantId, table.parentId),
-    pgPolicy("trails_select", { for: "select", using: tenantMembershipPolicy(table.tenantId) }),
+    pgPolicy("trails_select", {
+      for: "select",
+      using: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trails_read')`,
+    }),
     pgPolicy("trails_insert", { for: "insert", withCheck: sql`${tenantMembershipPolicy(table.tenantId)} AND organization_can(${table.tenantId}, 'trails_create')` }),
     pgPolicy("trails_update", {
       for: "update",

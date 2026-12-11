@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { updateCustomRole } from "../actions/organizations";
 import { useLocale } from "./locale-provider";
-import { permissionActions, permissionGroups, permissionKeys, reportPermissionKeys, type Permission, type PermissionAction, type PermissionGroup } from "@/src/lib/role-permissions";
+import { hasPermission, permissionActions, permissionGroups, permissionKeys, reportPermissionKeys, type Permission, type PermissionAction, type PermissionGroup } from "@/src/lib/role-permissions";
 import { locales, translations, type Locale } from "@/src/lib/translations";
 import type { RoleActionState } from "@/src/services/roles";
 import type { CustomRole } from "@/src/services/organizations";
@@ -14,7 +14,7 @@ const buttonClass = "rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold t
 
 function permissionLabels(text: (typeof translations)[Locale]) {
   const groups: Record<PermissionGroup, string> = { trails: text.trails, trail_condition_updates: text.trailConditionReports, trail_statuses: text.reportStatuses, trail_condition_tags: text.commentLabels, displays: text.displays };
-  const actions: Record<PermissionAction, string> = { create: text.permissionCreate, update: text.permissionUpdate, delete: text.permissionDelete };
+  const actions: Record<PermissionAction, string> = { read: text.permissionRead, create: text.permissionCreate, update: text.permissionUpdate, delete: text.permissionDelete };
   return { groups, actions };
 }
 
@@ -50,6 +50,7 @@ function OwnerRole() {
       </div>)}
       <div><dt className="font-medium">{text.roles}</dt><dd>{text.permissionAssignRoles}, {text.permissionManageRoles}</dd></div>
       <div><dt className="font-medium">{text.members}</dt><dd>{text.permissionManageMembers}</dd></div>
+      <div><dt className="font-medium">{text.publicObservations}</dt><dd>{text.permissionRead}</dd></div>
     </dl>
   </section>;
 }
@@ -58,7 +59,9 @@ function RoleForm({ tenantId, languages, role, ownRole, onCancel, onCreated }: {
   const locale = useLocale();
   const text = translations[locale];
   const [names, setNames] = useState({ en: role?.en ?? "", fr: role?.fr ?? "" });
-  const [permissions, setPermissions] = useState(() => new Set(permissionKeys.filter((permission) => role?.[permission])));
+  const [permissions, setPermissions] = useState(() => new Set(
+    permissionKeys.filter((permission) => role && hasPermission(role, permission)),
+  ));
   const [state, action, pending] = useActionState(async (previous: RoleActionState, formData: FormData) => {
     const result = await updateCustomRole(previous, formData);
     if (!role && result.status === "success") onCreated();
@@ -70,6 +73,11 @@ function RoleForm({ tenantId, languages, role, ownRole, onCancel, onCreated }: {
       const next = new Set(current);
       if (checked) next.add(permission);
       else next.delete(permission);
+      const group = permissionGroups.find((candidate) => permission.startsWith(`${candidate}_`));
+      const action = group ? permission.slice(group.length + 1) : "";
+      if (checked && action !== "read" && group) {
+        next.add(`${group}_read` as Permission);
+      }
       return next;
     });
   };
@@ -80,7 +88,7 @@ function RoleForm({ tenantId, languages, role, ownRole, onCancel, onCreated }: {
       <input type="hidden" name="kind" value="roleSave" />
       <input type="hidden" name="tenantId" value={tenantId} />
       {role && <input type="hidden" name="id" value={role.id} />}
-      {reportPermissionKeys.filter((permission) => permissions.has(permission)).map((permission) =>
+      {reportPermissionKeys.filter((permission) => permission !== "trail_reports_read" && permissions.has(permission)).map((permission) =>
         <input key={permission} type="hidden" name="permissions" value={permission} />)}
       <div className="grid gap-3 sm:grid-cols-2">
         {(["en", "fr"] as const).map((language) => <label key={language} className="flex flex-col gap-1 text-sm font-medium">
@@ -99,14 +107,31 @@ function RoleForm({ tenantId, languages, role, ownRole, onCancel, onCreated }: {
             <div className="flex flex-wrap gap-5">
               {permissionActions.map((actionName) => {
                 const permission: Permission = `${group}_${actionName}`;
+                const readImpliedByWrite = actionName === "read" &&
+                  permissionActions.slice(1).some((writeAction) => permissions.has(`${group}_${writeAction}` as Permission));
                 return <label key={permission} className="flex items-center gap-2 text-sm">
-                  {ownRole && permissions.has(permission) && <input type="hidden" name="permissions" value={permission} />}
-                  <input type="checkbox" name="permissions" value={permission} checked={permissions.has(permission)} onChange={(event) => setPermission(permission, event.target.checked)} disabled={ownRole} />
+                  {permissions.has(permission) && (ownRole || readImpliedByWrite) &&
+                    <input type="hidden" name="permissions" value={permission} />}
+                  <input type="checkbox" name="permissions" value={permission} checked={permissions.has(permission)}
+                    onChange={(event) => setPermission(permission, event.target.checked)}
+                    disabled={ownRole || readImpliedByWrite} />
                   {actions[actionName]}
                 </label>;
               })}
             </div>
           </fieldset>)}
+          <fieldset className="rounded-lg border border-stone-200 p-3">
+            <legend className="px-1 text-sm font-medium">{text.publicObservations}</legend>
+            {permissions.has("trail_reports_read") &&
+              (ownRole || permissions.has("trail_reports_create") || permissions.has("trail_reports_mark_unreliable")) &&
+              <input type="hidden" name="permissions" value="trail_reports_read" />}
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="permissions" value="trail_reports_read" checked={permissions.has("trail_reports_read")}
+                onChange={(event) => setPermission("trail_reports_read", event.target.checked)}
+                disabled={ownRole || permissions.has("trail_reports_create") || permissions.has("trail_reports_mark_unreliable")} />
+              {text.permissionRead}
+            </label>
+          </fieldset>
           <fieldset className="rounded-lg border border-stone-200 p-3">
             <legend className="px-1 text-sm font-medium">{text.roles}</legend>
             <label className="flex items-center gap-2 text-sm">

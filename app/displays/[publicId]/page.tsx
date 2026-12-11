@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getPublicDisplay } from "@/src/services/displays/displays";
+import { getSession } from "@/src/lib/auth-guard";
 import { isLocale, translations, type Locale } from "@/src/lib/translations";
 import { LocalTimestamp } from "../../components/local-timestamp";
 
@@ -18,7 +19,8 @@ async function PublicDisplay({ params, searchParams }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { publicId } = await params;
-  const display = await getPublicDisplay(publicId);
+  const session = await getSession();
+  const display = await getPublicDisplay(publicId, session?.user.id);
   if (!display) notFound();
 
   const { lang } = await searchParams;
