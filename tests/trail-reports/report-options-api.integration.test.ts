@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, test } from "vitest";
+import { optionIntegrationFixture } from "./helpers/trail-options.integration";
+import { getMocks } from "./helpers/option-action-mocks";
+
+import * as statuses from "@/app/api/trail-statuses/route";
+import * as statusItem from "@/app/api/trail-statuses/[id]/route";
+import * as conditions from "@/app/api/trail-conditions/route";
+import * as conditionItem from "@/app/api/trail-conditions/[id]/route";
+
+describe.each([
+  { type: "status" as const, collection: statuses, item: statusItem },
+  { type: "condition" as const, collection: conditions, item: conditionItem },
+])("$type report option route integration", ({ type, collection, item }) => {
+  const fixture = optionIntegrationFixture(type);
+  const auth = getMocks();
+  const url = (suffix = "") => `http://localhost/api/trail-${type === "status" ? "statuses" : "conditions"}${suffix}`;
+  const context = (id: string) => ({ params: Promise.resolve({ id }) });
+  const json = (method: string, value: unknown, suffix = "") => new Request(url(suffix), {
+    method, headers: { "content-type": "application/json" }, body: JSON.stringify(value),
+  });
+  const get = (suffix: string) => new Request(url(suffix));
+  const data = (en: string, fr: string) => ({ tenantId: fixture.tenantId, en, fr });
+
+  beforeEach(() => {
+    auth.getSession.mockResolvedValue({ user: { id: "owner" } });
+  });
+
+  test("validates authentication, JSON and IDs at the transport boundary", async () => {
+    auth.getSession.mockResolvedValueOnce(null);
+    expect((await collection.GET(get(`?tenantId=${fixture.tenantId}`))).status).toBe(401);
+    auth.getSession.mockResolvedValueOnce(null);
+    expect((await collection.POST(json("POST", data("Open", "Ouvert")))).status).toBe(401);
+    auth.getSession.mockResolvedValueOnce(null);
+    expect((await item.GET(get(`?tenantId=${fixture.tenantId}`), context(fixture.tenantId))).status).toBe(401);
+    auth.getSession.mockResolvedValueOnce(null);
+    expect((await item.PUT(json("PUT", data("Open", "Ouvert")), context(fixture.tenantId))).status).toBe(401);
+    auth.getSession.mockResolvedValueOnce(null);
+    expect((await item.DELETE(new Request(url(`?tenantId=${fixture.tenantId}`), { method: "DELETE" }), context(fixture.tenantId))).status).toBe(401);
+    expect((await collection.GET(get("?tenantId=invalid"))).status).toBe(400);
+    expect((await item.GET(get(`?tenantId=${fixture.tenantId}`), context("bad"))).status).toBe(400);
+    expect((await item.PUT(json("PUT", data("Open", "Ouvert")), context("bad"))).status).toBe(400);
+    expect((await item.DELETE(new Request(url("?tenantId=invalid"), { method: "DELETE" }), context(fixture.tenantId))).status).toBe(400);
+    expect((await collection.POST(new Request(url(), { method: "POST", body: "bad" }))).status).toBe(415);
+    expect((await collection.POST(new Request(url(), {
+      method: "POST", headers: { "content-type": "application/json" }, body: "{",
+    }))).status).toBe(400);
+    expect((await collection.POST(json("POST", { tenantId: fixture.tenantId, en: 2, fr: "" }))).status).toBe(400);
+    expect((await item.PUT(new Request(url(), { method: "PUT", body: "bad" }), context(fixture.tenantId))).status).toBe(415);
+    expect((await item.PUT(new Request(url(), {
+      method: "PUT", headers: { "content-type": "application/json" }, body: "{",
+    }), context(fixture.tenantId))).status).toBe(400);
+    expect((await item.PUT(json("PUT", { tenantId: fixture.tenantId, en: 2, fr: "" }), context(fixture.tenantId))).status).toBe(400);
+    expect((await collection.POST(json("POST", data("", "")))).status).toBe(400);
+  });
+
+  test("creates, lists, reads, updates and deletes options with tenant and permission enforcement", async () => {
+    auth.getSession.mockResolvedValue({ user: { id: "outsider" } });
+    expect((await collection.GET(get(`?tenantId=${fixture.tenantId}`))).status).toBe(403);
+    expect((await collection.POST(json("POST", data("Open", "Ouvert")))).status).toBe(403);
+    auth.getSession.mockResolvedValue({ user: { id: "member" } });
+    expect((await collection.POST(json("POST", data("Open", "Ouvert")))).status).toBe(403);
+    auth.getSession.mockResolvedValue({ user: { id: "owner" } });
+
+    const created = await collection.POST(json("POST", data(" Open ", " Ouvert ")));
+    expect(created.status).toBe(201);
+    expect(created.headers.get("cache-control")).toBe("no-store");
+    const { id } = await created.json();
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+
+    auth.getSession.mockResolvedValue({ user: { id: "member" } });
+    expect(await (await collection.GET(get(`?tenantId=${fixture.tenantId}`))).json())
+      .toEqual({ options: [{ id, en: "Open", fr: "Ouvert" }] });
+    expect(await (await item.GET(get(`?tenantId=${fixture.tenantId}`), context(id))).json())
+      .toEqual({ option: { id, en: "Open", fr: "Ouvert" } });
+    expect((await item.PUT(json("PUT", data("Closed", "Fermé")), context(id))).status).toBe(403);
+    expect((await item.DELETE(new Request(url(`?tenantId=${fixture.tenantId}`), { method: "DELETE" }), context(id))).status).toBe(403);
+
+    auth.getSession.mockResolvedValue({ user: { id: "owner" } });
+    expect((await item.GET(get(`?tenantId=${fixture.otherTenantId}`), context(id))).status).toBe(403);
+    expect((await item.PUT(json("PUT", data("Closed", "Fermé")), context(id))).status).toBe(200);
+    expect(await (await item.GET(get(`?tenantId=${fixture.tenantId}`), context(id))).json())
+      .toEqual({ option: { id, en: "Closed", fr: "Fermé" } });
+    expect((await item.DELETE(new Request(url(`?tenantId=${fixture.tenantId}`), { method: "DELETE" }), context(id))).status).toBe(200);
+    expect((await item.GET(get(`?tenantId=${fixture.tenantId}`), context(id))).status).toBe(404);
+    expect((await item.DELETE(new Request(url(`?tenantId=${fixture.tenantId}`), { method: "DELETE" }), context(id))).status).toBe(409);
+  });
+
+  test("cannot delete an option referenced by a report", async () => {
+    auth.getSession.mockResolvedValue({ user: { id: "owner" } });
+    const created = await collection.POST(json("POST", data("Option", "Option")));
+    expect(created.status).toBe(201);
+    const { id } = await created.json();
+    const db = fixture.db;
+    const [name] = await db`insert into multilingual_texts (tenant_id, en) values (${fixture.tenantId}, 'Trail') returning id`;
+    const [trail] = await db`insert into trails (tenant_id, name_id, difficulty, dogs_allowed, bikes_allowed, is_public)
+      values (${fixture.tenantId}, ${name.id}, 'easy', true, false, false) returning id`;
+    let reportStatusId = id;
+    if (type === "condition") {
+      const [status] = await db`with name as (insert into multilingual_texts (tenant_id, en)
+        values (${fixture.tenantId}, 'Status') returning id)
+        insert into trail_statuses (tenant_id, name_id) select ${fixture.tenantId}, id from name returning id`;
+      reportStatusId = status.id;
+    }
+    const [action] = await db`insert into scheduled_actions (tenant_id, trail_id, effective_at)
+      values (${fixture.tenantId}, ${trail.id}, now()) returning id`;
+    const [report] = await db`insert into reports (tenant_id, trail_id, action_id, status_id, effective_at)
+      values (${fixture.tenantId}, ${trail.id}, ${action.id}, ${reportStatusId}, now()) returning id`;
+    if (type === "condition") {
+      await db`insert into report_conditions (tenant_id, report_id, condition_id)
+        values (${fixture.tenantId}, ${report.id}, ${id})`;
+    }
+    const result = await item.DELETE(new Request(url(`?tenantId=${fixture.tenantId}`), { method: "DELETE" }), context(id));
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ status: "conflict" });
+  });
+});

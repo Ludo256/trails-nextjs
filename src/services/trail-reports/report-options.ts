@@ -8,7 +8,34 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 export type ReportOptionActionState = {
   status: "idle" | "success" | "invalid" | "forbidden" | "conflict" | "error";
+  id?: string;
 };
+
+export type ReportOptionType = "status" | "condition";
+export type ReportOptionLabel = { id: string; en: string | null; fr: string | null };
+
+export async function getReportOptions(
+  actorId: string,
+  tenantId: string,
+  type: ReportOptionType,
+  id?: string,
+): Promise<{ status: "invalid" } | { status: "forbidden" } | { status: "success"; options: ReportOptionLabel[] }> {
+  if (!uuidPattern.test(tenantId) || (id !== undefined && !uuidPattern.test(id))) return { status: "invalid" };
+
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${actorId}, true), set_config('app.tenant_id', ${tenantId}, true)`);
+    const [membership] = await tx.execute(sql`
+      select 1 from organization_memberships where tenant_id = ${tenantId} and user_id = ${actorId}`);
+    if (!membership) return { status: "forbidden" };
+    const table = type === "status" ? "trail_statuses" : "trail_conditions";
+    const options = await tx.execute<ReportOptionLabel>(sql`
+      select o.id, n.en, n.fr from ${sql.identifier(table)} o
+      join multilingual_texts n on n.tenant_id = o.tenant_id and n.id = o.name_id
+      where o.tenant_id = ${tenantId} and (${id ?? null}::uuid is null or o.id = ${id ?? null}::uuid)
+      order by lower(coalesce(n.en, n.fr)), o.id`);
+    return { status: "success", options: [...options] };
+  });
+}
 
 type ReportOptionChange =
   | {
@@ -80,10 +107,11 @@ export async function changeReportOption(
           insert into multilingual_texts (tenant_id, en, fr)
           values (${change.tenantId}, ${names.en || null}, ${names.fr || null}) returning id`);
         if (!name) throw new Error("Report option name could not be created.");
-        const created = await tx.execute(sql`
+        const [created] = await tx.execute<{ id: string }>(sql`
           insert into ${sql.identifier(table)} (tenant_id, name_id)
           values (${change.tenantId}, ${name.id}) returning id`);
-        if (created.length === 0) throw new Error("Report option could not be created.");
+        if (!created) throw new Error("Report option could not be created.");
+        return { status: "success", id: created.id };
       }
       return { status: "success" };
     });

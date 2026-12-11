@@ -108,7 +108,7 @@ test("dashboard navigation and authentication auditing", { skip: !databaseUrl, t
       }
       if (id === "conditions-reports") {
         assert.ok(!html.includes("Coming soon"));
-        assert.ok(html.includes("Create an active trail before publishing a condition report."));
+        assert.ok(html.includes("Create an active trail before publishing a trail condition report."));
       } else if (id === "organization" || id === "trails") {
         assert.ok(!html.includes("Coming soon"));
       } else {

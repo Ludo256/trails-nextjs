@@ -18,8 +18,8 @@ import { getTrails } from "@/src/services/trails/trails";
 import { TrailModule } from "../components/trail-forms";
 import { ReportOptions } from "../components/report-options";
 import { CustomRoles } from "../components/custom-roles";
-import { ConditionReports } from "../components/condition-reports";
-import { getConditionReportData } from "@/src/services/trail-reports/condition-reports";
+import { TrailConditionReports } from "../components/trail-condition-reports";
+import { getTrailConditionReportData } from "@/src/services/trail-reports/trail-condition-reports";
 import { getDisplays } from "@/src/services/displays/displays";
 import { DisplayModule } from "../components/display-forms";
 
@@ -45,8 +45,8 @@ const modules: {
   },
   {
     id: "conditions-reports",
-    name: "conditionsReports",
-    description: "conditionsReportsDescription",
+    name: "trailConditionReports",
+    description: "trailConditionReportsDescription",
     icon: (
       <>
         <path d="M6 3h8l4 4v14H6z" />
@@ -240,14 +240,14 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     ? await getTrails(session.user.id, organizationView.selected.id) : [];
   const displays = selectedModule.id === "displays" && organizationView?.selected
     ? await getDisplays(session.user.id, organizationView.selected.id) : [];
-  const conditionReportData = selectedModule.id === "conditions-reports" && organizationView?.selected
-    ? await getConditionReportData(
+  const trailConditionReportData = selectedModule.id === "conditions-reports" && organizationView?.selected
+    ? await getTrailConditionReportData(
         session.user.id,
         organizationView.selected.id,
         typeof trailParam === "string" ? trailParam : undefined,
       )
     : null;
-  if (conditionReportData?.invalidSelection) notFound();
+  if (trailConditionReportData?.invalidSelection) notFound();
 
   return (
     <div className="flex flex-1 flex-col bg-stone-50 text-stone-900">
@@ -403,7 +403,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
             </section>
           ) : organizationView && selectedModule.id === "conditions-reports" ? (
             <section aria-labelledby="module-heading">
-              <h1 id="module-heading" className="text-2xl font-semibold tracking-tight">{text.conditionsReports}</h1>
+              <h1 id="module-heading" className="text-2xl font-semibold tracking-tight">{text.trailConditionReports}</h1>
               {organizationView.organizations.length > 1 && (
                 <nav aria-label={text.selectOrganization} className="mt-4 flex flex-wrap gap-2">
                   {organizationView.organizations.map((organization) => (
@@ -416,13 +416,13 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                   ))}
                 </nav>
               )}
-              {organizationView.selected && conditionReportData ? (
+              {organizationView.selected && trailConditionReportData ? (
                 <>
                   <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
-                  <ConditionReports
+                  <TrailConditionReports
                     key={organizationView.selected.id}
                     tenantId={organizationView.selected.id}
-                    data={conditionReportData}
+                    data={trailConditionReportData}
                   />
                 </>
               ) : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}

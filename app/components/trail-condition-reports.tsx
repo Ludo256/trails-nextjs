@@ -3,19 +3,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
-import { createConditionReport } from "../actions/condition-reports";
+import { createTrailConditionReport } from "../actions/trail-condition-reports";
 import { LocalTimestamp } from "./local-timestamp";
 import type {
   ConditionOperation,
-  ConditionReport,
-  ConditionReportActionState,
-  ConditionReportData,
+  TrailConditionReport,
+  TrailConditionReportActionState,
+  TrailConditionReportData,
   ReportLabel,
-} from "@/src/services/trail-reports/condition-reports";
+} from "@/src/services/trail-reports/trail-condition-reports";
 import { translations, type Locale } from "@/src/lib/translations";
 import { useLocale } from "./locale-provider";
 
-const initialState: ConditionReportActionState = { status: "idle" };
+const initialState: TrailConditionReportActionState = { status: "idle" };
 const inputClass = "rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700";
 const buttonClass = "rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60";
 
@@ -23,7 +23,7 @@ function labelFor(value: Pick<ReportLabel, "en" | "fr">, locale: Locale) {
   return value[locale] || value[locale === "en" ? "fr" : "en"] || "—";
 }
 
-type ReportTrail = ConditionReportData["trails"][number];
+type ReportTrail = TrailConditionReportData["trails"][number];
 
 function TrailTree({
   trails, selected, onlySelected, search, onToggle, disabled,
@@ -111,7 +111,7 @@ function TrailTree({
   return renderBranch(null);
 }
 
-function ReportEntry({ report, current }: { report: ConditionReport; current: boolean }) {
+function ReportEntry({ report, current }: { report: TrailConditionReport; current: boolean }) {
   const locale = useLocale();
   const text = translations[locale];
   return (
@@ -134,11 +134,11 @@ function ReportEntry({ report, current }: { report: ConditionReport; current: bo
   );
 }
 
-export function ConditionReports({ tenantId, data }: { tenantId: string; data: ConditionReportData }) {
+export function TrailConditionReports({ tenantId, data }: { tenantId: string; data: TrailConditionReportData }) {
   const router = useRouter();
   const locale = useLocale();
   const text = translations[locale];
-  const [state, action, pending] = useActionState(createConditionReport, initialState);
+  const [state, action, pending] = useActionState(createTrailConditionReport, initialState);
   const [selected, setSelected] = useState<Set<string>>(() =>
     new Set(data.selectedTrail ? [data.selectedTrail.id] : []));
   const [search, setSearch] = useState("");
@@ -210,7 +210,7 @@ export function ConditionReports({ tenantId, data }: { tenantId: string; data: C
             <form action={action} onSubmit={() => setShowFeedback(true)}>
               <input type="hidden" name="tenantId" value={tenantId} />
               {[...selected].map((id) => <input key={id} type="hidden" name="trailIds" value={id} />)}
-              <h2 className="text-lg font-semibold">{text.addConditionReport}</h2>
+              <h2 className="text-lg font-semibold">{text.addTrailConditionReport}</h2>
               <p className="mt-1 text-sm font-semibold text-emerald-900" aria-live="polite">{countText}</p>
               <p className="mt-2 text-sm text-stone-600">{text.bulkReportHint}</p>
               <label className="mt-4 flex max-w-md flex-col gap-1 text-sm font-medium">
@@ -260,7 +260,7 @@ export function ConditionReports({ tenantId, data }: { tenantId: string; data: C
               )}
               <button className={`${buttonClass} mt-5`} disabled={pending || !selected.size}>
                 {pending ? text.saving : !statusId && conditionOperation === "keep"
-                  ? text.confirmCurrentConditions : text.publishConditionReport}
+                  ? text.confirmCurrentConditions : text.publishTrailConditionReport}
               </button>
               {showFeedback && !pending && state.status !== "idle" && (
                 <p className={`mt-3 text-sm ${state.status === "success" ? "text-emerald-800" : "text-red-800"}`}
@@ -293,7 +293,7 @@ export function ConditionReports({ tenantId, data }: { tenantId: string; data: C
                 <ol className="mt-3 space-y-3">
                   {data.reports.map((report, index) => <ReportEntry key={report.id} report={report} current={index === 0} />)}
                 </ol>
-              ) : <p className="mt-3 rounded-xl border border-stone-200 bg-white p-5 text-stone-600">{text.noConditionReports}</p>}
+              ) : <p className="mt-3 rounded-xl border border-stone-200 bg-white p-5 text-stone-600">{text.noTrailConditionReports}</p>}
             </>
           )}
         </section>

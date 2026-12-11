@@ -161,7 +161,10 @@ export async function updateReportOption(
       return { status: "invalid" };
     }
 
-    if (result.status === "success") revalidatePath("/dashboard");
+    if (result.status === "success") {
+      revalidatePath("/dashboard");
+      return { status: "success" };
+    }
     return result;
   } catch (error) {
     console.error("Report option update failed:", error);

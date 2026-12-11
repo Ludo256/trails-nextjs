@@ -11,7 +11,8 @@ if (testDatabaseUrl !== undefined) process.env.TEST_DATABASE_URL = testDatabaseU
 
 const integrationTests = "**/*.integration.{test,spec}.?(c|m)[jt]s?(x)";
 const databaseTests = "**/*.database.{test,spec}.?(c|m)[jt]s?(x)";
-const futureTests = ["**/*.api.{test,spec}.?(c|m)[jt]s?(x)", "**/*.e2e.{test,spec}.?(c|m)[jt]s?(x)"];
+const apiTests = "**/*.api.{test,spec}.?(c|m)[jt]s?(x)";
+const e2eTests = "**/*.e2e.{test,spec}.?(c|m)[jt]s?(x)";
 
 export default defineConfig({
   plugins: [react()],
@@ -27,7 +28,7 @@ export default defineConfig({
           name: "unit",
           environment: "jsdom",
           include: ["**/*.{test,spec}.?(c|m)[jt]s?(x)"],
-          exclude: ["**/node_modules/**", "**/.next/**", integrationTests, databaseTests, ...futureTests],
+          exclude: ["**/node_modules/**", "**/.next/**", integrationTests, databaseTests, apiTests, e2eTests],
           setupFiles: ["./tests/vitest.setup.ts"],
         },
       },
@@ -46,6 +47,24 @@ export default defineConfig({
           name: "integration",
           environment: "node",
           include: [integrationTests],
+          exclude: ["**/node_modules/**", "**/.next/**"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "api",
+          environment: "node",
+          include: [apiTests],
+          exclude: ["**/node_modules/**", "**/.next/**"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "e2e",
+          environment: "node",
+          include: [e2eTests],
           exclude: ["**/node_modules/**", "**/.next/**"],
         },
       },

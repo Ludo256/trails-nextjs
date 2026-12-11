@@ -4,13 +4,16 @@ Vitest uses Node.js 24.15 or later in the Node.js 24 release line. Run:
 
 - `pnpm test` for all Vitest tests, once.
 - `pnpm test:watch` to rerun tests as files change.
-- `pnpm test:unit`, `pnpm test:database`, or `pnpm test:integration` to run one project.
+- `pnpm test:unit`, `pnpm test:database`, `pnpm test:integration`,
+  `pnpm test:api`, or `pnpm test:e2e` to run one project.
 
 The commands succeed when no Vitest tests exist yet. Unit tests use the
 `*.test.*` or `*.spec.*` naming convention and run in jsdom with React Testing
 Library, automatic cleanup, and jest-dom matchers. Database tests use
 `*.database.test.*` or `*.database.spec.*`; integration tests use
-`*.integration.test.*` or `*.integration.spec.*`. Both run in Node. Tests may be
+`*.integration.test.*` or `*.integration.spec.*`; API tests use
+`*.api.test.*` or `*.api.spec.*`; and E2E tests use `*.e2e.test.*` or
+`*.e2e.spec.*`. These four projects run in Node. Tests may be
 colocated with source files or placed under `tests/`; TypeScript path aliases
 such as `@/` are supported. Import test functions from `vitest`.
 
@@ -36,6 +39,30 @@ schema and role creation privileges.
 They skip locally without the URL, but fail in CI if it is missing. Vitest
 replaces the Next.js `server-only` marker with a test-only stub; this does not
 change the application runtime.
+
+The trail-report API tests start a separate Next.js development server from the
+project directory. They use real HTTP requests and Better Auth sessions, with a
+temporary schema and restricted PostgreSQL role in the test database. The
+database URL follows the `.env.test` / `TEST_DATABASE_URL` rules above; the user
+needs schema and role creation privileges. The server uses `BETTER_AUTH_SECRET`
+from the test environment and selects a temporary port, overriding
+`BETTER_AUTH_URL` to match it. Next.js requires `NODE_ENV=development` for
+`next dev`, even if the test environment specifies `NODE_ENV=test`.
+
+The test server uses separate build output under `.next/api-tests/`, which is
+removed on normal completion. Next.js also rewrites the shared generated
+`next-env.d.ts`; the test restores its previous contents if they have not
+changed again. API test runs use `.next/api-tests/.lock` to avoid concurrently
+overwriting that file. Avoid editing it while tests run. Output, generated-file
+changes, or the lock directory can remain after a forced interruption; remove a
+stale lock only after confirming no API test run is active. These tests skip
+locally without a test database URL and fail in CI if it is missing. They test
+development-server behavior, not a production build.
+
+The E2E project provides test discovery and a Node runner; it does not install
+a browser or automation framework. Tests needing these must explicitly set them
+up and isolate them, including using a disposable database for any writes. A
+passing empty project does not mean E2E coverage exists.
 
 The legacy `tests/legacy/*.integration.mjs` files and
 `tests/displays/displays.integration.mjs` use Node's test runner, not Vitest,

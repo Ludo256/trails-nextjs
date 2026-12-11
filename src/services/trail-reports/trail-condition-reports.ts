@@ -6,7 +6,7 @@ import { getDb } from "@/src/db";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type ReportLabel = { id: string; en: string | null; fr: string | null };
-export type ConditionReport = {
+export type TrailConditionReport = {
   id: string;
   statusId: string;
   statusEn: string | null;
@@ -14,26 +14,27 @@ export type ConditionReport = {
   effectiveAt: Date;
   conditions: ReportLabel[];
 };
-export type ConditionReportData = {
+export type TrailConditionReportData = {
+  accessDenied?: true;
   invalidSelection: boolean;
   trails: { id: string; parentId: string | null; en: string | null; fr: string | null; isPublic: boolean }[];
   selectedTrail: { id: string; parentId: string | null; en: string | null; fr: string | null; isPublic: boolean } | null;
   statuses: ReportLabel[];
   conditionOptions: ReportLabel[];
-  reports: ConditionReport[];
+  reports: TrailConditionReport[];
   canCreate: boolean;
 };
-export type ConditionReportActionState = {
+export type TrailConditionReportActionState = {
   status: "idle" | "success" | "invalid" | "forbidden" | "conflict" | "missingStatus" | "error";
   count?: number;
 };
 export type ConditionOperation = "keep" | "add" | "remove" | "replace";
 
-export async function getConditionReportData(
+export async function getTrailConditionReportData(
   userId: string,
   tenantId: string,
   requestedTrailId?: string,
-): Promise<ConditionReportData> {
+): Promise<TrailConditionReportData> {
   if (!uuidPattern.test(tenantId) || (requestedTrailId && !uuidPattern.test(requestedTrailId))) {
     return {
       invalidSelection: Boolean(requestedTrailId),
@@ -48,7 +49,22 @@ export async function getConditionReportData(
 
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${tenantId}, true)`);
-    const trails = await tx.execute<ConditionReportData["trails"][number]>(sql`
+    const [membership] = await tx.execute(sql`
+      select 1 from organization_memberships
+      where tenant_id = ${tenantId} and user_id = ${userId}`);
+    if (!membership) {
+      return {
+        accessDenied: true,
+        invalidSelection: false,
+        trails: [],
+        selectedTrail: null,
+        statuses: [],
+        conditionOptions: [],
+        reports: [],
+        canCreate: false,
+      };
+    }
+    const trails = await tx.execute<TrailConditionReportData["trails"][number]>(sql`
       select t.id, t.parent_id as "parentId", n.en, n.fr, t.is_public as "isPublic"
       from trails t join multilingual_texts n on n.tenant_id = t.tenant_id and n.id = t.name_id
       where t.tenant_id = ${tenantId} and t.archived_at is null
@@ -84,7 +100,7 @@ export async function getConditionReportData(
     if (!permission) throw new Error("Report permissions could not be loaded.");
 
     const reports = selectedTrail
-      ? await tx.execute<ConditionReport>(sql`
+      ? await tx.execute<TrailConditionReport>(sql`
           select r.id, r.status_id as "statusId", sn.en as "statusEn", sn.fr as "statusFr",
             r.effective_at as "effectiveAt",
             coalesce((
@@ -116,14 +132,14 @@ export async function getConditionReportData(
   });
 }
 
-export async function createConditionReport(
+export async function createTrailConditionReport(
   actorId: string,
   tenantId: string,
   trailIds: string[],
   statusId: string | null,
   conditionOperation: ConditionOperation,
   conditionIds: string[],
-): Promise<ConditionReportActionState> {
+): Promise<TrailConditionReportActionState> {
   if (
     !uuidPattern.test(tenantId) ||
     !trailIds.length ||
@@ -225,7 +241,7 @@ export async function createConditionReport(
   });
 }
 
-export async function getPublicConditionReport(trailId: string): Promise<{
+export async function getPublicTrailConditionReport(trailId: string): Promise<{
   trailId: string;
   trailEn: string | null;
   trailFr: string | null;

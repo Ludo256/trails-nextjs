@@ -925,7 +925,7 @@ CREATE POLICY multilingual_texts_delete ON multilingual_texts FOR DELETE USING (
 
 --> statement-breakpoint
 
--- Baseline segment: 20261206030000_condition_reports
+-- Baseline segment: 20261206030000_trail_condition_reports
 CREATE TABLE scheduled_actions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   sequence bigint GENERATED ALWAYS AS IDENTITY NOT NULL UNIQUE,

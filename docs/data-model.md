@@ -28,6 +28,74 @@ same service authorization checks rather than duplicating business rules.
 Shared framework, authentication, and presentation helpers remain in
 `src/lib/`.
 
+## Trail condition reports HTTP API
+
+`/api/trail-condition-reports` uses the existing Better Auth session cookie.
+Responses are JSON and use `Cache-Control: no-store`.
+
+- `GET /api/trail-condition-reports?tenantId=<uuid>&trailId=<uuid>` returns
+  `{ "trail": ..., "reports": [...] }` for an active trail in an organization
+  of which the caller is a member. Reports are effective snapshots ordered
+  newest first; timestamps are ISO 8601 strings. An empty history is `[]`.
+- `POST /api/trail-condition-reports` requires `Content-Type: application/json` and
+  the `reports_create` permission. For example:
+
+  ```json
+  {
+    "tenantId": "9eb1a2b1-65a0-45da-a2f1-72a586d07016",
+    "trailIds": ["2429c621-3973-4f20-bc49-d09d6135682a"],
+    "statusId": null,
+    "conditionOperation": "keep",
+    "conditionIds": []
+  }
+  ```
+
+  `statusId: null` retains the current status; an initial report needs a
+  status. `conditionOperation` is `keep`, `add`, `remove`, or `replace`;
+  `keep` requires no condition IDs, while `add` and `remove` require at least
+  one. `replace` accepts an empty list to clear conditions. A successful
+  atomic publication returns HTTP 201 and `{ "status": "success", "count": N }`.
+
+Both operations require authentication (401); non-members or callers lacking
+the create permission receive 403. Malformed input returns 400, an unavailable
+trail on GET returns 404, and a conflicting publication or missing initial
+status returns 409. POST with a non-JSON content type returns 415. Error bodies
+have a `status` identifying the reason (`invalid`, `unauthenticated`,
+`forbidden`, `notFound`, `conflict`, `missingStatus`, `unsupportedMediaType`,
+or `error` for an unexpected server failure). Effective reports cannot be
+updated or deleted; corrections are published as new reports.
+
+## Trail statuses and conditions HTTP API
+
+`/api/trail-statuses` and `/api/trail-conditions` expose the same operations.
+They require a Better Auth session and return JSON with `Cache-Control: no-store`.
+
+- `GET /api/trail-statuses?tenantId=<uuid>` lists all status options as
+  `{ "options": [{ "id": "...", "en": "...", "fr": "..." }] }`.
+  Translations may be null. `GET /api/trail-statuses/<id>?tenantId=<uuid>`
+  returns `{ "option": ... }` or 404 when the option is not found.
+- `POST /api/trail-statuses` accepts JSON such as
+  `{ "tenantId": "<uuid>", "en": "Open", "fr": "Ouvert" }` and returns
+  201 with `{ "status": "success", "id": "<uuid>" }`.
+- `PUT /api/trail-statuses/<id>` accepts the same JSON body and updates both
+  translations. `DELETE /api/trail-statuses/<id>?tenantId=<uuid>` deletes the
+  option. Success returns 200 with `{ "status": "success" }`.
+
+Replace `trail-statuses` with `trail-conditions` for condition options.
+Members may read; writes require the corresponding type's create, update, or
+delete permission. Names are trimmed, limited to 120 characters per language,
+and must include every language required by the organization. Send an empty
+string for an optional translation. As in the dashboard, edits change labels
+in historical reports and options referenced by reports or scheduled updates
+cannot be deleted.
+
+Unauthenticated requests return 401, non-members or callers lacking permission
+return 403, malformed input returns 400, and missing or referenced options on
+writes return 409. POST and PUT require JSON and return 415 for other content
+types. Error bodies contain `status` (`unauthenticated`, `forbidden`, `invalid`,
+`notFound`, `conflict`, `unsupportedMediaType`, or `error` for an unexpected
+server failure).
+
 ## Multilingual text
 
 Use a reusable multilingual text value with an ID and a column for each
@@ -189,7 +257,7 @@ The development schema baseline deploys
 the trail, multilingual, scheduling, and report tables. Geographic data is
 nullable until path management is implemented. Effective and audit timestamps
 use PostgreSQL `timestamp with time zone` values, which represent UTC instants;
-condition-report times are formatted in the viewing browser's local timezone.
+trail-condition-report times are formatted in the viewing browser's local timezone.
 
 ## Displays
 

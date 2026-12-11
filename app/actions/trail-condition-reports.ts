@@ -3,15 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/src/lib/auth-guard";
 import {
-  createConditionReport as saveConditionReport,
+  createTrailConditionReport as saveTrailConditionReport,
   type ConditionOperation,
-  type ConditionReportActionState,
-} from "@/src/services/trail-reports/condition-reports";
+  type TrailConditionReportActionState,
+} from "@/src/services/trail-reports/trail-condition-reports";
 
-export async function createConditionReport(
-  _previous: ConditionReportActionState,
+export async function createTrailConditionReport(
+  _previous: TrailConditionReportActionState,
   formData: FormData,
-): Promise<ConditionReportActionState> {
+): Promise<TrailConditionReportActionState> {
   const session = await requireSession();
   const tenantId = formData.get("tenantId");
   const trailIds = formData.getAll("trailIds");
@@ -29,7 +29,7 @@ export async function createConditionReport(
   }
 
   try {
-    const result = await saveConditionReport(
+    const result = await saveTrailConditionReport(
       session.user.id,
       tenantId.toLowerCase(),
       trailIds.map((id) => id.toLowerCase()),
@@ -43,7 +43,7 @@ export async function createConditionReport(
     }
     return result;
   } catch (error) {
-    console.error("Condition report creation failed:", error);
+    console.error("Trail condition report creation failed:", error);
     return { status: "error" };
   }
 }

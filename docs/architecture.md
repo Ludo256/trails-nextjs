@@ -20,12 +20,12 @@ at each boundary that enforces them, not only in unit tests.
 Under `tests/`, mirror the domain folders in `src/db/schema/` when practical:
 `trails`, `displays`, `trail-reports`, and `access-points`. Shared or cross-domain
 tests and fixtures may live outside a domain folder. Name Vitest tests with
-`.unit.test.ts`, `.database.test.ts`, or `.integration.test.ts` (or `.spec`
-instead of `.test`). Prefer a separate test file per schema module (for example
+`.unit.test.ts`, `.database.test.ts`, `.integration.test.ts`, `.api.test.ts`,
+or `.e2e.test.ts` (or `.spec` instead of `.test`). Prefer a separate test file per schema module (for example
 `trail-conditions` and `trail-statuses`), with test cases and assertions visible
 in those files. Share fixtures, setup, and utilities where useful; a shared
 contract suite can complement entity-specific tests when appropriate.
-API and E2E categories are planned; their `.api.test.*`
-and `.e2e.test.*` files are excluded from the unit project, and no runners are
-configured for them yet. See [development.md](./development.md) for commands
-and database isolation requirements.
+API and E2E tests run in separate Vitest projects and are excluded from the unit
+project. Route-handler tests with mocked dependencies remain unit tests; API
+tests exercise the HTTP contract across application boundaries. See
+[development.md](./development.md) for commands and isolation requirements.

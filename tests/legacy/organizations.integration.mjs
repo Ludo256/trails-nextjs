@@ -32,11 +32,11 @@ function actionFields(html, kind) {
   return fields;
 }
 
-function conditionReportFields(html) {
+function trailConditionReportFields(html) {
   const form = [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)]
     .map((match) => match[0])
     .find((item) => item.includes('name="tenantId"') && item.includes('name="trailIds"') && item.includes('name="statusId"'));
-  assert.ok(form, "Missing condition report form");
+  assert.ok(form, "Missing trail condition report form");
   const fields = new FormData();
   for (const [input] of form.matchAll(/<input\b[^>]*>/g)) {
     const name = input.match(/\bname="([^"]*)"/)?.[1];
@@ -209,7 +209,7 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.ok(!(await page(owner, `${base}/dashboard?module=organization&organization=${otherTenant}`)).includes("Ouvert"));
     assert.ok(!(await page(owner, `${base}/dashboard?module=organization&organization=${otherTenant}`)).includes("Open"));
     const reportsHtml = await page(owner, `${base}/dashboard?module=conditions-reports&organization=${tenantId}`);
-    assert.ok(reportsHtml.includes("Create an active trail before publishing a condition report."));
+    assert.ok(reportsHtml.includes("Create an active trail before publishing a trail condition report."));
     const forbiddenLanguages = await fetch(languagesUrl, { headers: { cookie: manager.cookie } });
     assert.ok(!(await forbiddenLanguages.text()).includes('name="kind" value="languages"'));
 
@@ -359,21 +359,21 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     const [reportTrail] = await db`insert into trails
       (tenant_id, name_id, difficulty, dogs_allowed, bikes_allowed, is_public)
       values (${tenantId}, ${trailName.id}, 'easy', true, true, true) returning id`;
-    const conditionReportsUrl = `${base}/dashboard?module=conditions-reports&organization=${tenantId}&trail=${reportTrail.id}`;
-    const initialReportPage = await page(owner, conditionReportsUrl);
-    const deniedReportFields = conditionReportFields(initialReportPage);
+    const trailConditionReportsUrl = `${base}/dashboard?module=conditions-reports&organization=${tenantId}&trail=${reportTrail.id}`;
+    const initialReportPage = await page(owner, trailConditionReportsUrl);
+    const deniedReportFields = trailConditionReportFields(initialReportPage);
     deniedReportFields.set("statusId", status.id);
     deniedReportFields.set("conditionOperation", "add");
     deniedReportFields.append("conditionIds", condition.id);
-    const deniedReportHtml = await submit(manager, deniedReportFields, conditionReportsUrl);
+    const deniedReportHtml = await submit(manager, deniedReportFields, trailConditionReportsUrl);
     assert.ok(deniedReportHtml.includes("do not have permission to publish one"));
     assert.equal((await db`select count(*)::int as count from reports where trail_id = ${reportTrail.id}`)[0].count, 0);
 
-    const firstReportFields = conditionReportFields(initialReportPage);
+    const firstReportFields = trailConditionReportFields(initialReportPage);
     firstReportFields.set("statusId", status.id);
     firstReportFields.set("conditionOperation", "add");
     firstReportFields.append("conditionIds", condition.id);
-    const firstReportHtml = await submit(owner, firstReportFields, conditionReportsUrl);
+    const firstReportHtml = await submit(owner, firstReportFields, trailConditionReportsUrl);
     assert.ok(firstReportHtml.includes("Reports published: 1"), output);
     const [firstReport] = await db`select id, action_id from reports where trail_id = ${reportTrail.id}`;
     assert.ok(firstReport);
@@ -387,17 +387,17 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.ok(publicFirstHtml.includes("Open") && publicFirstHtml.includes("Muddy"));
     assert.ok(!publicFirstHtml.includes("Previous report"));
 
-    const secondReportFields = conditionReportFields(await page(owner, conditionReportsUrl));
+    const secondReportFields = trailConditionReportFields(await page(owner, trailConditionReportsUrl));
     secondReportFields.set("statusId", status.id);
     secondReportFields.set("conditionOperation", "replace");
-    const secondReportHtml = await submit(owner, secondReportFields, conditionReportsUrl);
+    const secondReportHtml = await submit(owner, secondReportFields, trailConditionReportsUrl);
     assert.ok(secondReportHtml.includes("Reports published: 1"));
     const publicCurrentReport = await fetch(`${base}/trails/${reportTrail.id}`);
     assert.equal(publicCurrentReport.status, 200);
     const publicCurrentHtml = await publicCurrentReport.text();
     assert.ok(publicCurrentHtml.includes("Open"));
     assert.ok(!publicCurrentHtml.includes("Muddy"));
-    const staffHistory = await page(owner, conditionReportsUrl);
+    const staffHistory = await page(owner, trailConditionReportsUrl);
     assert.ok(staffHistory.includes("Previous report") && staffHistory.includes("Muddy"));
 
     const [secondName] = await db`insert into multilingual_texts (tenant_id, en, fr)
@@ -405,7 +405,7 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     const [secondTrail] = await db`insert into trails
       (tenant_id, name_id, parent_id, difficulty, dogs_allowed, bikes_allowed, is_public)
       values (${tenantId}, ${secondName.id}, ${reportTrail.id}, 'easy', true, true, true) returning id`;
-    const treePage = await page(owner, conditionReportsUrl);
+    const treePage = await page(owner, trailConditionReportsUrl);
     assert.ok(treePage.includes("Selected trails") && treePage.includes("All trails"));
     assert.ok(treePage.includes("Trails selected for update: 1"));
     assert.ok(treePage.includes("Confirm current conditions"));
@@ -415,14 +415,14 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     assert.ok(allTrailsTree && allTrailsTree.indexOf("Report fixture trail") < allTrailsTree.indexOf("Bulk child"));
     const [otherStatus] = await db`select id from statuses where tenant_id = ${tenantId} and id <> ${status.id}`;
     const bulkFields = async (operation, ids = [reportTrail.id, secondTrail.id]) => {
-      const fields = conditionReportFields(await page(owner, conditionReportsUrl));
+      const fields = trailConditionReportFields(await page(owner, trailConditionReportsUrl));
       fields.delete("trailIds");
       for (const id of ids) fields.append("trailIds", id);
       fields.set("conditionOperation", operation);
       return fields;
     };
     const missingStatus = await bulkFields("keep");
-    const missingStatusHtml = await submit(owner, missingStatus, conditionReportsUrl);
+    const missingStatusHtml = await submit(owner, missingStatus, trailConditionReportsUrl);
     assert.ok(missingStatusHtml.includes("At least one selected trail has no report"));
     assert.equal((await db`select count(*)::int as count from reports where trail_id = ${secondTrail.id}`)[0].count, 0);
     assert.equal((await db`select count(*)::int as count from reports where trail_id = ${reportTrail.id}`)[0].count, 2);
@@ -430,17 +430,17 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     const firstSecondTrail = await bulkFields("add", [secondTrail.id]);
     firstSecondTrail.set("statusId", otherStatus.id);
     firstSecondTrail.append("conditionIds", condition.id);
-    await submit(owner, firstSecondTrail, conditionReportsUrl);
+    await submit(owner, firstSecondTrail, trailConditionReportsUrl);
 
     const beforeConfirmation = await db`select distinct on (r.trail_id) r.id, r.trail_id, r.status_id, r.effective_at
       from reports r join scheduled_actions a on a.id = r.action_id
       where r.trail_id in (${reportTrail.id}, ${secondTrail.id})
       order by r.trail_id, r.effective_at desc, a.sequence desc`;
     const forbiddenConfirmation = await bulkFields("keep");
-    await submit(manager, forbiddenConfirmation, conditionReportsUrl);
+    await submit(manager, forbiddenConfirmation, trailConditionReportsUrl);
     assert.equal((await db`select count(*)::int as count from reports where tenant_id = ${tenantId}`)[0].count, 3);
     await db`select pg_sleep(0.01)`;
-    assert.ok((await submit(owner, await bulkFields("keep"), conditionReportsUrl)).includes("Reports published: 2"));
+    assert.ok((await submit(owner, await bulkFields("keep"), trailConditionReportsUrl)).includes("Reports published: 2"));
     const confirmations = await db`select distinct on (r.trail_id) r.id, r.trail_id, r.status_id, r.effective_at, r.author_id, r.action_id
       from reports r join scheduled_actions a on a.id = r.action_id
       where r.trail_id in (${reportTrail.id}, ${secondTrail.id})
@@ -463,24 +463,24 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     const beforeInvalid = (await db`select count(*)::int as count from reports where tenant_id = ${tenantId}`)[0].count;
     const unavailable = await bulkFields("replace", [reportTrail.id, randomUUID()]);
     unavailable.set("statusId", status.id);
-    assert.ok((await submit(owner, unavailable, conditionReportsUrl)).includes("No reports were published"));
+    assert.ok((await submit(owner, unavailable, trailConditionReportsUrl)).includes("No reports were published"));
     const duplicate = await bulkFields("replace", [reportTrail.id, reportTrail.id.toUpperCase()]);
     duplicate.set("statusId", status.id);
-    await submit(owner, duplicate, conditionReportsUrl);
+    await submit(owner, duplicate, trailConditionReportsUrl);
     await db`update trails set archived_at = now() where id = ${secondTrail.id}`;
     const archived = await bulkFields("replace");
     archived.set("statusId", status.id);
-    assert.ok((await submit(owner, archived, conditionReportsUrl)).includes("No reports were published"));
+    assert.ok((await submit(owner, archived, trailConditionReportsUrl)).includes("No reports were published"));
     await db`update trails set archived_at = null where id = ${secondTrail.id}`;
     const duplicateLabels = await bulkFields("add");
     duplicateLabels.append("conditionIds", condition.id);
     duplicateLabels.append("conditionIds", condition.id.toUpperCase());
-    await submit(owner, duplicateLabels, conditionReportsUrl);
+    await submit(owner, duplicateLabels, trailConditionReportsUrl);
     assert.equal((await db`select count(*)::int as count from reports where tenant_id = ${tenantId}`)[0].count, beforeInvalid);
 
     const addLabels = await bulkFields("add");
     addLabels.append("conditionIds", condition.id);
-    assert.ok((await submit(owner, addLabels, conditionReportsUrl)).includes("Reports published: 2"));
+    assert.ok((await submit(owner, addLabels, trailConditionReportsUrl)).includes("Reports published: 2"));
     const latestReports = await db`select distinct on (r.trail_id) r.id, r.trail_id, r.status_id, r.effective_at, a.author_id
       from reports r join scheduled_actions a on a.id = r.action_id
       where r.trail_id in (${reportTrail.id}, ${secondTrail.id})
@@ -496,14 +496,14 @@ test("organization members, languages, authorization and auditing", { skip: !dat
     }
     const removeLabels = await bulkFields("remove");
     removeLabels.append("conditionIds", condition.id);
-    await submit(owner, removeLabels, conditionReportsUrl);
+    await submit(owner, removeLabels, trailConditionReportsUrl);
     const afterRemoval = await fetch(`${base}/trails/${secondTrail.id}`).then((response) => response.text());
     assert.ok(!afterRemoval.includes("Muddy"));
     const replaceLabels = await bulkFields("replace");
     replaceLabels.append("conditionIds", condition.id);
-    await submit(owner, replaceLabels, conditionReportsUrl);
+    await submit(owner, replaceLabels, trailConditionReportsUrl);
     assert.ok((await fetch(`${base}/trails/${secondTrail.id}`).then((response) => response.text())).includes("Muddy"));
-    await submit(owner, await bulkFields("replace"), conditionReportsUrl);
+    await submit(owner, await bulkFields("replace"), trailConditionReportsUrl);
     assert.ok(!(await fetch(`${base}/trails/${secondTrail.id}`).then((response) => response.text())).includes("Muddy"));
 
     if (restrictedRoleCreated) {

@@ -99,7 +99,7 @@ active trails; owners and members with the corresponding custom-role permissions
 can create, edit, and permanently archive trails. A searchable hierarchy groups
 trails by parent, with details for one selected trail at a time. Archiving also
 archives descendants. Active public trails have a public page that shows only their
-current condition report; archived and private trails are never exposed. In
+current trail condition report; archived and private trails are never exposed. In
 Organization,
 members can select among their organizations and view their members, roles,
 and required languages. Owners can manage custom roles, members and assignments.
@@ -238,7 +238,7 @@ the application sets actor and tenant context. Security-definer database
 functions bootstrap organizations and accept valid invitations atomically.
 The schema-creation role owns these functions and must own the relevant tables (or
 otherwise bypass their RLS); application database roles need permission to
-execute them and insert invitations. Trail, report-option, and condition-report
+execute them and insert invitations. Trail, report-option, and trail-condition-report
 operations check the corresponding permission on each write and use
 tenant-scoped row-level policies. Report creation checks `reports_create` in
 both the server-side write path and database policy. Membership alone does not

@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getPublicConditionReport } from "@/src/services/trail-reports/condition-reports";
+import { getPublicTrailConditionReport } from "@/src/services/trail-reports/trail-condition-reports";
 import { LocalTimestamp } from "../../components/local-timestamp";
 
 export default function PublicTrailPage({ params }: PageProps<"/trails/[trailId]">) {
@@ -14,7 +14,7 @@ export default function PublicTrailPage({ params }: PageProps<"/trails/[trailId]
 
 async function PublicTrail({ params }: { params: Promise<{ trailId: string }> }) {
   const { trailId } = await params;
-  const report = await getPublicConditionReport(trailId);
+  const report = await getPublicTrailConditionReport(trailId);
   if (!report) notFound();
 
   const acceptLanguage = (await headers()).get("accept-language")?.toLowerCase() ?? "";
@@ -25,7 +25,7 @@ async function PublicTrail({ params }: { params: Promise<{ trailId: string }> })
     (locale === "fr" ? fr : en) || (locale === "fr" ? en : fr) || "—";
   const labels = locale === "fr"
     ? { title: "État du sentier", status: "État", conditions: "Conditions", updated: "Mis à jour", noReport: "Aucun rapport de conditions n’a encore été publié." }
-    : { title: "Trail conditions", status: "Status", conditions: "Conditions", updated: "Updated", noReport: "No condition report has been published yet." };
+    : { title: "Trail conditions", status: "Status", conditions: "Conditions", updated: "Updated", noReport: "No trail condition report has been published yet." };
 
   return (
     <main className="min-h-screen bg-stone-50 px-5 py-12 text-stone-900">
