@@ -85,7 +85,7 @@ function OptionForm({
         {option && <input type="hidden" name="id" value={option.id} />}
         <OptionFields languages={languages} option={option} />
         <div className="flex flex-wrap gap-2">
-          <button className={buttonClass} disabled={pending}>
+          <button type="submit" className={buttonClass} disabled={pending}>
             {pending ? text.saving : option ? text.reportOptionSave : text.reportOptionAdd}
           </button>
           <button type="button" className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium" onClick={onCancel}>
@@ -143,6 +143,7 @@ function OptionRow({
               <input type="hidden" name="optionType" value={type} />
               <input type="hidden" name="id" value={option.id} />
               <button
+                type="submit"
                 className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60"
                 disabled={pending}
               >
@@ -251,7 +252,7 @@ export function ReportOptions({
           <input type="checkbox" name="missing" value="1" defaultChecked={missingTranslations} />
           {text.filterMissingTranslations}
         </label>
-        <button className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-semibold hover:bg-stone-50">{text.search}</button>
+        <button type="submit" className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-semibold hover:bg-stone-50">{text.search}</button>
       </form>
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">

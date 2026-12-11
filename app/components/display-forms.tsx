@@ -121,7 +121,7 @@ function DisplayForm({ tenantId, languages, trails, display, canSave, onDirty, o
         ]} />
       </label> : <p className="mt-3 text-sm text-stone-600">{text.displayNoTrailsAvailable}</p>)}
     </div>
-    {canSave && <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.displaySave}</button>}
+    {canSave && <button type="submit" className={buttonClass} disabled={pending}>{pending ? text.saving : text.displaySave}</button>}
     <Feedback state={state} />
   </form>;
 }
@@ -136,7 +136,7 @@ function DeleteDisplayForm({ tenantId, display, onDeleted }: { tenantId: string;
     <input type="hidden" name="kind" value="delete" />
     <input type="hidden" name="tenantId" value={tenantId} />
     <input type="hidden" name="id" value={display.id} />
-    <button className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.displayDelete}</button>
+    <button type="submit" className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.displayDelete}</button>
     <Feedback state={state} deleted />
   </form>;
 }

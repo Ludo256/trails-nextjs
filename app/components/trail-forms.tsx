@@ -92,7 +92,7 @@ function TrailForm({ tenantId, languages, trails, trail, onDirty, onSaved }: {
       </label>
     </div>
     <p className="text-sm text-stone-600">{text.trailVisibilityHint}</p>
-    <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.trailSave}</button>
+    <button type="submit" className={buttonClass} disabled={pending}>{pending ? text.saving : text.trailSave}</button>
     <Feedback state={state} />
   </form>;
 }
@@ -104,7 +104,7 @@ function ArchiveTrailForm({ tenantId, trail }: { tenantId: string; trail: Trail 
     <input type="hidden" name="kind" value="archive" />
     <input type="hidden" name="tenantId" value={tenantId} />
     <input type="hidden" name="id" value={trail.id} />
-    <button className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.trailArchive}</button>
+    <button type="submit" className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.trailArchive}</button>
     <Feedback state={state} />
   </form>;
 }

@@ -132,7 +132,7 @@ function RoleForm({ tenantId, languages, role, ownRole, onCancel, onCreated }: {
         </div>
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.roleSave}</button>
+        <button type="submit" className={buttonClass} disabled={pending}>{pending ? text.saving : text.roleSave}</button>
         {!role && <button type="button" className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium" onClick={onCancel}>{text.cancel}</button>}
       </div>
     </form>
@@ -152,7 +152,7 @@ function DeleteRole({ tenantId, role, onDeleted }: { tenantId: string; role: Cus
       <input type="hidden" name="kind" value="roleDelete" />
       <input type="hidden" name="tenantId" value={tenantId} />
       <input type="hidden" name="id" value={role.id} />
-      <button className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.roleDelete}</button>
+      <button type="submit" className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-60" disabled={pending}>{pending ? text.saving : text.roleDelete}</button>
     </form>
     <Feedback state={state} />
   </div>;

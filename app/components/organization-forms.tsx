@@ -61,7 +61,7 @@ export function InviteMemberForm({ tenantId, roles, canAssignRoles, permissions 
                 ...roles.filter((role) => canGrantPermissions(permissions, role)).map((role) => ({ value: role.id, label: role[locale] || role[locale === "en" ? "fr" : "en"] || "—" })),
               ]} />
             </label> : <input type="hidden" name="roleId" value="" />}
-            <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.inviteMember}</button>
+            <button type="submit" className={buttonClass} disabled={pending}>{pending ? text.saving : text.inviteMember}</button>
           </div>
           {state.emailError ? <p role="alert" className="mt-2 text-sm text-red-800">{text.invitationEmailInvalid}</p> : <Feedback state={state} />}
           {state.invitationLinks && (
@@ -166,7 +166,7 @@ function CopyInvitationForm({ tenantId, invitationId, email }: { tenantId: strin
     <input type="hidden" name="kind" value="copyInvitation" />
     <input type="hidden" name="tenantId" value={tenantId} />
     <input type="hidden" name="invitationId" value={invitationId} />
-    <button aria-label={`${text.copyInvitation}: ${email}`} className={buttonClass} disabled={pending}>{pending ? text.saving : text.copyInvitation}</button>
+    <button type="submit" aria-label={`${text.copyInvitation}: ${email}`} className={buttonClass} disabled={pending}>{pending ? text.saving : text.copyInvitation}</button>
     {state.status !== "success" && <Feedback state={state} />}
     {copyStatus === "success" && <p role="status" className="mt-2 text-sm">{text.invitationCopied}</p>}
     {copyStatus === "error" && state.invitationUrl && <label className="mt-2 block text-sm" role="alert">{text.invitationCopyError}
@@ -275,7 +275,7 @@ export function EditMemberRoleForm({
           ...roles.filter((role) => role.id === roleId || canGrantPermissions(permissions, role)).map((role) => ({ value: role.id, label: role[locale] || role[locale === "en" ? "fr" : "en"] || "—" })),
         ]} />
       </label>
-      <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.saveRole}</button>
+      <button type="submit" className={buttonClass} disabled={pending}>{pending ? text.saving : text.saveRole}</button>
     </form>
   );
 }
@@ -296,7 +296,7 @@ export function LanguagesForm({ tenantId, languages }: { tenantId: string; langu
           </label>
         ))}
       </fieldset>
-      <button className={`${buttonClass} mt-4`} disabled={pending}>{pending ? text.saving : text.saveLanguages}</button>
+      <button type="submit" className={`${buttonClass} mt-4`} disabled={pending}>{pending ? text.saving : text.saveLanguages}</button>
       <Feedback state={state} />
     </form>
   );

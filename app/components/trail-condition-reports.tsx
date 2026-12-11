@@ -258,7 +258,7 @@ export function TrailConditionReports({ tenantId, data }: { tenantId: string; da
                   {conditionOperation === "replace" && <p className="mt-2 text-sm text-stone-600">{text.replaceLabelsHint}</p>}
                 </fieldset>
               )}
-              <button className={`${buttonClass} mt-5`} disabled={pending || !selected.size}>
+              <button type="submit" className={`${buttonClass} mt-5`} disabled={pending || !selected.size}>
                 {pending ? text.saving : !statusId && conditionOperation === "keep"
                   ? text.confirmCurrentConditions : text.publishTrailConditionReport}
               </button>

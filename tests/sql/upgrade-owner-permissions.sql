@@ -36,6 +36,6 @@ DROP TRIGGER IF EXISTS roles_normalize_owner_permissions ON roles;
 CREATE TRIGGER roles_normalize_owner_permissions BEFORE INSERT OR UPDATE ON roles
 FOR EACH ROW EXECUTE FUNCTION normalize_owner_permissions();
 
-UPDATE roles SET name = name WHERE name = 'owner';
+UPDATE roles SET name = 'owner' WHERE name = 'owner';
 
 COMMIT;

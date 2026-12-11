@@ -70,7 +70,7 @@ export function CreateOrganizationForm() {
           ))}
         </div>
       </fieldset>
-      <button className={buttonClass} disabled={pending}>{pending ? text.saving : text.createOrganization}</button>
+      <button type="submit" className={buttonClass} disabled={pending}>{pending ? text.saving : text.createOrganization}</button>
       {state.status === "invalidLanguages"
         ? <p id="onboarding-languages-error" role="alert" className="mt-3 text-sm text-red-800">{text.onboardingLanguagesInvalid}</p>
         : <Feedback state={state} />}
@@ -112,8 +112,8 @@ export function AcceptInvitationForm() {
         <input ref={inputRef} className={inputClass} name="invitation" required autoComplete="off" onChange={(event) => setEditedValue(event.target.value)} />
       </label>
       {value && /(?:#invite=)?[A-Za-z0-9_-]{43}$/.test(value) && <InvitationDetails details={details} />}
-      <button className={buttonClass} disabled={pending || declining || state.status === "success" || declineState.status === "success" || Boolean(details && details.status !== "pending")}>{pending ? text.saving : text.acceptInvitation}</button>
-      <button formAction={declineAction} className="ml-3 mt-4 rounded-lg border border-stone-300 px-5 py-3 text-sm font-semibold disabled:opacity-60" disabled={pending || declining || state.status === "success" || declineState.status === "success" || Boolean(details && details.status !== "pending")}>{declining ? text.saving : text.declineInvitation}</button>
+      <button type="submit" className={buttonClass} disabled={pending || declining || state.status === "success" || declineState.status === "success" || Boolean(details && details.status !== "pending")}>{pending ? text.saving : text.acceptInvitation}</button>
+      <button type="submit" formAction={declineAction} className="ml-3 mt-4 rounded-lg border border-stone-300 px-5 py-3 text-sm font-semibold disabled:opacity-60" disabled={pending || declining || state.status === "success" || declineState.status === "success" || Boolean(details && details.status !== "pending")}>{declining ? text.saving : text.declineInvitation}</button>
       <Feedback state={state} />
       {declineState.status === "success" ? <p role="status" className="mt-3 text-sm text-emerald-800">{text.invitationDeclined}</p> : <Feedback state={declineState} />}
     </form>
