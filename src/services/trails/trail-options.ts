@@ -131,7 +131,8 @@ export async function changeTrailOption(
     return { status: "invalid" };
   }
   if (change.operation === "save" &&
-      (change.en.trim().length > 120 || change.fr.trim().length > 120)) {
+      (change.en.trim().length > 120 || change.fr.trim().length > 120 ||
+       change.en.includes("\0") || change.fr.includes("\0"))) {
     return { status: "invalid" };
   }
 

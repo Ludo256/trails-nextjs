@@ -219,6 +219,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail update
 
   test.each(["statuses", "condition-tags"])("%s supports authenticated CRUD over HTTP", async (resource) => {
     const root = `/api/trails/${resource}`;
+    for (const body of [{ tenantId, en: "bad\0name", fr: "Ouvert" }, { tenantId, en: "Open", fr: "bad\0name" }]) {
+      const invalid = await request(root, {
+        method: "POST", headers: { cookie: ownerCookie, "content-type": "application/json" }, body: JSON.stringify(body),
+      });
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toEqual({ status: "invalid" });
+    }
     const created = await request(root, {
       method: "POST",
       headers: { cookie: ownerCookie, "content-type": "application/json" },
@@ -228,6 +235,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail update
     expect(created.headers.get("cache-control")).toBe("no-store");
     const { id } = await created.json() as { id: string };
     const item = `${root}/${id}`;
+    for (const body of [{ tenantId, en: "bad\0name", fr: "Ouvert" }, { tenantId, en: "Open", fr: "bad\0name" }]) {
+      const invalid = await request(item, {
+        method: "PUT", headers: { cookie: ownerCookie, "content-type": "application/json" }, body: JSON.stringify(body),
+      });
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toEqual({ status: "invalid" });
+    }
     const list = await request(`${root}?tenantId=${tenantId}`, { headers: { cookie: memberCookie } });
     expect(list.status).toBe(200);
     expect(await list.json()).toEqual({ options: [{ id, en: "Open", fr: "Ouvert" }] });
@@ -249,6 +263,59 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail update
       expect((await request(route)).status).toBe(404);
     }
   });
+
+  test("trail metadata CRUD enforces read and write permissions over HTTP", async () => {
+    if (!db) throw new Error("API test database is not initialized.");
+    const root = "/api/trails";
+    const query = `?tenantId=${tenantId}`;
+    const body = { tenantId, parentId: null, en: "API trail", fr: "Sentier API",
+      difficulty: "easy", dogsAllowed: true, bikesAllowed: false, isPublic: false };
+    const write = (method: string, value: unknown, cookie = ownerCookie) => ({
+      method, headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(value),
+    });
+    expect((await request(root + query)).status).toBe(401);
+    expect((await request(root + query, { headers: { cookie: outsiderCookie } })).status).toBe(403);
+    const empty = await request(root + query, { headers: { cookie: memberCookie } });
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toEqual({ trails: [] });
+    const missing = randomUUID();
+    expect((await request(`${root}/${missing}${query}`, { headers: { cookie: memberCookie } })).status).toBe(404);
+    await db`update roles set trails_read = false where tenant_id = ${tenantId} and name is null`;
+    try {
+      for (const path of [root + query, `${root}/${missing}${query}`]) {
+        const denied = await request(path, { headers: { cookie: memberCookie } });
+        expect(denied.status).toBe(403);
+        expect(await denied.json()).toEqual({ status: "forbidden" });
+      }
+    } finally {
+      await db`update roles set trails_read = true where tenant_id = ${tenantId} and name is null`;
+    }
+    expect((await request(root, write("POST", body, memberCookie))).status).toBe(403);
+    expect((await request(root, write("POST", { ...body, difficulty: "unknown" }))).status).toBe(400);
+    for (const language of ["en", "fr"] as const) {
+      const invalid = await request(root, write("POST", { ...body, [language]: "bad\0name" }));
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toEqual({ status: "invalid" });
+    }
+    const created = await request(root, write("POST", body));
+    expect(created.status).toBe(201);
+    expect(created.headers.get("cache-control")).toBe("no-store");
+    const { trailId } = await created.json() as { trailId: string };
+    for (const language of ["en", "fr"] as const) {
+      const invalid = await request(`${root}/${trailId}`, write("PUT", { ...body, [language]: "bad\0name" }));
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toEqual({ status: "invalid" });
+    }
+    const read = await request(`${root}/${trailId}${query}`, { headers: { cookie: memberCookie } });
+    expect(read.status).toBe(200);
+    expect(await read.json()).toMatchObject({ trail: { id: trailId, en: "API trail", isPublic: false } });
+    expect((await request(`${root}/${trailId}`, write("PUT", { ...body, en: "Edited" }, memberCookie))).status).toBe(403);
+    expect((await request(`${root}/${trailId}`, write("PUT", { ...body, en: "Edited" }))).status).toBe(200);
+    expect(await (await request(root + query, { headers: { cookie: memberCookie } })).json())
+      .toMatchObject({ trails: expect.arrayContaining([expect.objectContaining({ id: trailId, en: "Edited" })]) });
+    expect((await request(`${root}/${trailId}${query}`, { method: "DELETE", headers: { cookie: ownerCookie } })).status).toBe(200);
+    expect((await request(`${root}/${trailId}${query}`, { headers: { cookie: memberCookie } })).status).toBe(404);
+  }, 30000);
 
   test("trail condition updates enforce permissions and publish tagged history over HTTP", async () => {
     if (!db) throw new Error("API test database is not initialized.");
@@ -283,6 +350,25 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail update
     expect(result.updates).toHaveLength(1);
     expect(result.updates[0]).toMatchObject({ statusId: status.id, statusEn: "Open", conditionTags: [{ id: tag.id, en: "Muddy" }] });
     expect(Number.isNaN(Date.parse(result.updates[0].effectiveAt))).toBe(false);
+    const duplicate = await request(root, {
+      method: "POST", headers: { cookie: ownerCookie, "content-type": "application/json" },
+      body: JSON.stringify({ tenantId, trailIds: [trail.id, trail.id], statusId: status.id, conditionTagOperation: "keep", conditionTagIds: [] }),
+    });
+    expect(duplicate.status).toBe(400);
+    const [secondName] = await db`insert into multilingual_texts (tenant_id, en) values (${tenantId}, 'Second API trail') returning id`;
+    const [second] = await db`insert into trails (tenant_id, name_id, difficulty, dogs_allowed, bikes_allowed, is_public)
+      values (${tenantId}, ${secondName.id}, 'easy', false, false, false) returning id`;
+    const bulk = (statusId: string | null) => request(root, {
+      method: "POST", headers: { cookie: ownerCookie, "content-type": "application/json" },
+      body: JSON.stringify({ tenantId, trailIds: [trail.id, second.id], statusId, conditionTagOperation: "replace", conditionTagIds: [] }),
+    });
+    expect((await bulk(null)).status).toBe(409);
+    expect((await (await request(root + query, { headers: { cookie: memberCookie } })).json()).updates).toHaveLength(1);
+    const published = await bulk(status.id);
+    expect(published.status).toBe(201);
+    expect(await published.json()).toEqual({ status: "success", count: 2 });
+    const secondHistory = await request(`${root}?tenantId=${tenantId}&trailId=${second.id}`, { headers: { cookie: memberCookie } });
+    expect((await secondHistory.json()).updates).toMatchObject([{ statusId: status.id, conditionTags: [] }]);
   }, 30000);
 
   test("trail reports support public submissions, controlled reads and staff reliability", async () => {

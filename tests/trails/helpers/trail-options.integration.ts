@@ -34,7 +34,7 @@ export function optionIntegrationFixture(type: "status" | "condition") {
     await admin.unsafe(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA "${schema}" TO "${role}"`);
     await admin.unsafe(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA "${schema}" TO "${role}"`);
     url.searchParams.set("options", `-csearch_path=${schema} -crole=${role}`);
-    app = postgres(url.toString(), { max: 1 });
+    app = postgres(url.toString(), { max: 4 });
     mocks.getDb.mockReturnValue(drizzle({ client: app }));
 
     await db`insert into "user" (id, name, email) values

@@ -82,12 +82,14 @@ the new permission keys and the existing editor preserves them.
 Responses are JSON and use `Cache-Control: no-store`.
 
 - `GET /api/trails/condition-updates?tenantId=<uuid>&trailId=<uuid>` returns
-  `{ "trail": ..., "updates": [...] }` for an active trail in an organization
-  of which the caller is a member. Each update contains `conditionTags` and
+  `{ "trail": ..., "updates": [...] }` for an active trail when the caller
+  has read access to trails, condition updates, statuses and condition tags.
+  Each update contains `conditionTags` and
   is an effective snapshot ordered newest first; timestamps are ISO 8601
   strings. An empty history is `[]`.
-- `POST /api/trails/condition-updates` requires `Content-Type: application/json` and
-  the `trail_condition_updates_create` permission. For example:
+- `POST /api/trails/condition-updates` requires `Content-Type: application/json`,
+  the `trail_condition_updates_create` permission, and read access to trails,
+  statuses and condition tags. For example:
 
   ```json
   {
@@ -106,7 +108,8 @@ Responses are JSON and use `Cache-Control: no-store`.
   atomic publication returns HTTP 201 and `{ "status": "success", "count": N }`.
 
 Both operations require authentication (401); non-members or callers lacking
-the create permission receive 403. Malformed input returns 400, an unavailable
+the required permissions receive 403. Create, update and delete permissions
+also grant read access to the corresponding resource. Malformed input returns 400, an unavailable
 trail on GET returns 404, and a conflicting publication or missing initial
 status returns 409. POST with a non-JSON content type returns 415. Error bodies
 have a `status` identifying the reason (`invalid`, `unauthenticated`,
@@ -131,10 +134,11 @@ They require a Better Auth session and return JSON with `Cache-Control: no-store
   option. Success returns 200 with `{ "status": "success" }`.
 
 Replace `statuses` with `condition-tags` for condition tags.
-Members may read; writes require the corresponding type's create, update, or
-delete permission. Names are trimmed, limited to 120 characters per language,
-and must include every language required by the organization. Send an empty
-string for an optional translation. As in the dashboard, edits change labels
+Members with the corresponding read permission may read; writes require the
+corresponding type's create, update, or delete permission. Names are trimmed,
+limited to 120 characters per language, must not contain NUL characters, and
+must include every language required by the organization. Send an empty string
+for an optional translation. As in the dashboard, edits change labels
 in historical updates and options referenced by updates or scheduled actions
 cannot be deleted.
 
@@ -180,6 +184,13 @@ the same service authorization checks as the dashboard.
 trails, `POST` creates a trail, `GET /api/trails/<id>?tenantId=<uuid>` reads one,
 `PUT /api/trails/<id>` updates it, and `DELETE /api/trails/<id>?tenantId=<uuid>`
 archives it and descendants.
+
+Both trail reads require `trails_read` (also implied by a trail write permission).
+Unauthenticated callers receive 401; non-members and members without access
+receive 403. An authorized empty collection returns 200 with `{ "trails": [] }`,
+and an unavailable or archived trail returns 404 on an item read.
+Trail names must not contain NUL characters; invalid create or update input
+returns 400.
 
 `/api/displays` exposes the same session and JSON conventions. `GET ?tenantId=<uuid>`
 lists displays, `POST` creates a display, `GET /api/displays/<id>?tenantId=<uuid>`
@@ -235,7 +246,7 @@ scheduled update is prevented by its foreign-key constraint.
 - Owners and members with the relevant permissions can create and edit trails and permanently archive a trail
   and all of its descendants. Archiving retains trail data and history;
   archived trails cannot be edited, selected as parents, restored, or made
-  publicly accessible. Active trails are visible to organization members.
+  publicly accessible. Active trails are visible to members with trail read access.
 - A trail has a public visibility setting, managed independently of scheduled
   condition updates. Updates are accessible publicly only when their trail is public.
 - An official condition update contains exactly one main status and zero or

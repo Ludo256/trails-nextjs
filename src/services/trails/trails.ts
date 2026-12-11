@@ -48,7 +48,8 @@ export async function changeTrail(actorId: string, change: TrailChange): Promise
   if (change.kind === "save" && (
     (change.parentId !== null && !uuidPattern.test(change.parentId)) ||
     !difficulties.includes(change.difficulty) ||
-    change.en.length > 120 || change.fr.length > 120
+    change.en.length > 120 || change.fr.length > 120 ||
+    change.en.includes("\0") || change.fr.includes("\0")
   )) return { status: "invalid" };
 
   return getDb().transaction(async (tx) => {

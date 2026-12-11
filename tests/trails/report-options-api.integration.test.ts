@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { optionIntegrationFixture } from "./helpers/trail-options.integration";
 import { getMocks } from "./helpers/option-action-mocks";
 
+import { updateTrailOption } from "@/app/actions/trails/options";
+import { changeTrailOption } from "@/src/services/trails/trail-options";
 import * as statuses from "@/app/api/trails/statuses/route";
 import * as statusItem from "@/app/api/trails/statuses/[id]/route";
 import * as conditions from "@/app/api/trails/condition-tags/route";
@@ -23,6 +25,35 @@ describe.each([
 
   beforeEach(() => {
     auth.getSession.mockResolvedValue({ user: { id: "owner" } });
+  });
+
+  test("rejects NUL names for create and update at every boundary without changing data", async () => {
+    const created = await collection.POST(json("POST", data("Original", "Original")));
+    expect(created.status).toBe(201);
+    const { id } = await created.json();
+    const before = await fixture.db`select o.id, n.en, n.fr from ${fixture.db(fixture.table)} o
+      join multilingual_texts n on n.id = o.name_id where o.id = ${id}`;
+    const namesBefore = await fixture.db`select id from multilingual_texts where tenant_id = ${fixture.tenantId}`;
+    auth.revalidatePath.mockClear();
+    for (const language of ["en", "fr"] as const) {
+      const body = { ...data("Open", "Ouvert"), [language]: "bad\0name" };
+      for (const optionId of [null, id]) {
+        expect(await changeTrailOption("owner", { operation: "save", type, id: optionId, ...body }))
+          .toEqual({ status: "invalid" });
+        const form = fixture.form("reportOptionSave", optionId ?? undefined);
+        form.set(language, "bad\0name");
+        expect(await updateTrailOption({ status: "idle" }, form)).toEqual({ status: "invalid" });
+      }
+      for (const response of [await collection.POST(json("POST", body)), await item.PUT(json("PUT", body), context(id))]) {
+        expect(response.status).toBe(400);
+        expect(await response.json()).toEqual({ status: "invalid" });
+      }
+    }
+    expect(auth.revalidatePath).not.toHaveBeenCalled();
+    expect(await fixture.db`select id from multilingual_texts where tenant_id = ${fixture.tenantId}`).toHaveLength(namesBefore.length);
+    expect(await fixture.db`select o.id, n.en, n.fr from ${fixture.db(fixture.table)} o
+      join multilingual_texts n on n.id = o.name_id where o.id = ${id}`).toEqual(before);
+    expect((await item.DELETE(new Request(url(`?tenantId=${fixture.tenantId}`), { method: "DELETE" }), context(id))).status).toBe(200);
   });
 
   test("validates authentication, JSON and IDs at the transport boundary", async () => {
