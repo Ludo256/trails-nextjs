@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "46556ee0-00ab-466c-bdac-785c11d428e2",
+  "id": "8f1dd89e-b42e-4810-b8df-7e07eea7a902",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -362,6 +362,44 @@
         "n|rel|public.trail_condition_updates_pkey",
         "n|rel|public.trail_condition_updates_tenant_id_id_key",
         "n|rel|public.trail_condition_updates_action_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "trail_report_public_permissions"
+      ],
+      "writes": [
+        "s|tbl|public.trail_report_public_permissions",
+        "n|tbl|public.trail_report_public_permissions",
+        "e|tbl|public.trail_report_public_permissions",
+        "n|rel|public.trail_report_public_permissions",
+        "n|type|public.trail_report_public_permissions",
+        "n|rel|public.trail_report_public_permissions_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "trail_reports"
+      ],
+      "writes": [
+        "s|tbl|public.trail_reports",
+        "n|tbl|public.trail_reports",
+        "e|tbl|public.trail_reports",
+        "n|rel|public.trail_reports",
+        "n|type|public.trail_reports",
+        "n|rel|public.trail_reports_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -821,6 +859,29 @@
         "n|sch|public",
         "n|col|public.trail_condition_updates.tenant_id",
         "n|col|public.trail_condition_updates.author_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "trail_reports",
+        "trail_reports_trail_observed_idx"
+      ],
+      "writes": [
+        "s|idx|public.trail_reports_trail_observed_idx",
+        "n|idx|public.trail_reports_trail_observed_idx",
+        "e|idx|public.trail_reports_trail_observed_idx",
+        "n|rel|public.trail_reports_trail_observed_idx"
+      ],
+      "reads": [
+        "n|tbl|public.trail_reports",
+        "n|sch|public",
+        "n|col|public.trail_reports.tenant_id",
+        "n|col|public.trail_reports.trail_id",
+        "n|col|public.trail_reports.observed_at",
+        "n|col|public.trail_reports.id"
       ]
     },
     {
@@ -1863,6 +1924,77 @@
       "statementTarget": [
         "table",
         "public",
+        "trail_report_public_permissions"
+      ],
+      "writes": [
+        "s|fk|public.trail_report_public_permissions.trail_report_public_permissions_id_organizations_id_fkey",
+        "n|fk|public.trail_report_public_permissions.trail_report_public_permissions_id_organizations_id_fkey",
+        "e|fk|public.trail_report_public_permissions.trail_report_public_permissions_id_organizations_id_fkey",
+        "n|con|public.trail_report_public_permissions.trail_report_public_permissions_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.trail_report_public_permissions",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.trail_report_public_permissions.id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "trail_reports"
+      ],
+      "writes": [
+        "s|fk|public.trail_reports.trail_reports_tenant_id_organizations_id_fkey",
+        "n|fk|public.trail_reports.trail_reports_tenant_id_organizations_id_fkey",
+        "e|fk|public.trail_reports.trail_reports_tenant_id_organizations_id_fkey",
+        "n|con|public.trail_reports.trail_reports_tenant_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.trail_reports",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.trail_reports.tenant_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "trail_reports"
+      ],
+      "writes": [
+        "s|fk|public.trail_reports.trail_reports_trail_fkey",
+        "n|fk|public.trail_reports.trail_reports_trail_fkey",
+        "e|fk|public.trail_reports.trail_reports_trail_fkey",
+        "n|con|public.trail_reports.trail_reports_trail_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.trail_reports",
+        "n|sch|public",
+        "n|tbl|public.trails",
+        "n|sch|public",
+        "n|col|public.trail_reports.tenant_id",
+        "n|col|public.trail_reports.trail_id",
+        "n|col|public.trails.tenant_id",
+        "n|col|public.trails.id",
+        "e|uniqueness|public.trails.id.tenant_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
         "display_trails"
       ],
       "writes": [
@@ -2794,6 +2926,96 @@
       "statementTarget": [
         "table",
         "public",
+        "trail_report_public_permissions"
+      ],
+      "writes": [
+        "s|pol|public.trail_report_public_permissions.trail_report_public_permissions_select",
+        "n|pol|public.trail_report_public_permissions.trail_report_public_permissions_select",
+        "e|pol|public.trail_report_public_permissions.trail_report_public_permissions_select"
+      ],
+      "reads": [
+        "n|tbl|public.trail_report_public_permissions",
+        "n|sch|public",
+        "e|rls|public.trail_report_public_permissions"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "trail_report_public_permissions"
+      ],
+      "writes": [
+        "s|pol|public.trail_report_public_permissions.trail_report_public_permissions_update",
+        "n|pol|public.trail_report_public_permissions.trail_report_public_permissions_update",
+        "e|pol|public.trail_report_public_permissions.trail_report_public_permissions_update"
+      ],
+      "reads": [
+        "n|tbl|public.trail_report_public_permissions",
+        "n|sch|public",
+        "e|rls|public.trail_report_public_permissions"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "trail_reports"
+      ],
+      "writes": [
+        "s|pol|public.trail_reports.trail_reports_select",
+        "n|pol|public.trail_reports.trail_reports_select",
+        "e|pol|public.trail_reports.trail_reports_select"
+      ],
+      "reads": [
+        "n|tbl|public.trail_reports",
+        "n|sch|public",
+        "e|rls|public.trail_reports"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "trail_reports"
+      ],
+      "writes": [
+        "s|pol|public.trail_reports.trail_reports_insert",
+        "n|pol|public.trail_reports.trail_reports_insert",
+        "e|pol|public.trail_reports.trail_reports_insert"
+      ],
+      "reads": [
+        "n|tbl|public.trail_reports",
+        "n|sch|public",
+        "e|rls|public.trail_reports"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "trail_reports"
+      ],
+      "writes": [
+        "s|pol|public.trail_reports.trail_reports_update",
+        "n|pol|public.trail_reports.trail_reports_update",
+        "e|pol|public.trail_reports.trail_reports_update"
+      ],
+      "reads": [
+        "n|tbl|public.trail_reports",
+        "n|sch|public",
+        "e|rls|public.trail_reports"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
         "display_trails"
       ],
       "writes": [
@@ -3040,6 +3262,18 @@
     {
       "schema": "public",
       "name": "trail_condition_updates",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "trail_report_public_permissions",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "trail_reports",
       "isRlsEnabled": true,
       "entityType": "tables"
     },
@@ -3992,6 +4226,58 @@
     },
     {
       "schema": "public",
+      "table": "roles",
+      "name": "trail_reports_create",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "roles",
+      "name": "trail_reports_read",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "roles",
+      "name": "trail_reports_mark_unreliable",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "roles",
+      "name": "public_permissions_manage",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
       "table": "user_roles",
       "name": "user_id",
       "type": "text",
@@ -4775,6 +5061,149 @@
       "notNull": true,
       "dimensions": 0,
       "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "trail_report_public_permissions",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "trail_report_public_permissions",
+      "name": "create",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "true",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "trail_report_public_permissions",
+      "name": "read",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "tenant_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "trail_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "author_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "text",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "observed_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "unreliable",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -5720,6 +6149,47 @@
     },
     {
       "schema": "public",
+      "table": "trail_reports",
+      "name": "trail_reports_trail_observed_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tenant_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "trail_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "observed_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
       "table": "display_trails",
       "name": "display_trails_trail_id_idx",
       "nameExplicit": true,
@@ -6581,6 +7051,59 @@
     },
     {
       "schema": "public",
+      "table": "trail_report_public_permissions",
+      "name": "trail_report_public_permissions_id_organizations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "organizations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "trail_reports_tenant_id_organizations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "tenant_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "organizations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "trail_reports_trail_fkey",
+      "nameExplicit": true,
+      "columns": [
+        "tenant_id",
+        "trail_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "trails",
+      "columnsTo": [
+        "tenant_id",
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
       "table": "display_trails",
       "name": "display_trails_tenant_id_organizations_id_fkey",
       "nameExplicit": false,
@@ -6863,6 +7386,26 @@
       "schema": "public",
       "table": "trail_condition_updates",
       "name": "trail_condition_updates_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "trail_report_public_permissions",
+      "name": "trail_report_public_permissions_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "trail_reports_pkey",
       "columns": [
         "id"
       ],
@@ -7181,6 +7724,13 @@
       "table": "scheduled_action_tags",
       "name": "scheduled_action_tags_operation_check",
       "value": "\"operation\" IN ('add', 'remove')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "trail_reports_text_check",
+      "value": "char_length(\"text\") <= 10000 AND \"text\" ~ '[^[:space:]]'",
       "entityType": "checks"
     },
     {
@@ -7808,6 +8358,71 @@
       ],
       "using": "\"trail_condition_updates\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n    AND EXISTS (\n      SELECT 1\n      FROM organization_memberships\n      WHERE organization_memberships.tenant_id = \"trail_condition_updates\".\"tenant_id\"\n        AND organization_memberships.user_id = nullif(current_setting('app.user_id', true), '')\n    ) AND organization_can(\"trail_condition_updates\".\"tenant_id\", 'trail_condition_updates_delete')\n        AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = \"trail_condition_updates\".\"tenant_id\"\n          AND a.id = \"trail_condition_updates\".\"action_id\" AND a.applied_at IS NULL AND a.effective_at > now())",
       "withCheck": null,
+      "entityType": "policies"
+    },
+    {
+      "schema": "public",
+      "table": "trail_report_public_permissions",
+      "name": "trail_report_public_permissions_select",
+      "as": "PERMISSIVE",
+      "for": "SELECT",
+      "roles": [
+        "public"
+      ],
+      "using": "\"trail_report_public_permissions\".\"id\" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(\"trail_report_public_permissions\".\"id\", 'public_permissions_manage')",
+      "withCheck": null,
+      "entityType": "policies"
+    },
+    {
+      "schema": "public",
+      "table": "trail_report_public_permissions",
+      "name": "trail_report_public_permissions_update",
+      "as": "PERMISSIVE",
+      "for": "UPDATE",
+      "roles": [
+        "public"
+      ],
+      "using": "\"trail_report_public_permissions\".\"id\" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(\"trail_report_public_permissions\".\"id\", 'public_permissions_manage')",
+      "withCheck": "\"trail_report_public_permissions\".\"id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND organization_can(\"trail_report_public_permissions\".\"id\", 'public_permissions_manage')",
+      "entityType": "policies"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "trail_reports_select",
+      "as": "PERMISSIVE",
+      "for": "SELECT",
+      "roles": [
+        "public"
+      ],
+      "using": "\"trail_reports\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid AND trail_report_can(\"trail_reports\".\"tenant_id\", 'read')",
+      "withCheck": null,
+      "entityType": "policies"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "trail_reports_insert",
+      "as": "PERMISSIVE",
+      "for": "INSERT",
+      "roles": [
+        "public"
+      ],
+      "using": null,
+      "withCheck": "\"trail_reports\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid\n        AND trail_report_can(\"trail_reports\".\"tenant_id\", 'create')\n        AND \"trail_reports\".\"author_id\" IS NOT DISTINCT FROM nullif(current_setting('app.user_id', true), '')\n        AND \"trail_reports\".\"observed_at\" <= clock_timestamp() AND NOT \"trail_reports\".\"unreliable\"",
+      "entityType": "policies"
+    },
+    {
+      "schema": "public",
+      "table": "trail_reports",
+      "name": "trail_reports_update",
+      "as": "PERMISSIVE",
+      "for": "UPDATE",
+      "roles": [
+        "public"
+      ],
+      "using": "\"trail_reports\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(\"trail_reports\".\"tenant_id\", 'trail_reports_mark_unreliable')",
+      "withCheck": "\"trail_reports\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(\"trail_reports\".\"tenant_id\", 'trail_reports_mark_unreliable')",
       "entityType": "policies"
     },
     {

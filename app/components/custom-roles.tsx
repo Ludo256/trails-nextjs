@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { updateCustomRole } from "../actions/organizations";
 import { useLocale } from "./locale-provider";
-import { permissionActions, permissionGroups, permissionKeys, type Permission, type PermissionAction, type PermissionGroup } from "@/src/lib/role-permissions";
+import { permissionActions, permissionGroups, permissionKeys, reportPermissionKeys, type Permission, type PermissionAction, type PermissionGroup } from "@/src/lib/role-permissions";
 import { locales, translations, type Locale } from "@/src/lib/translations";
 import type { RoleActionState } from "@/src/services/roles";
 import type { CustomRole } from "@/src/services/organizations";
@@ -80,6 +80,8 @@ function RoleForm({ tenantId, languages, role, ownRole, onCancel, onCreated }: {
       <input type="hidden" name="kind" value="roleSave" />
       <input type="hidden" name="tenantId" value={tenantId} />
       {role && <input type="hidden" name="id" value={role.id} />}
+      {reportPermissionKeys.filter((permission) => permissions.has(permission)).map((permission) =>
+        <input key={permission} type="hidden" name="permissions" value={permission} />)}
       <div className="grid gap-3 sm:grid-cols-2">
         {(["en", "fr"] as const).map((language) => <label key={language} className="flex flex-col gap-1 text-sm font-medium">
           {text.name} ({language === "en" ? text.english : text.french}) {languages.includes(language) && `— ${text.trailRequired}`}

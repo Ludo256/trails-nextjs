@@ -2,7 +2,13 @@ export const permissionGroups = ["trails", "trail_condition_updates", "trail_sta
 export const permissionActions = ["create", "update", "delete"] as const;
 export type PermissionGroup = (typeof permissionGroups)[number];
 export type PermissionAction = (typeof permissionActions)[number];
-export type Permission = `${PermissionGroup}_${PermissionAction}` | "roles_assign" | "roles_manage" | "members_manage";
+export const reportPermissionKeys = [
+  "trail_reports_create",
+  "trail_reports_read",
+  "trail_reports_mark_unreliable",
+  "public_permissions_manage",
+] as const;
+export type Permission = `${PermissionGroup}_${PermissionAction}` | "roles_assign" | "roles_manage" | "members_manage" | (typeof reportPermissionKeys)[number];
 export type Permissions = Record<Permission, boolean>;
 
 export const permissionKeys: Permission[] = [
@@ -10,6 +16,7 @@ export const permissionKeys: Permission[] = [
   "roles_assign",
   "roles_manage",
   "members_manage",
+  ...reportPermissionKeys,
 ];
 
 export function isPermission(value: string): value is Permission {

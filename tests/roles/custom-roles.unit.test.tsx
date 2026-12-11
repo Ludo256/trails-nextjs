@@ -61,6 +61,18 @@ describe("role editor", () => {
     expect(data?.getAll("permissions")).toEqual(["trails_create"]);
   });
 
+  test("preserves report permissions not yet exposed by the editor", async () => {
+    vi.mocked(updateCustomRole).mockResolvedValue({ status: "success" });
+    const reportRole: CustomRole = { ...roles[0], trail_reports_create: true, trail_reports_read: true, public_permissions_manage: true };
+    render(<CustomRoles tenantId="tenant" languages={["en"]} roles={[reportRole]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Staff" }));
+    fireEvent.click(screen.getByRole("button", { name: translations.en.roleSave }));
+    expect(await screen.findByRole("status")).toHaveTextContent(translations.en.roleSaved);
+    expect(vi.mocked(updateCustomRole).mock.lastCall?.[1].getAll("permissions")).toEqual(
+      expect.arrayContaining(["trail_reports_create", "trail_reports_read", "public_permissions_manage"]),
+    );
+  });
+
   test("closes the new role form after creation and shows feedback", async () => {
     vi.mocked(updateCustomRole).mockResolvedValue({ status: "success" });
     render(<CustomRoles tenantId="tenant" languages={["en"]} roles={roles} />);

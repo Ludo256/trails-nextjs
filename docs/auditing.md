@@ -67,6 +67,13 @@ an update, including the actor and time; the stored snapshot does not separately
 identify the submitted operation as a confirmation. Access control and tenant isolation for future
 audit readers must be designed before exposing a viewer.
 
+Trail observations and public report permission changes are audited as
+`trail_reports` and `trail_report_public_permissions`, using their UUID as
+the entity ID. Report creation records the submitted text, author ID (if
+signed in), and observation time; reliability changes record the prior and
+new flag. Anonymous submissions have no actor ID. These audit records contain
+potentially sensitive user-submitted text and must be access-controlled.
+
 ## Authentication events
 
 The HTTP authentication route records success and failure for email sign-up,

@@ -76,6 +76,22 @@ redirect for a page).
 These guards establish identity only. They do not authorize organization or
 resource access.
 
+Trail report creation and reading combine the tenant's public permissions with
+the actor's organization-role permissions. Signed-in non-members are treated
+as public. New tenants permit public submission but not public reading by
+default; public access also applies to private and archived trail IDs. The
+separate `trail_reports_create`, `trail_reports_read`, and
+`trail_reports_mark_unreliable` permissions apply to members, and
+`public_permissions_manage` controls changes to public access. New Staff roles
+receive the first three but not public-permission management. Existing custom
+roles do not gain these permissions automatically. Only staff with reliability
+permission can mark or restore reports. See [data-model.md](./data-model.md)
+for the API, author visibility, and delegation rules.
+
+Public submissions are unauthenticated when enabled. No application-level
+rate limiting or abuse prevention is currently implemented; deploy appropriate
+trusted edge controls before exposing this capability publicly.
+
 ## Current scope
 
 Email/password sign-up, sign-in, session lookup, and sign-out are provided by
@@ -198,6 +214,16 @@ role-assignment upgrade afterward; it refuses to downgrade the newer schema.
 Review and back up the database before either upgrade.
 The permission-subset rule requires the current baseline and database
 reinitialization; those older upgrade scripts do not install it.
+
+The trail-report schema is also available as
+`drizzle/20261211104541_trail_reports/migration.sql` for databases already on
+the immediately preceding schema. Review and back up the target before
+applying it as the schema owner, with the application schema on the search
+path. It backfills public settings and owner permissions, leaves existing
+custom roles' new permissions disabled, and installs the required functions
+and triggers. Grant the application role access to the new tables as needed.
+Do not rerun the older role-upgrade scripts afterward: they replace
+authorization functions with older definitions.
 
 A member manager opens the invitation modal using Add member, enters one email
 address and, if also permitted to assign roles, an optional custom role.

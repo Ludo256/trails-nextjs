@@ -43,6 +43,10 @@ export const roles = pgTable.withRLS(
     rolesAssign: boolean("roles_assign").notNull().default(false),
     rolesManage: boolean("roles_manage").notNull().default(false),
     membersManage: boolean("members_manage").notNull().default(false),
+    trailReportsCreate: boolean("trail_reports_create").notNull().default(false),
+    trailReportsRead: boolean("trail_reports_read").notNull().default(false),
+    trailReportsMarkUnreliable: boolean("trail_reports_mark_unreliable").notNull().default(false),
+    publicPermissionsManage: boolean("public_permissions_manage").notNull().default(false),
   },
   (table) => [
     unique("roles_tenant_id_id_key").on(table.tenantId, table.id),

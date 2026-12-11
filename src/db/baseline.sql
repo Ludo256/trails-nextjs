@@ -1226,7 +1226,11 @@ ALTER TABLE roles
   ADD COLUMN displays_delete boolean NOT NULL DEFAULT false,
   ADD COLUMN roles_assign boolean NOT NULL DEFAULT false,
   ADD COLUMN roles_manage boolean NOT NULL DEFAULT false,
-  ADD COLUMN members_manage boolean NOT NULL DEFAULT false;
+  ADD COLUMN members_manage boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_reports_create boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_reports_read boolean NOT NULL DEFAULT false,
+  ADD COLUMN trail_reports_mark_unreliable boolean NOT NULL DEFAULT false,
+  ADD COLUMN public_permissions_manage boolean NOT NULL DEFAULT false;
 --> statement-breakpoint
 CREATE FUNCTION normalize_owner_permissions() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog
@@ -1249,6 +1253,8 @@ BEGIN
     NEW.displays_create := true; NEW.displays_update := true; NEW.displays_delete := true;
     NEW.roles_assign := true;
     NEW.roles_manage := true; NEW.members_manage := true;
+    NEW.trail_reports_create := true; NEW.trail_reports_read := true;
+    NEW.trail_reports_mark_unreliable := true; NEW.public_permissions_manage := true;
   END IF;
   RETURN NEW;
 END;
@@ -1266,7 +1272,8 @@ BEGIN ATOMIC
       'trail_condition_updates_create', 'trail_condition_updates_update', 'trail_condition_updates_delete',
       'trail_statuses_create', 'trail_statuses_update', 'trail_statuses_delete',
       'trail_condition_tags_create', 'trail_condition_tags_update', 'trail_condition_tags_delete',
-      'displays_create', 'displays_update', 'displays_delete', 'roles_assign', 'roles_manage', 'members_manage'
+      'displays_create', 'displays_update', 'displays_delete', 'roles_assign', 'roles_manage', 'members_manage',
+      'trail_reports_create', 'trail_reports_read', 'trail_reports_mark_unreliable', 'public_permissions_manage'
     ) ELSE
       CASE p_permission
         WHEN 'trails_create' THEN r.trails_create WHEN 'trails_update' THEN r.trails_update
@@ -1278,6 +1285,9 @@ BEGIN ATOMIC
         WHEN 'displays_create' THEN r.displays_create WHEN 'displays_update' THEN r.displays_update
         WHEN 'displays_delete' THEN r.displays_delete WHEN 'roles_assign' THEN r.roles_assign
         WHEN 'roles_manage' THEN r.roles_manage WHEN 'members_manage' THEN r.members_manage
+        WHEN 'trail_reports_create' THEN r.trail_reports_create WHEN 'trail_reports_read' THEN r.trail_reports_read
+        WHEN 'trail_reports_mark_unreliable' THEN r.trail_reports_mark_unreliable
+        WHEN 'public_permissions_manage' THEN r.public_permissions_manage
         ELSE false END END
     FROM organization_memberships m JOIN user_roles ur USING (tenant_id, user_id)
     JOIN roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
@@ -1615,6 +1625,141 @@ BEGIN ATOMIC
 END;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION get_public_display(text) TO PUBLIC;
+--> statement-breakpoint
+
+-- Trail observations and tenant-configurable public access.
+DO $$ BEGIN
+  EXECUTE format('ALTER FUNCTION audit_trail_change() SET search_path = pg_catalog, %I', current_schema());
+END $$;
+--> statement-breakpoint
+CREATE TABLE trail_report_public_permissions (
+  id uuid PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
+  "create" boolean NOT NULL DEFAULT true,
+  "read" boolean NOT NULL DEFAULT false
+);
+--> statement-breakpoint
+CREATE FUNCTION initialize_trail_report_public_permissions() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER AS $$
+BEGIN
+  INSERT INTO trail_report_public_permissions (id) VALUES (NEW.id);
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+DO $$ BEGIN
+  EXECUTE format('ALTER FUNCTION initialize_trail_report_public_permissions() SET search_path = pg_catalog, %I', current_schema());
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER organizations_initialize_trail_report_public_permissions
+AFTER INSERT ON organizations FOR EACH ROW EXECUTE FUNCTION initialize_trail_report_public_permissions();
+--> statement-breakpoint
+INSERT INTO trail_report_public_permissions (id) SELECT id FROM organizations;
+--> statement-breakpoint
+ALTER TABLE trail_report_public_permissions ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY trail_report_public_permissions_select ON trail_report_public_permissions FOR SELECT USING (
+  id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(id, 'public_permissions_manage'));
+--> statement-breakpoint
+CREATE POLICY trail_report_public_permissions_update ON trail_report_public_permissions FOR UPDATE
+USING (id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(id, 'public_permissions_manage'))
+WITH CHECK (id = nullif(current_setting('app.tenant_id', true), '')::uuid
+  AND organization_can(id, 'public_permissions_manage'));
+--> statement-breakpoint
+CREATE FUNCTION protect_trail_report_public_permissions() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id
+    OR (NEW."create" AND NOT OLD."create" AND NOT organization_can(OLD.id, 'trail_reports_create'))
+    OR (NEW."read" AND NOT OLD."read" AND NOT organization_can(OLD.id, 'trail_reports_read')) THEN
+    RAISE EXCEPTION 'Cannot grant public permissions' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER trail_report_public_permissions_protect BEFORE UPDATE ON trail_report_public_permissions
+FOR EACH ROW EXECUTE FUNCTION protect_trail_report_public_permissions();
+--> statement-breakpoint
+CREATE TRIGGER trail_report_public_permissions_audit_changes AFTER INSERT OR UPDATE OR DELETE
+ON trail_report_public_permissions FOR EACH ROW EXECUTE FUNCTION audit_trail_change();
+--> statement-breakpoint
+CREATE FUNCTION trail_report_can(p_tenant uuid, p_action text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
+BEGIN ATOMIC
+  SELECT coalesce((
+    SELECT CASE p_action
+      WHEN 'create' THEN p."create" OR organization_can(p_tenant, 'trail_reports_create')
+      WHEN 'read' THEN p."read" OR organization_can(p_tenant, 'trail_reports_read')
+      ELSE false END
+    FROM trail_report_public_permissions p WHERE p.id = p_tenant
+  ), false);
+END;
+--> statement-breakpoint
+CREATE FUNCTION trail_report_trail_exists(p_tenant uuid, p_trail uuid, p_action text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog
+BEGIN ATOMIC
+  SELECT p_tenant = nullif(current_setting('app.tenant_id', true), '')::uuid
+    AND trail_report_can(p_tenant, p_action)
+    AND EXISTS (SELECT 1 FROM trails WHERE tenant_id = p_tenant AND id = p_trail);
+END;
+--> statement-breakpoint
+CREATE TABLE trail_reports (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  trail_id uuid NOT NULL,
+  author_id text,
+  text text NOT NULL,
+  observed_at timestamp with time zone NOT NULL,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  unreliable boolean NOT NULL DEFAULT false,
+  CONSTRAINT trail_reports_text_check CHECK (char_length(text) <= 10000 AND text ~ '[^[:space:]]'),
+  CONSTRAINT trail_reports_trail_fkey FOREIGN KEY (tenant_id, trail_id) REFERENCES trails(tenant_id, id) ON DELETE CASCADE
+);
+--> statement-breakpoint
+CREATE INDEX trail_reports_trail_observed_idx ON trail_reports(tenant_id, trail_id, observed_at, id);
+--> statement-breakpoint
+ALTER TABLE trail_reports ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY trail_reports_select ON trail_reports FOR SELECT USING (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND trail_report_can(tenant_id, 'read'));
+--> statement-breakpoint
+CREATE POLICY trail_reports_insert ON trail_reports FOR INSERT WITH CHECK (
+  tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND trail_report_can(tenant_id, 'create')
+  AND author_id IS NOT DISTINCT FROM nullif(current_setting('app.user_id', true), '')
+  AND observed_at <= clock_timestamp() AND NOT unreliable);
+--> statement-breakpoint
+CREATE POLICY trail_reports_update ON trail_reports FOR UPDATE
+USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'trail_reports_mark_unreliable'))
+WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can(tenant_id, 'trail_reports_mark_unreliable'));
+--> statement-breakpoint
+CREATE FUNCTION protect_trail_report() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'INSERT' AND (NEW.observed_at > clock_timestamp() OR NEW.unreliable) THEN
+    RAISE EXCEPTION 'Invalid trail report' USING ERRCODE = '23514';
+  END IF;
+  IF TG_OP = 'UPDATE' AND (to_jsonb(NEW) - 'unreliable') IS DISTINCT FROM (to_jsonb(OLD) - 'unreliable') THEN
+    RAISE EXCEPTION 'Trail reports are immutable' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER trail_reports_protect BEFORE INSERT OR UPDATE ON trail_reports
+FOR EACH ROW EXECUTE FUNCTION protect_trail_report();
+--> statement-breakpoint
+CREATE TRIGGER trail_reports_audit_changes AFTER INSERT OR UPDATE OR DELETE ON trail_reports
+FOR EACH ROW EXECUTE FUNCTION audit_trail_change();
+--> statement-breakpoint
+CREATE FUNCTION set_trail_report_reliability(p_tenant uuid, p_report uuid, p_unreliable boolean) RETURNS boolean
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog
+BEGIN ATOMIC
+  WITH changed AS (
+    UPDATE trail_reports SET unreliable = p_unreliable
+    WHERE tenant_id = p_tenant AND id = p_report
+      AND p_tenant = nullif(current_setting('app.tenant_id', true), '')::uuid
+      AND organization_can(p_tenant, 'trail_reports_mark_unreliable')
+    RETURNING id
+  ) SELECT EXISTS (SELECT 1 FROM changed);
+END;
 
 --> statement-breakpoint
 

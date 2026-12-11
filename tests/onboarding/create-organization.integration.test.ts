@@ -33,7 +33,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("organization
     if (!administrator || !staff) throw new Error("Expected both starter roles");
     for (const key of permissionKeys) {
       expect(administrator[key], key).toBe(true);
-      expect(staff[key], key).toBe(!["roles_assign", "roles_manage", "members_manage"].includes(key));
+      expect(staff[key], key).toBe(!["roles_assign", "roles_manage", "members_manage", "public_permissions_manage"].includes(key));
     }
     const assignments = await fixture.db`select r.name from user_roles ur
       join roles r on r.tenant_id = ur.tenant_id and r.id = ur.role_id

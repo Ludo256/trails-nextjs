@@ -103,6 +103,10 @@ CREATE TABLE "roles" (
 	"roles_assign" boolean DEFAULT false NOT NULL,
 	"roles_manage" boolean DEFAULT false NOT NULL,
 	"members_manage" boolean DEFAULT false NOT NULL,
+	"trail_reports_create" boolean DEFAULT false NOT NULL,
+	"trail_reports_read" boolean DEFAULT false NOT NULL,
+	"trail_reports_mark_unreliable" boolean DEFAULT false NOT NULL,
+	"public_permissions_manage" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "roles_tenant_id_id_key" UNIQUE("tenant_id","id"),
 	CONSTRAINT "roles_owner_or_custom_check" CHECK (("name" IS NOT DISTINCT FROM 'owner' AND "name_id" IS NULL)
         OR ("name" IS NULL AND "name_id" IS NOT NULL))
@@ -218,6 +222,26 @@ CREATE TABLE "trail_condition_updates" (
 );
 --> statement-breakpoint
 ALTER TABLE "trail_condition_updates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "trail_report_public_permissions" (
+	"id" uuid PRIMARY KEY,
+	"create" boolean DEFAULT true NOT NULL,
+	"read" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "trail_report_public_permissions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "trail_reports" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"tenant_id" uuid NOT NULL,
+	"trail_id" uuid NOT NULL,
+	"author_id" text,
+	"text" text NOT NULL,
+	"observed_at" timestamp with time zone NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"unreliable" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "trail_reports_text_check" CHECK (char_length("text") <= 10000 AND "text" ~ '[^[:space:]]')
+);
+--> statement-breakpoint
+ALTER TABLE "trail_reports" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "display_trails" (
 	"tenant_id" uuid,
 	"display_id" uuid,
@@ -296,6 +320,7 @@ CREATE INDEX "trail_condition_update_tags_tag_id_idx" ON "trail_condition_update
 CREATE INDEX "trail_condition_updates_trail_effective_at_idx" ON "trail_condition_updates" ("tenant_id","trail_id","effective_at");--> statement-breakpoint
 CREATE INDEX "trail_condition_updates_status_id_idx" ON "trail_condition_updates" ("tenant_id","status_id");--> statement-breakpoint
 CREATE INDEX "trail_condition_updates_author_id_idx" ON "trail_condition_updates" ("tenant_id","author_id");--> statement-breakpoint
+CREATE INDEX "trail_reports_trail_observed_idx" ON "trail_reports" ("tenant_id","trail_id","observed_at","id");--> statement-breakpoint
 CREATE INDEX "display_trails_trail_id_idx" ON "display_trails" ("tenant_id","trail_id");--> statement-breakpoint
 CREATE INDEX "display_trails_order_idx" ON "display_trails" ("tenant_id","display_id","position");--> statement-breakpoint
 CREATE INDEX "authentication_audit_events_actor_idx" ON "authentication_audit_events" ("actor_id","occurred_at");--> statement-breakpoint
@@ -340,6 +365,9 @@ ALTER TABLE "trail_condition_updates" ADD CONSTRAINT "trail_condition_updates_au
 ALTER TABLE "trail_condition_updates" ADD CONSTRAINT "trail_condition_updates_trail_fkey" FOREIGN KEY ("tenant_id","trail_id") REFERENCES "trails"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "trail_condition_updates" ADD CONSTRAINT "trail_condition_updates_action_fkey" FOREIGN KEY ("tenant_id","action_id","trail_id") REFERENCES "scheduled_actions"("tenant_id","id","trail_id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "trail_condition_updates" ADD CONSTRAINT "trail_condition_updates_status_fkey" FOREIGN KEY ("tenant_id","status_id") REFERENCES "trail_statuses"("tenant_id","id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "trail_report_public_permissions" ADD CONSTRAINT "trail_report_public_permissions_id_organizations_id_fkey" FOREIGN KEY ("id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "trail_reports" ADD CONSTRAINT "trail_reports_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "trail_reports" ADD CONSTRAINT "trail_reports_trail_fkey" FOREIGN KEY ("tenant_id","trail_id") REFERENCES "trails"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "display_trails" ADD CONSTRAINT "display_trails_tenant_id_organizations_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "organizations"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "display_trails" ADD CONSTRAINT "display_trails_display_fkey" FOREIGN KEY ("tenant_id","display_id") REFERENCES "displays"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "display_trails" ADD CONSTRAINT "display_trails_trail_fkey" FOREIGN KEY ("tenant_id","trail_id") REFERENCES "trails"("tenant_id","id") ON DELETE CASCADE;--> statement-breakpoint
@@ -693,6 +721,15 @@ CREATE POLICY "trail_condition_updates_delete" ON "trail_condition_updates" AS P
     ) AND organization_can("trail_condition_updates"."tenant_id", 'trail_condition_updates_delete')
         AND EXISTS (SELECT 1 FROM scheduled_actions a WHERE a.tenant_id = "trail_condition_updates"."tenant_id"
           AND a.id = "trail_condition_updates"."action_id" AND a.applied_at IS NULL AND a.effective_at > now()));--> statement-breakpoint
+CREATE POLICY "trail_report_public_permissions_select" ON "trail_report_public_permissions" AS PERMISSIVE FOR SELECT TO public USING ("trail_report_public_permissions"."id" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can("trail_report_public_permissions"."id", 'public_permissions_manage'));--> statement-breakpoint
+CREATE POLICY "trail_report_public_permissions_update" ON "trail_report_public_permissions" AS PERMISSIVE FOR UPDATE TO public USING ("trail_report_public_permissions"."id" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can("trail_report_public_permissions"."id", 'public_permissions_manage')) WITH CHECK ("trail_report_public_permissions"."id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND organization_can("trail_report_public_permissions"."id", 'public_permissions_manage'));--> statement-breakpoint
+CREATE POLICY "trail_reports_select" ON "trail_reports" AS PERMISSIVE FOR SELECT TO public USING ("trail_reports"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid AND trail_report_can("trail_reports"."tenant_id", 'read'));--> statement-breakpoint
+CREATE POLICY "trail_reports_insert" ON "trail_reports" AS PERMISSIVE FOR INSERT TO public WITH CHECK ("trail_reports"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+        AND trail_report_can("trail_reports"."tenant_id", 'create')
+        AND "trail_reports"."author_id" IS NOT DISTINCT FROM nullif(current_setting('app.user_id', true), '')
+        AND "trail_reports"."observed_at" <= clock_timestamp() AND NOT "trail_reports"."unreliable");--> statement-breakpoint
+CREATE POLICY "trail_reports_update" ON "trail_reports" AS PERMISSIVE FOR UPDATE TO public USING ("trail_reports"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can("trail_reports"."tenant_id", 'trail_reports_mark_unreliable')) WITH CHECK ("trail_reports"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid AND organization_can("trail_reports"."tenant_id", 'trail_reports_mark_unreliable'));--> statement-breakpoint
 CREATE POLICY "display_trails_select" ON "display_trails" AS PERMISSIVE FOR SELECT TO public USING ("display_trails"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (
       SELECT 1

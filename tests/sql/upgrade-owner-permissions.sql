@@ -27,6 +27,10 @@ BEGIN
     IF to_jsonb(NEW) ? 'roles_manage' THEN
       NEW.roles_manage := true; NEW.members_manage := true;
     END IF;
+    IF to_jsonb(NEW) ? 'trail_reports_create' THEN
+      NEW.trail_reports_create := true; NEW.trail_reports_read := true;
+      NEW.trail_reports_mark_unreliable := true; NEW.public_permissions_manage := true;
+    END IF;
   END IF;
   RETURN NEW;
 END;

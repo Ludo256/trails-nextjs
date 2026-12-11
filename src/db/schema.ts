@@ -9,5 +9,6 @@ export * from "./schema/trails/trail-condition-tags.js";
 export * from "./schema/trails/trail-statuses.js";
 export * from "./schema/trails/scheduled-actions.js";
 export * from "./schema/trails/trail-condition-updates.js";
+export * from "./schema/trails/trail-reports.js";
 export * from "./schema/displays/displays.js";
 export * from "./schema/audit.js";

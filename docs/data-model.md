@@ -15,7 +15,7 @@ conditions; anyone may access information exposed publicly.
 Database-backed domain operations live in `src/services/`, grouped to mirror
 `src/db/schema.ts`: organizations, roles, and preferences at the root, with
 trails and displays in corresponding subdirectories. The trails module includes
-trail metadata, statuses, condition options, and condition updates. The entry
+trail metadata, statuses, condition options, condition updates, and reports. The entry
 points are re-exported from `src/services/index.ts`.
 
 Server Actions, Route Handlers, and future MCP tools are transport adapters.
@@ -28,6 +28,53 @@ future API or MCP adapter must pass an explicit actor identity and rely on the
 same service authorization checks rather than duplicating business rules.
 Shared framework, authentication, and presentation helpers remain in
 `src/lib/`.
+
+## Trail reports HTTP API
+
+A `TrailReport` is an observation, distinct from an official condition update.
+`POST /api/trails/reports` accepts JSON
+`{ "tenantId": "<uuid>", "trailId": "<uuid>", "text": "...", "observedAt": "2026-01-01T10:00:00Z" }`.
+Text is required, trimmed on storage, and limited to 10,000 Unicode characters.
+The observation timestamp is required in ISO 8601 UTC (`Z`), with at most
+three fractional digits, and must not be in the future. PostgreSQL stores it
+as a time-zone-aware UTC instant. A successful submission returns 201 and
+`{ "status": "success", "id": "<uuid>" }`.
+
+`GET /api/trails/reports?tenantId=<uuid>&trailId=<uuid>` returns
+`{ "reports": [...] }`, newest observation first, including unreliable reports.
+Each report includes `id`, `trailId`, `text`, `observedAt`, `createdAt`,
+`unreliable`, and `authorId`. Signed-in authors are recorded; anonymous
+authors have a null ID. Author IDs are returned only to organization members;
+other readers receive null. Private and archived trails are accepted. There is
+no report editing, deletion, image support, review, resolution, or linkage to
+condition updates.
+
+`PATCH /api/trails/reports/<id>` accepts
+`{ "tenantId": "<uuid>", "unreliable": true }` to mark a report, or `false`
+to restore it. This requires a signed-in member with
+`trail_reports_mark_unreliable`; it does not change the report content.
+Report responses use `Cache-Control: no-store`; malformed input returns 400,
+missing authentication for PATCH returns 401, denied access returns 403,
+an unavailable trail or report returns 404, non-JSON writes return 415, and
+unexpected failures are logged and return 500.
+
+## Public report permissions HTTP API
+
+`GET` and `PUT /api/organizations/<id>/public-permissions/trail-reports`
+require a signed-in member with `public_permissions_manage`. GET returns
+`{ "permissions": { "create": true, "read": false } }`; PUT accepts the
+same two booleans as its top-level body. An editor may enable a public
+permission only when their own role holds its corresponding
+`trail_reports_create` or `trail_reports_read` permission. Existing enabled
+permissions may remain enabled even if the editor lacks them. The public
+cannot receive reliability or configuration permissions. Responses use the
+same status and cache conventions as report endpoints.
+
+Each organization defaults to public creation enabled and public reading
+disabled. Public permissions apply to anonymous visitors, non-members, and
+members in addition to their own role permissions. The user-facing role
+editor does not yet expose these new permissions; the roles HTTP API accepts
+the new permission keys and the existing editor preserves them.
 
 ## Trail condition updates HTTP API
 
@@ -173,12 +220,11 @@ scheduled update is prevented by its foreign-key constraint.
 
 ## Trails, condition updates and reports
 
-- The intended domain distinguishes a `TrailConditionTag` (a predefined
+- The domain distinguishes a `TrailConditionTag` (a predefined
   condition option) from a `TrailConditionUpdate` (an official publication of
-  trail conditions). A future `TrailReport` is an observation submitted by
+  trail conditions). A `TrailReport` is an observation submitted by
   anyone, including members of the public and staff; it may inform an official
-  update but is not itself one. Its content and behavior are not finalized or
-  implemented. The current dashboard still uses its existing report wording
+  update but is not itself one. The current dashboard still uses its existing report wording
   for official updates.
 - A trail belongs to an organization and has geographic data representing a
   3D path and metadata, such as difficulty, surface, and whether dogs are

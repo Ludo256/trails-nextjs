@@ -92,7 +92,7 @@ export async function createOrganization(userId: string, name: string, languages
     const columns = sql.join(permissionKeys.map((key) => sql`${sql.identifier(key)}`), sql`, `);
     for (const name of names) {
       const permissions = sql.join(permissionKeys.map((key) =>
-        sql`${name.en === "Administrator" || !["roles_assign", "roles_manage", "members_manage"].includes(key)}`), sql`, `);
+        sql`${name.en === "Administrator" || !["roles_assign", "roles_manage", "members_manage", "public_permissions_manage"].includes(key)}`), sql`, `);
       const created = await tx.execute(sql`insert into roles (tenant_id, name_id, ${columns})
         values (${organizationId}, ${name.id}, ${permissions}) returning id`);
       if (created.length !== 1) throw new Error("Starter role could not be created.");

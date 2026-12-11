@@ -279,4 +279,42 @@ describe.skipIf(!process.env.TEST_DATABASE_URL && !process.env.CI)("trail update
     expect(result.updates[0]).toMatchObject({ statusId: status.id, statusEn: "Open", conditionTags: [{ id: tag.id, en: "Muddy" }] });
     expect(Number.isNaN(Date.parse(result.updates[0].effectiveAt))).toBe(false);
   }, 30000);
+
+  test("trail reports support public submissions, controlled reads and staff reliability", async () => {
+    if (!db) throw new Error("API test database is not initialized.");
+    const [name] = await db`insert into multilingual_texts (tenant_id, en) values (${tenantId}, 'Report trail') returning id`;
+    const [trail] = await db`insert into trails (tenant_id, name_id, difficulty, dogs_allowed, bikes_allowed, is_public, archived_at)
+      values (${tenantId}, ${name.id}, 'easy', false, false, false, now()) returning id`;
+    const root = "/api/trails/reports";
+    const settings = `/api/organizations/${tenantId}/public-permissions/trail-reports`;
+    const query = `?tenantId=${tenantId}&trailId=${trail.id}`;
+    const json = { "content-type": "application/json" };
+    const body = JSON.stringify({ tenantId, trailId: trail.id, text: "Tree down", observedAt: "2026-01-01T10:00:00Z" });
+    expect((await request(root + query)).status).toBe(403);
+    expect((await request(settings)).status).toBe(401);
+    expect((await request(settings, { headers: { cookie: memberCookie } })).status).toBe(403);
+    expect(await (await request(settings, { headers: { cookie: ownerCookie } })).json())
+      .toEqual({ permissions: { create: true, read: false } });
+    const created = await request(root, { method: "POST", headers: { ...json, cookie: outsiderCookie }, body });
+    expect(created.status).toBe(201);
+    const { id } = await created.json() as { id: string };
+    const patch = (cookie: string, unreliable: boolean) => request(`${root}/${id}`, {
+      method: "PATCH", headers: { ...json, cookie }, body: JSON.stringify({ tenantId, unreliable }),
+    });
+    expect((await patch(memberCookie, true)).status).toBe(403);
+    expect((await patch(ownerCookie, true)).status).toBe(200);
+    expect((await request(settings, {
+      method: "PUT", headers: { ...json, cookie: ownerCookie }, body: JSON.stringify({ create: true, read: true }),
+    })).status).toBe(200);
+    const read = await request(root + query);
+    expect(read.status).toBe(200);
+    expect(read.headers.get("cache-control")).toBe("no-store");
+    const result = await read.json();
+    expect(result.reports).toEqual([expect.objectContaining({ id, text: "Tree down", unreliable: true, authorId: null })]);
+    const staff = await (await request(root + query, { headers: { cookie: ownerCookie } })).json();
+    expect(staff.reports[0].authorId).not.toBeNull();
+    expect((await request(root, { method: "POST", headers: json, body: JSON.stringify({
+      tenantId, trailId: trail.id, text: "x", observedAt: "2999-01-01T00:00:00Z",
+    }) })).status).toBe(400);
+  }, 30000);
 });
