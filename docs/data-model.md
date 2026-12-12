@@ -294,7 +294,7 @@ has no database default.
 
 The organization, membership, role, multilingual text, trail, status, and
 condition-tag tables are deployed by the development schema baseline. Owners and members with the
-relevant permissions can manage organization-specific trail statuses and condition tags in Organization; all
+relevant permissions can manage organization-specific trail statuses and condition tags in the Trails module; all
 organization members with the corresponding read permission can view them.
 Names require translations for the
 organization's target languages, and edits update historical update labels.

@@ -151,7 +151,7 @@ export function TrailConditionUpdates({ tenantId, data }: { tenantId: string; da
     setSelected(next);
     setShowFeedback(false);
     if (next.size !== 1 && selected.size !== 1) return;
-    const params = new URLSearchParams({ module: "conditions-reports", organization: tenantId });
+    const params = new URLSearchParams({ module: "trails", section: "conditions-reports", organization: tenantId });
     if (next.size === 1) params.set("trail", [...next][0]);
     router.replace(`/dashboard?${params}`, { scroll: false });
   }

@@ -167,7 +167,7 @@ function optionsHref(
   page: number,
 ) {
   const params = new URLSearchParams({
-    module: "organization",
+    module: "trails",
     organization: tenantId,
     section: "report-options",
     optionType: type,
@@ -244,7 +244,7 @@ export function ReportOptions({
       </nav>
 
       <form method="get" className="mt-4 flex flex-wrap items-end gap-3">
-        <input type="hidden" name="module" value="organization" />
+        <input type="hidden" name="module" value="trails" />
         <input type="hidden" name="organization" value={tenantId} />
         <input type="hidden" name="section" value="report-options" />
         <input type="hidden" name="optionType" value={selectedType} />

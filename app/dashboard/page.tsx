@@ -44,13 +44,23 @@ const modules: {
     ),
   },
   {
-    id: "conditions-reports",
-    name: "trailConditionReports",
-    description: "trailConditionReportsDescription",
+    id: "access-points",
+    name: "accessPoints",
+    description: "accessPointsDescription",
     icon: (
       <>
-        <path d="M6 3h8l4 4v14H6z" />
-        <path d="M14 3v5h4M9 12h6M9 16h6" />
+        <path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" />
+        <path d="M10 13V6h3a2.5 2.5 0 0 1 0 5h-3" />
+      </>
+    ),
+  },
+  {
+    id: "roads",
+    name: "roads",
+    description: "roadsDescription",
+    icon: (
+      <>
+        <path d="M7 3 3 21M17 3l4 18M12 3v3M12 10v4M12 18v3" />
       </>
     ),
   },
@@ -105,22 +115,14 @@ function ModuleIcon({ children, className }: { children: ReactNode; className?: 
   );
 }
 
-type OrganizationSection = "members" | "report-options" | "languages" | "roles";
+type OrganizationSection = "members" | "languages" | "roles";
+type TrailSection = "trails" | "conditions-reports" | "report-options";
 
 function organizationHref(
   tenantId: string,
   section: string,
-  selection?: TrailOptionSelection,
-  queryParam?: string | string[],
-  missingParam?: string | string[],
 ) {
   const params = new URLSearchParams({ module: "organization", organization: tenantId, section });
-  if (section === "report-options" && selection) {
-    params.set("optionType", selection.type);
-    if (typeof queryParam === "string" && queryParam) params.set("q", queryParam);
-    if (missingParam === "1") params.set("missing", "1");
-    if (selection.page > 1) params.set("page", String(selection.page));
-  }
   return `/dashboard?${params}`;
 }
 
@@ -175,7 +177,9 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     page: pageParam,
     trail: trailParam,
   } = await searchParams;
-  const selectedModule = modules.find((module) => module.id === (moduleId ?? "trails"));
+  const legacyTrailSection = moduleId === "conditions-reports" ? "conditions-reports"
+    : moduleId === "organization" && sectionParam === "report-options" ? "report-options" : undefined;
+  const selectedModule = modules.find((module) => module.id === (legacyTrailSection ? "trails" : moduleId ?? "trails"));
   const locale = await getCurrentDisplayLanguage();
   const text = translations[locale];
 
@@ -183,10 +187,16 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     notFound();
   }
 
-  if ((selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports" || selectedModule.id === "displays") && organizationId !== undefined && typeof organizationId !== "string") {
+  if (organizationId !== undefined && typeof organizationId !== "string") {
     notFound();
   }
-  if (selectedModule.id === "conditions-reports" &&
+  if (selectedModule.id === "trails" && !legacyTrailSection && sectionParam !== undefined &&
+      (typeof sectionParam !== "string" || !["trails", "conditions-reports", "report-options"].includes(sectionParam))) {
+    notFound();
+  }
+  const trailSection: TrailSection = legacyTrailSection ??
+    (sectionParam === "conditions-reports" || sectionParam === "report-options" ? sectionParam : "trails");
+  if (selectedModule.id === "trails" && trailSection === "conditions-reports" &&
       trailParam !== undefined &&
       (typeof trailParam !== "string" ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trailParam))) {
@@ -195,18 +205,18 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
   if (selectedModule.id === "organization" &&
       (sectionParam !== undefined &&
         (typeof sectionParam !== "string" ||
-          !["members", "report-options", "languages", "roles"].includes(sectionParam)))) {
+          !["members", "languages", "roles"].includes(sectionParam)))) {
     notFound();
   }
   const organizationSection: OrganizationSection =
-    sectionParam === "report-options" || sectionParam === "languages" || sectionParam === "roles" ? sectionParam : "members";
-  if (selectedModule.id === "organization" && organizationSection === "report-options" &&
+    sectionParam === "languages" || sectionParam === "roles" ? sectionParam : "members";
+  if (selectedModule.id === "trails" && trailSection === "report-options" &&
       (optionTypeParam !== undefined &&
         (typeof optionTypeParam !== "string" || (optionTypeParam !== "status" && optionTypeParam !== "condition")))) {
     notFound();
   }
   const optionType: TrailOptionSelection["type"] = optionTypeParam === "status" ? "status" : "condition";
-  if (selectedModule.id === "organization" && organizationSection === "report-options" &&
+  if (selectedModule.id === "trails" && trailSection === "report-options" &&
       ((optionQueryParam !== undefined && typeof optionQueryParam !== "string") ||
         typeof optionQueryParam === "string" && optionQueryParam.length > 100 ||
         (missingParam !== undefined && missingParam !== "1") ||
@@ -214,12 +224,12 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     notFound();
   }
   const pageNumber = typeof pageParam === "string" && /^\d+$/.test(pageParam) ? Number(pageParam) : 1;
-  if (selectedModule.id === "organization" && organizationSection === "report-options" &&
+  if (selectedModule.id === "trails" && trailSection === "report-options" &&
       (!Number.isSafeInteger(pageNumber) || pageNumber < 1)) {
     notFound();
   }
   const trailOptionSelection: TrailOptionSelection | undefined =
-    selectedModule.id === "organization" && organizationSection === "report-options"
+    selectedModule.id === "trails" && trailSection === "report-options"
       ? {
           type: optionType,
           query: typeof optionQueryParam === "string" ? optionQueryParam : "",
@@ -227,29 +237,39 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
           page: pageNumber,
         }
       : undefined;
-  const organizationView = selectedModule.id === "organization" || selectedModule.id === "trails" || selectedModule.id === "conditions-reports" || selectedModule.id === "displays"
-    ? await getOrganizationView(session.user.id, typeof organizationId === "string" ? organizationId : undefined, trailOptionSelection)
-    : null;
+  const organizationView = await getOrganizationView(session.user.id, typeof organizationId === "string" ? organizationId : undefined, trailOptionSelection);
   if (organizationView?.invalidSelection) notFound();
   const permissions = organizationView?.selected?.permissions;
   const requiredReadPermissions: Record<string, (keyof NonNullable<typeof permissions>)[]> = {
     trails: ["trails_read"],
-    "conditions-reports": ["trails_read", "trail_condition_updates_read", "trail_statuses_read", "trail_condition_tags_read"],
     displays: ["displays_read"],
   };
+  const canReadTrailSection = (section: TrailSection) => {
+    if (section === "trails") return !!permissions?.trails_read;
+    if (section === "conditions-reports") return !!(permissions?.trails_read && permissions.trail_condition_updates_read && permissions.trail_statuses_read && permissions.trail_condition_tags_read);
+    return !!(permissions?.trail_statuses_read || permissions?.trail_condition_tags_read);
+  };
   const canReadModule = (moduleId: string) =>
-    moduleId === "timeline" || moduleId === "organization" ||
+    moduleId === "timeline" || moduleId === "organization" || moduleId === "access-points" || moduleId === "roads" ||
+    (moduleId === "trails" && (["trails", "conditions-reports", "report-options"] as const).some(canReadTrailSection)) ||
     (requiredReadPermissions[moduleId]?.every((permission) => permissions?.[permission]) ?? false);
   if (moduleId === undefined && !canReadModule(selectedModule.id)) {
     const fallback = modules.find((module) => module.id !== selectedModule.id && canReadModule(module.id));
     if (fallback) redirect(`/dashboard?module=${fallback.id}`);
   }
   if (!canReadModule(selectedModule.id)) notFound();
-  if (selectedModule.id === "organization" && organizationSection === "report-options" &&
-      optionTypeParam === undefined && !permissions?.trail_condition_tags_read && permissions?.trail_statuses_read) {
-    redirect(`/dashboard?module=organization&organization=${organizationView?.selected?.id}&section=report-options&optionType=status`);
+  if (selectedModule.id === "trails" && !canReadTrailSection(trailSection)) {
+    if (sectionParam === undefined && !legacyTrailSection) {
+      const fallback = (["trails", "conditions-reports", "report-options"] as const).find(canReadTrailSection);
+      if (fallback) redirect(`/dashboard?module=trails&organization=${organizationView?.selected?.id}&section=${fallback}`);
+    }
+    notFound();
   }
-  if (selectedModule.id === "organization" && organizationSection === "report-options" &&
+  if (selectedModule.id === "trails" && trailSection === "report-options" &&
+      optionTypeParam === undefined && !permissions?.trail_condition_tags_read && permissions?.trail_statuses_read) {
+    redirect(`/dashboard?module=trails&organization=${organizationView?.selected?.id}&section=report-options&optionType=status`);
+  }
+  if (selectedModule.id === "trails" && trailSection === "report-options" &&
       !permissions?.[optionType === "status" ? "trail_statuses_read" : "trail_condition_tags_read"]) {
     notFound();
   }
@@ -258,7 +278,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
        (organizationSection === "roles" && !organizationView?.selected?.permissions.roles_manage))) {
     notFound();
   }
-  const trailResult = (selectedModule.id === "trails" || selectedModule.id === "displays") &&
+  const trailResult = ((selectedModule.id === "trails" && trailSection === "trails") || selectedModule.id === "displays") &&
       organizationView?.selected?.permissions.trails_read
     ? await getTrails(session.user.id, organizationView.selected.id) : null;
   if (selectedModule.id === "trails" && trailResult?.status === "forbidden") notFound();
@@ -267,7 +287,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
     ? await getDisplays(session.user.id, organizationView.selected.id) : null;
   if (selectedModule.id === "displays" && displayResult?.status === "forbidden") notFound();
   const displays = displayResult?.status === "success" ? displayResult.displays : [];
-  const trailConditionReportData = selectedModule.id === "conditions-reports" && organizationView?.selected
+  const trailConditionReportData = selectedModule.id === "trails" && trailSection === "conditions-reports" && organizationView?.selected
     ? await getTrailConditionUpdateData(
         session.user.id,
         organizationView.selected.id,
@@ -299,7 +319,10 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
               return (
                 <li key={module.id} className="min-w-0">
                   <Link
-                    href={`/dashboard?module=${module.id}`}
+                    href={`/dashboard?${new URLSearchParams({
+                      module: module.id,
+                      ...(organizationView.selected ? { organization: organizationView.selected.id } : {}),
+                    })}`}
                     aria-current={selected ? "page" : undefined}
                     className="nav-rail-link group flex min-h-18 flex-col items-center gap-1 rounded-xl px-1 py-1 text-center text-[11px] leading-tight font-medium text-stone-600 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:min-h-20 sm:text-xs"
                   >
@@ -326,30 +349,75 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
             <section aria-labelledby="module-heading">
               <h1 id="module-heading" className="text-2xl font-semibold tracking-tight">{text.trails}</h1>
               {organizationView.organizations.length > 1 && <nav aria-label={text.selectOrganization} className="mt-4 flex flex-wrap gap-2">
-                {organizationView.organizations.map((organization) => <Link key={organization.id}
-                  href={`/dashboard?module=trails&organization=${organization.id}`}
-                  aria-current={organization.id === organizationView.selected?.id ? "page" : undefined}
-                  className={`rounded-lg border px-3 py-2 text-sm ${organization.id === organizationView.selected?.id ? "border-emerald-700 bg-emerald-50 font-semibold" : "border-stone-300 bg-white"}`}>{organization.name}</Link>)}
+                {organizationView.organizations.map((organization) => {
+                  const params = new URLSearchParams({ module: "trails", organization: organization.id, section: trailSection });
+                  if (trailOptionSelection) {
+                    params.set("optionType", trailOptionSelection.type);
+                    if (trailOptionSelection.query) params.set("q", trailOptionSelection.query);
+                    if (trailOptionSelection.missingTranslations) params.set("missing", "1");
+                    if (trailOptionSelection.page > 1) params.set("page", String(trailOptionSelection.page));
+                  }
+                  return <Link key={organization.id}
+                    href={`/dashboard?${params}`}
+                    aria-current={organization.id === organizationView.selected?.id ? "page" : undefined}
+                    className={`rounded-lg border px-3 py-2 text-sm ${organization.id === organizationView.selected?.id ? "border-emerald-700 bg-emerald-50 font-semibold" : "border-stone-300 bg-white"}`}>{organization.name}</Link>;
+                })}
               </nav>}
               {organizationView.selected ? <>
                 <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
-                <TrailModule key={organizationView.selected.id} tenantId={organizationView.selected.id} languages={organizationView.selected.languages}
+                <nav aria-label={text.trailSections} className="mt-5 flex flex-wrap gap-2 border-b border-stone-200 pb-3">
+                  {([
+                    ["trails", text.trails],
+                    ["conditions-reports", text.trailConditionReports],
+                    ["report-options", text.reportOptions],
+                  ] as const).filter(([section]) => canReadTrailSection(section)).map(([section, label]) => (
+                    <Link key={section}
+                      href={`/dashboard?module=trails&organization=${organizationView.selected?.id}&section=${section}`}
+                      aria-current={trailSection === section ? "page" : undefined}
+                      className={`rounded-t-lg px-3 py-2 text-sm font-medium ${trailSection === section ? "border-b-2 border-emerald-800 text-emerald-900" : "text-stone-600 hover:bg-stone-100"}`}>
+                      {label}
+                    </Link>
+                  ))}
+                </nav>
+                {trailSection === "trails" && <TrailModule key={organizationView.selected.id} tenantId={organizationView.selected.id} languages={organizationView.selected.languages}
                   trails={trails} canCreate={organizationView.selected.permissions.trails_create}
-                  canUpdate={organizationView.selected.permissions.trails_update} canDelete={organizationView.selected.permissions.trails_delete} />
+                  canUpdate={organizationView.selected.permissions.trails_update} canDelete={organizationView.selected.permissions.trails_delete} />}
+                {trailSection === "conditions-reports" && trailConditionReportData && <TrailConditionUpdates
+                  key={organizationView.selected.id}
+                  tenantId={organizationView.selected.id}
+                  data={trailConditionReportData}
+                />}
+                {trailSection === "report-options" && <ReportOptions
+                  tenantId={organizationView.selected.id}
+                  languages={organizationView.selected.languages}
+                  options={organizationView.selected.trailOptions}
+                  pageSize={organizationView.selected.trailOptionPageSize}
+                  canReadStatus={organizationView.selected.permissions.trail_statuses_read}
+                  canReadCondition={organizationView.selected.permissions.trail_condition_tags_read}
+                  canCreate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_create" : "trail_condition_tags_create"]}
+                  canUpdate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_update" : "trail_condition_tags_update"]}
+                  canDelete={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_delete" : "trail_condition_tags_delete"]}
+                  selectedType={optionType}
+                  query={typeof optionQueryParam === "string" ? optionQueryParam : ""}
+                  missingTranslations={missingParam === "1"}
+                  page={Math.min(pageNumber, organizationView.selected.trailOptionPageCount)}
+                  pageCount={organizationView.selected.trailOptionPageCount}
+                  total={organizationView.selected.trailOptionTotal}
+                  counts={organizationView.selected.trailOptionCounts}
+                />}
               </> : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
             </section>
           ) : organizationView && selectedModule.id === "organization" ? (
             <section aria-labelledby="module-heading">
               <h1 id="module-heading" className="text-2xl font-semibold tracking-tight">
                 {organizationSection === "members" ? text.members
-                  : organizationSection === "report-options" ? text.reportOptions
                   : organizationSection === "roles" ? text.roles : text.requiredLanguages}
               </h1>
               {organizationView.organizations.length > 1 && (
                 <nav aria-label={text.selectOrganization} className="mt-4 flex flex-wrap gap-2">
                   {organizationView.organizations.map((organization) => (
                     <Link key={organization.id}
-                      href={organizationHref(organization.id, organizationSection, trailOptionSelection, optionQueryParam, missingParam)}
+                      href={organizationHref(organization.id, organizationSection)}
                       aria-current={organization.id === organizationView.selected?.id ? "page" : undefined}
                       className={`rounded-lg border px-3 py-2 text-sm ${organization.id === organizationView.selected?.id ? "border-emerald-700 bg-emerald-50 font-semibold" : "border-stone-300 bg-white"}`}>
                       {organization.name}
@@ -362,8 +430,6 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                   <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
                   <nav aria-label={text.organizationSections} className="mt-5 flex flex-wrap gap-2 border-b border-stone-200 pb-3">
                     <OrganizationSectionLink tenantId={organizationView.selected.id} section="members" current={organizationSection} label={text.members} />
-                    {(organizationView.selected.permissions.trail_statuses_read || organizationView.selected.permissions.trail_condition_tags_read) &&
-                      <OrganizationSectionLink tenantId={organizationView.selected.id} section="report-options" current={organizationSection} label={text.reportOptions} />}
                     {organizationView.selected.permissions.roles_manage &&
                       <OrganizationSectionLink tenantId={organizationView.selected.id} section="roles" current={organizationSection} label={text.roles} />
                     }
@@ -412,50 +478,6 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
                     <p className="mt-1 text-sm text-stone-600">{text.requiredLanguagesDescription}</p>
                     <LanguagesForm key={organizationView.selected.id} tenantId={organizationView.selected.id} languages={organizationView.selected.languages} />
                   </div>}
-                  {organizationSection === "report-options" && <ReportOptions
-                    tenantId={organizationView.selected.id}
-                    languages={organizationView.selected.languages}
-                    options={organizationView.selected.trailOptions}
-                    pageSize={organizationView.selected.trailOptionPageSize}
-                    canReadStatus={organizationView.selected.permissions.trail_statuses_read}
-                    canReadCondition={organizationView.selected.permissions.trail_condition_tags_read}
-                    canCreate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_create" : "trail_condition_tags_create"]}
-                    canUpdate={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_update" : "trail_condition_tags_update"]}
-                    canDelete={organizationView.selected.permissions[optionType === "status" ? "trail_statuses_delete" : "trail_condition_tags_delete"]}
-                    selectedType={optionType}
-                    query={typeof optionQueryParam === "string" ? optionQueryParam : ""}
-                    missingTranslations={missingParam === "1"}
-                    page={Math.min(pageNumber, organizationView.selected.trailOptionPageCount)}
-                    pageCount={organizationView.selected.trailOptionPageCount}
-                    total={organizationView.selected.trailOptionTotal}
-                    counts={organizationView.selected.trailOptionCounts}
-                  />}
-                </>
-              ) : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
-            </section>
-          ) : organizationView && selectedModule.id === "conditions-reports" ? (
-            <section aria-labelledby="module-heading">
-              <h1 id="module-heading" className="text-2xl font-semibold tracking-tight">{text.trailConditionReports}</h1>
-              {organizationView.organizations.length > 1 && (
-                <nav aria-label={text.selectOrganization} className="mt-4 flex flex-wrap gap-2">
-                  {organizationView.organizations.map((organization) => (
-                    <Link key={organization.id}
-                      href={`/dashboard?module=conditions-reports&organization=${organization.id}`}
-                      aria-current={organization.id === organizationView.selected?.id ? "page" : undefined}
-                      className={`rounded-lg border px-3 py-2 text-sm ${organization.id === organizationView.selected?.id ? "border-emerald-700 bg-emerald-50 font-semibold" : "border-stone-300 bg-white"}`}>
-                      {organization.name}
-                    </Link>
-                  ))}
-                </nav>
-              )}
-              {organizationView.selected && trailConditionReportData ? (
-                <>
-                  <h3 className="mt-5 text-xl font-semibold">{organizationView.selected.name}</h3>
-                  <TrailConditionUpdates
-                    key={organizationView.selected.id}
-                    tenantId={organizationView.selected.id}
-                    data={trailConditionReportData}
-                  />
                 </>
               ) : <p className="mt-4 text-stone-600">{text.noOrganizations}</p>}
             </section>

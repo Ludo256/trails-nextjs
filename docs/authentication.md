@@ -110,8 +110,8 @@ opens User preferences and sign-out. Users can change their display language
 between English and French. The preference is saved to their account and
 applies across the app; English is used until a preference is saved.
 Preference changes are captured by the data audit log.
-The homepage also links signed-in users to the dashboard. Timeline remains a
-placeholder view; Displays lets members with `displays_read` view display
+The homepage also links signed-in users to the dashboard. Timeline, Access
+points, and Roads are placeholder views; they do not yet manage data. Displays lets members with `displays_read` view display
 configuration and members with the display write permissions add, edit and
 delete displays. In Trails, members with `trails_read` can view
 active trails; owners and members with the corresponding custom-role permissions
@@ -139,15 +139,16 @@ Members without a role have no write permissions. A role assigned to a
 member or a pending invitation cannot be deleted. Owners cannot be removed or
 have their role changed through this module. Only owners can change
 required languages, which must include at least one of English and French.
-Organization has Members, Report options, Roles (for role managers), and
-owner-only Languages sub-pages. Owners and members with the corresponding custom-role permissions
+Organization has Members, Roles (for role managers), and owner-only Languages
+sub-pages. Trails groups trail management, condition reports, and report options
+into permission-dependent sections. Owners and members with the corresponding custom-role permissions
 can create, edit, and delete organization-specific trail statuses and trail
 conditions; members with the corresponding read permissions can view them. Report options are
 searchable, filterable by missing required translations, and paginated in
 groups of 25. Add and edit forms are shown on demand. Names require
 translations for all required organization languages, and edits affect past
 report labels. Deleting options in use by reports or scheduled updates is
-prevented by database constraints. In Conditions Reports, members can view
+prevented by database constraints. In the trail condition reports section, members can view
 active trails' reports and report history for one selected trail. Members with
 `trail_condition_updates_create` can select multiple trails and publish an immediate update
 atomically, creating one report per trail. They can set or retain the status,
